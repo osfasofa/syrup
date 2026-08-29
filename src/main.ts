@@ -118,7 +118,20 @@ class DeckUI {
     // rest — the platter, not a button, is the transport.
     this.platter = new Platter(q<HTMLCanvasElement>('.disc'), SPEED_MAX, {
       onSpeed: (r) => {
-        if (this.deck && !this.printing) this.deck.speed(r);
+        const d = this.deck;
+        if (!d || this.printing) return;
+        // The deck brakes itself when the record runs off either end (its
+        // wrap_and_clamp: position 0 going backwards, the tape's length going
+        // forwards) and then sits STOPPED. The platter is the transport, so
+        // when it asks for a speed the tape can honour from there — forward
+        // with tape ahead, backward with tape behind — roll again. Never for
+        // a speed that would only hit the same wall: that churns the state
+        // machine every quantum.
+        const s = d.status();
+        const parked = s.state === XPORT.STOPPED || s.state === XPORT.BRAKING;
+        const canRoll = (r > 0 && s.pos < s.lengthFrames) || (r < 0 && s.pos > 0);
+        if (parked && canRoll && Math.abs(r) > 1e-3) d.play();
+        d.speed(r);
       },
       onEngage: () => {
         if (!this.deck || this.printing) return;
