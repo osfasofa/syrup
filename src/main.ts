@@ -147,6 +147,28 @@ class DeckUI {
     }
   }
 
+  /** The crate: one button per factory record. Choosing one is a drop. */
+  crate(records: BankRecord[]): void {
+    const row = this.root.querySelector<HTMLElement>('.bank');
+    if (!row) return;
+    for (const r of records) {
+      const b = document.createElement('button');
+      b.textContent = r.name;
+      b.title = `${String(r.bpm)} bpm · ${String(r.bars)} bars`;
+      b.addEventListener('click', () => {
+        void (async () => {
+          for (const o of row.querySelectorAll('button')) o.classList.toggle('on', o === b);
+          const res = await fetch(r.file);
+          if (!res.ok) throw new Error(`${r.name}: HTTP ${String(res.status)}`);
+          await this.load(new File([await res.blob()], `${r.id}.wav`, { type: 'audio/wav' }));
+        })().catch((err: unknown) => {
+          errEl.textContent = err instanceof Error ? err.message : String(err);
+        });
+      });
+      row.appendChild(b);
+    }
+  }
+
   attach(deck: DeckController): void {
     this.deck = deck;
     const clip = deck.tape.clips[0]?.[0];
@@ -207,6 +229,25 @@ class DeckUI {
 
 const uiA = new DeckUI('deck-a');
 const uiB = new DeckUI('deck-b');
+
+interface BankRecord {
+  id: string;
+  name: string;
+  file: string;
+  bpm: number;
+  bars: number;
+  seconds: number;
+}
+
+// The crate is optional: a build without the bank still runs, with drops only.
+void fetch('/bank/bank.json')
+  .then((r) => (r.ok ? (r.json() as Promise<{ records: BankRecord[] }>) : null))
+  .then((bank) => {
+    if (!bank) return;
+    uiA.crate(bank.records);
+    uiB.crate(bank.records);
+  })
+  .catch(() => undefined);
 
 // Deck A first: it pinned the context. Deck B's tape was made at this
 // context's rate on its first run; a B tape from another rate cannot record

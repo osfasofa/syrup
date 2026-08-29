@@ -12,12 +12,18 @@ Working codename. Built on the deck pillar of the SOFAKIT platform, pinned as a 
 ```sh
 git clone --recurse-submodules https://github.com/osfasofa/syrup
 cd syrup && npm ci
-just dev          # builds the deck's wasm from the submodule, then vite with isolation headers
+just dev          # builds the deck's wasm and renders the crate, then vite with isolation headers
 just check-all    # typecheck, lint, the node tests including the charter registry test
 ```
 
 Needs the pinned Rust toolchain (the submodule's `rust-toolchain.toml` installs it on first
 `cargo` run), `just`, node ≥ 20, and `binaryen` for release builds.
+
+## The crate
+
+`scripts/bank.mjs` renders seven original 4-bar loops at 90 BPM (drums, sub bass, keys, a pad, a
+lead, and the whole beat) into `public/bank/` from a fixed seed — byte-identical every build,
+nobody's samples, never committed. `just bank` regenerates it. 90 BPM slowed 45→33 is 66.7 BPM.
 
 ## Where things are decided
 

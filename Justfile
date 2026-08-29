@@ -19,9 +19,14 @@ build-wasm-release:
         --enable-sign-ext --enable-multivalue --zero-filled-memory \
         vendor/sofakit/target/wasm32-unknown-unknown/release/sk_dsp.wasm -o target/wasm-opt/sk_dsp.wasm
 
-# `vite dev` with the isolation headers. Builds the wasm first so the page never
-# boots against a stale or missing artifact.
-dev: build-wasm
+# The factory bank: original loops rendered from a fixed seed into public/bank
+# (gitignored — code, not audio, is what the repo carries).
+bank:
+    node scripts/bank.mjs
+
+# `vite dev` with the isolation headers. Builds the wasm and the bank first so
+# the page never boots against a stale or missing artifact.
+dev: build-wasm bank
     npm run dev
 
 # TypeScript checks: tsc + eslint.
@@ -37,7 +42,7 @@ test: build-wasm
 check-all: check test
 
 # Full production build.
-build: build-wasm-release
+build: build-wasm-release bank
     npm run typecheck
     SK_DSP_WASM=target/wasm-opt/sk_dsp.wasm npm run build
 

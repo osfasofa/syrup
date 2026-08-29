@@ -71,7 +71,9 @@
       button.held { background: var(--purple); color: #120c14; }
       button:disabled { opacity: 0.4; cursor: default; }
       .rate button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-      .rate .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .bank .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
+      .bank button.on { color: var(--purple); }
       .meter { height: 5px; background: #241a2c; border-radius: 3px; overflow: hidden; }
       .meter > div { height: 100%; width: 0; background: var(--ok); }
       .meter.hot > div { background: var(--rec); }
@@ -116,6 +118,7 @@
       <section class="deck" id="deck-a" data-role="platter" data-deck="a">
         <header><h2>DECK A</h2><span class="counter">0:00.0</span></header>
         <div class="drop">drop a WAV here, or tap to pick one</div>
+        <div class="row bank" data-role="bank"><span class="label">or a record from the crate</span></div>
         <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         <div class="meter"><div></div></div>
         <div class="status"></div>
@@ -147,6 +150,7 @@
       <section class="deck" id="deck-b" data-role="platter" data-deck="b">
         <header><h2>DECK B</h2><span class="counter">0:00.0</span></header>
         <div class="drop">drop a WAV here, or tap to pick one</div>
+        <div class="row bank" data-role="bank"><span class="label">or a record from the crate</span></div>
         <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         <div class="meter"><div></div></div>
         <div class="status"></div>
