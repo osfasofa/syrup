@@ -265,47 +265,54 @@ export class Platter {
   private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove): void {
     const turns = Math.max(1, gr.turns);
     const p = Math.min(1, Math.max(0, gr.progress));
-    // The spring: with a loop punched, the looped stretch is pulled out to
-    // REGION_SPAN of the spiral and the two ends are squeezed into the rest,
-    // each keeping its share. `zoom` eases between the two layouts.
+    // The slinky. With a loop latched, the record is laid out in three
+    // stretches of groove: the part before the loop, compressed; the loop,
+    // pulled out to REGION_SPAN of the spiral; the part after, compressed.
+    // Each compressed end keeps its share of what is left. `zoom` eases
+    // between "as it is" and "pulled out". `m` maps record time (0…1) to
+    // groove (0…1), and strokes are walked evenly along the GROOVE — walking
+    // them evenly in record time put almost no points in the stretched loop
+    // and drew it as a polygon.
     const z = this.zoom;
     const reg = gr.region;
+    const li = reg ? Math.max(0, Math.min(1, reg.in)) : 0;
+    const lo = reg ? Math.max(li, Math.min(1, reg.out)) : 1;
+    const ends = li + (1 - lo);
+    const stretched = reg !== null && z > 0 && lo - li > 0 && ends > 0;
+    const span = stretched ? (lo - li) * (1 - z) + REGION_SPAN * z : lo - li;
+    const before = stretched ? li * (1 - z) + (((1 - span) * li) / ends) * z : li;
+    const after = 1 - before - span;
     const m = (t: number): number => {
-      if (!reg || z <= 0) return t;
-      const li = Math.max(0, Math.min(1, reg.in));
-      const lo = Math.max(li, Math.min(1, reg.out));
-      const ends = li + (1 - lo);
-      if (lo - li <= 0 || ends <= 0) return t;
-      const span = (lo - li) * (1 - z) + REGION_SPAN * z;
-      const before = li * (1 - z) + ((1 - span) * li) / ends * z;
-      const after = 1 - lo * 0 - (before + span); // what is left for the tail
+      if (!stretched) return t;
       if (t < li) return (t / li) * before;
       if (t <= lo) return before + ((t - li) / (lo - li)) * span;
       return before + span + ((t - lo) / (1 - lo)) * after;
     };
-    const at = (t: number): [number, number] => {
-      const u = m(t);
+    const spiral = (u: number): [number, number] => {
       const a = u * turns * 2 * Math.PI;
       const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
+    const at = (t: number): [number, number] => spiral(m(t));
     /** Flat: the groove is the same width and light the whole way in. The
      *  hook stays so a tunnel can be tried again by changing one line. */
     const near = (): number => 1;
-    /** Stroke t0→t1 in short pieces so width and colour can follow the depth. */
+    /** Stroke record-time t0→t1, walked evenly along the groove. */
     const tube = (t0: number, t1: number, width: number, colour: (n: number, a: number) => string, alpha = 1): void => {
       if (t1 <= t0) return;
-      const pieces = Math.max(1, Math.ceil((m(t1) - m(t0)) * turns * 24));
+      const u0 = m(t0);
+      const u1 = m(t1);
+      const pieces = Math.max(1, Math.ceil((u1 - u0) * turns * 24));
       for (let i = 0; i < pieces; i += 1) {
-        const a0 = t0 + ((t1 - t0) * i) / pieces;
-        const a1 = t0 + ((t1 - t0) * (i + 1)) / pieces;
+        const b0 = u0 + ((u1 - u0) * i) / pieces;
+        const b1 = u0 + ((u1 - u0) * (i + 1)) / pieces;
         const n = near();
         g.lineWidth = Math.max(0.75, width * n);
         g.strokeStyle = colour(n, alpha);
         const steps = 4;
         g.beginPath();
         for (let k = 0; k <= steps; k += 1) {
-          const [x, y] = at(a0 + ((a1 - a0) * k) / steps);
+          const [x, y] = spiral(b0 + ((b1 - b0) * k) / steps);
           if (k === 0) g.moveTo(x, y);
           else g.lineTo(x, y);
         }
