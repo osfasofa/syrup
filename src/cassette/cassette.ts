@@ -16,7 +16,12 @@ export interface CassetteHost {
   resume(): void;
   error(msg: string): void;
   fmtTime(frames: number, sr: number): string;
+  /** Cut take `i` to a deck as a dub plate. */
+  cut(i: number, deck: 'a' | 'b'): void;
 }
+
+/** The drag type a take row carries to a deck. */
+export const TAKE_DRAG = 'application/x-syrup-take';
 
 export class Cassette {
   deck: DeckController | null = null;
@@ -161,7 +166,24 @@ export class Cassette {
       mk('play', () => this.playTake(g));
       mk('export', (b) => void this.exportTake(g, i, b));
       mk('delete', () => void this.deleteTake(g));
-      li.append(name, meta, verbs);
+      // Cut to a deck: the buttons for a thumb, the drag for a mouse.
+      const cut = document.createElement('span');
+      cut.className = 'cut-to';
+      cut.title = 'cut this take to a deck as a dub plate — or drag the row onto one';
+      for (const which of ['a', 'b'] as const) {
+        const b = document.createElement('button');
+        b.textContent = `→ ${which.toUpperCase()}`;
+        b.addEventListener('click', () => this.host.cut(i, which));
+        cut.appendChild(b);
+      }
+      li.draggable = true;
+      li.addEventListener('dragstart', (e) => {
+        e.dataTransfer?.setData(TAKE_DRAG, String(i));
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+        li.classList.add('dragging');
+      });
+      li.addEventListener('dragend', () => li.classList.remove('dragging'));
+      li.append(name, meta, verbs, cut);
       this.takesEl.appendChild(li);
     });
   }
@@ -197,6 +219,18 @@ export class Cassette {
       btn.disabled = false;
       btn.textContent = 'export';
     }
+  }
+
+  /**
+   * Render take `i` through the limiter as a file — the acetate. The name is
+   * what the deck will show.
+   */
+  async plate(i: number): Promise<File | null> {
+    const d = this.deck;
+    const g = this.groups[i];
+    if (!d || !g) return null;
+    const r = await d.exportWav(g.start, g.stop);
+    return new File([r.wav], `dub plate ${String(i + 1)}.wav`, { type: 'audio/wav' });
   }
 
   private async deleteTake(g: TakeGroup): Promise<void> {

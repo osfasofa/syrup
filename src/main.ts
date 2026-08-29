@@ -9,7 +9,7 @@ import { XPORT } from '@sk/audio/tape-fmt.gen';
 import { bootDeck, claimPage, makeContext, releaseDeck } from './decks/boot';
 import { printFile } from './decks/print';
 import { DECK_A, DECK_B, DECK_C } from './decks/profiles';
-import { Cassette } from './cassette/cassette';
+import { Cassette, TAKE_DRAG } from './cassette/cassette';
 import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
 import { Platter } from './platter/platter';
@@ -86,6 +86,8 @@ for (const which of ['a', 'b'] as const) {
 class DeckUI {
   deck: DeckController | null = null;
   readonly platter: Platter;
+  /** Set by the page: a take index dropped on this deck. */
+  onPlate: ((i: number) => void) | null = null;
   /** The record's own tempo, for chop lengths. The crate's records say; a drop is assumed 90. */
   bpm = 90;
   private rate = 1;
@@ -179,6 +181,27 @@ class DeckUI {
       this.dropEl.classList.remove('over');
       const f = e.dataTransfer?.files[0];
       if (f) void this.load(f);
+    });
+    // A take dragged from the cassette lands anywhere on the card and becomes
+    // the record — a dub plate.
+    const isTake = (e: DragEvent): boolean => e.dataTransfer?.types.includes(TAKE_DRAG) === true;
+    for (const ev of ['dragenter', 'dragover'] as const) {
+      this.root.addEventListener(ev, (e) => {
+        if (!isTake(e)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        this.root.classList.add('plate-over');
+      });
+    }
+    this.root.addEventListener('dragleave', (e) => {
+      if (!this.root.contains(e.relatedTarget as Node | null)) this.root.classList.remove('plate-over');
+    });
+    this.root.addEventListener('drop', (e) => {
+      if (!isTake(e)) return;
+      e.preventDefault();
+      this.root.classList.remove('plate-over');
+      const i = Number(e.dataTransfer?.getData(TAKE_DRAG));
+      if (Number.isFinite(i)) this.onPlate?.(i);
     });
 
     this.motorBtn.addEventListener('click', () => {
@@ -352,6 +375,11 @@ class DeckUI {
     this.applyRecordLoop();
   }
 
+  /** Put a file on the deck as its record (the print path). */
+  put(file: File): Promise<void> {
+    return this.load(file);
+  }
+
   private async load(file: File): Promise<void> {
     if (!this.deck || this.printing) return;
     resume();
@@ -428,13 +456,27 @@ class DeckUI {
 
 const uiA = new DeckUI('deck-a');
 const uiB = new DeckUI('deck-b');
+/** Cut take `i` from the cassette onto a deck — the dub plate. */
+function cutPlate(i: number, which: 'a' | 'b'): void {
+  const ui = which === 'a' ? uiA : uiB;
+  void cassette
+    .plate(i)
+    .then((f) => (f ? ui.put(f) : undefined))
+    .catch((err: unknown) => {
+      errEl.textContent = err instanceof Error ? err.message : String(err);
+    });
+}
+
 const cassette = new Cassette(el('cassette'), {
   resume,
   fmtTime,
   error: (m) => {
     errEl.textContent = m;
   },
+  cut: cutPlate,
 });
+uiA.onPlate = (i) => cutPlate(i, 'a');
+uiB.onPlate = (i) => cutPlate(i, 'b');
 
 // ------------------------------------------------------------------ sources
 
