@@ -12,6 +12,7 @@
 // (./motor.ts).
 import { isFling } from '@sk/motion/physics';
 import { REST_EPS, step, TURNTABLE, type MotorSpec, type PlatterState } from './motor';
+import type { Wave } from './waveform';
 
 /** 33⅓ rpm: one turn every 1.8 s at 1×. */
 const NOMINAL_RPS = 100 / 180;
@@ -91,8 +92,13 @@ export class Platter {
    * page's dev controls; the product ships at 1.
    */
   slinky = 1;
-  /** The record's waveform along the groove (0…1 per bin), or null. */
-  private wave: Float32Array | null = null;
+  /** The record's waveform along the groove, or null. */
+  private wave: Wave | null = null;
+  /** The waveform painted along the spiral, in the record's frame; rebuilt
+   *  only when what it depends on changes (see `waveKey`). */
+  private readonly waveLayer = document.createElement('canvas');
+  private readonly waveCx: CanvasRenderingContext2D;
+  private waveKey = '';
   /** The phosphor layer, in the record's frame (unrotated). */
   private readonly trail = document.createElement('canvas');
   private readonly trailCx: CanvasRenderingContext2D;
@@ -117,9 +123,11 @@ export class Platter {
     this.spec = spec;
     const cx = canvas.getContext('2d');
     const tcx = this.trail.getContext('2d');
-    if (!cx || !tcx) throw new Error('no 2d context');
+    const wcx = this.waveLayer.getContext('2d');
+    if (!cx || !tcx || !wcx) throw new Error('no 2d context');
     this.cx = cx;
     this.trailCx = tcx;
+    this.waveCx = wcx;
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
@@ -148,8 +156,9 @@ export class Platter {
   }
 
   /** The record's waveform, drawn along the groove; null draws no groove. */
-  setWave(w: Float32Array | null): void {
+  setWave(w: Wave | null): void {
     this.wave = w;
+    this.waveKey = '';
   }
 
   private engage(): void {
@@ -291,6 +300,78 @@ export class Platter {
    * chop lights white; the head is a bead on the groove. In the record's own
    * frame, so it turns with it.
    */
+  /**
+   * Paint the wave into the cached layer. Two passes over the record: the
+   * outer edge (max) forwards along the groove, the inner edge (min) back —
+   * one closed path, filled — then a bright hairline along the outer edge
+   * for the scope look. Amplitude is half the gap between turns, less a
+   * hair, so neighbouring turns never touch.
+   */
+  private paintWave(
+    wave: Wave,
+    r: number,
+    s: number,
+    turns: number,
+    m: (t: number) => number,
+    spiral: (u: number) => [number, number],
+  ): void {
+    const c = this.waveLayer;
+    if (c.width !== s || c.height !== s) {
+      c.width = s;
+      c.height = s;
+    }
+    const g = this.waveCx;
+    g.clearRect(0, 0, s, s);
+    g.save();
+    g.translate(r, r);
+    const bins = wave.min.length;
+    const gap = (r * (GROOVE_OUT - GROOVE_IN)) / turns; // radial distance between turns
+    const amp = gap * 0.46;
+    const edge = (t: number, v: number): [number, number] => {
+      const u = m(t);
+      const [x, y] = spiral(u);
+      const a = u * turns * 2 * Math.PI;
+      // The spiral's normal is (very nearly) radial.
+      return [x + Math.cos(a) * v * amp, y + Math.sin(a) * v * amp];
+    };
+    // The band.
+    g.beginPath();
+    for (let b = 0; b < bins; b += 1) {
+      const [x, y] = edge((b + 0.5) / bins, wave.max[b] ?? 0);
+      if (b === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    for (let b = bins - 1; b >= 0; b -= 1) {
+      const [x, y] = edge((b + 0.5) / bins, wave.min[b] ?? 0);
+      g.lineTo(x, y);
+    }
+    g.closePath();
+    g.fillStyle = 'rgba(160, 90, 214, 0.42)';
+    g.fill();
+    // The trace: a hairline along the outer edge, brighter.
+    g.beginPath();
+    for (let b = 0; b < bins; b += 1) {
+      const [x, y] = edge((b + 0.5) / bins, wave.max[b] ?? 0);
+      if (b === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.lineWidth = Math.max(0.6, s * 0.0018);
+    g.strokeStyle = 'rgba(220, 190, 250, 0.7)';
+    g.lineJoin = 'round';
+    g.stroke();
+    // And the centreline, faint: the groove itself.
+    g.beginPath();
+    for (let b = 0; b <= bins; b += 1) {
+      const [x, y] = spiral(m(b / bins));
+      if (b === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.lineWidth = Math.max(0.5, s * 0.0012);
+    g.strokeStyle = 'rgba(232, 220, 239, 0.18)';
+    g.stroke();
+    g.restore();
+  }
+
   private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove): void {
     const turns = Math.max(1, gr.turns);
     const p = Math.min(1, Math.max(0, gr.progress));
@@ -322,29 +403,19 @@ export class Platter {
       const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
-    // The waveform along the groove: the record's own picture. Each bin is a
-    // short stroke whose width and light are its loudness, laid along the
-    // spiral through the slinky map — so a latched loop's stretch is pulled
-    // out with its waveform, and the ends squeeze up with theirs.
+    // The waveform along the groove — a scope trace wrapped around the
+    // spiral: a band that swings radially about the groove's centreline by
+    // each bin's min and max, sized to the gap between turns. Painted into
+    // a cached layer in the record's frame; rebuilt only when the record,
+    // the size or the slinky layout changes, and blitted under the rotation.
     const wave = this.wave;
-    if (wave && wave.length > 1) {
-      g.lineCap = 'butt';
-      const bins = wave.length;
-      for (let b = 0; b < bins; b += 1) {
-        const a = wave[b] ?? 0;
-        const t0 = b / bins;
-        const t1 = (b + 1) / bins;
-        const u0 = m(t0);
-        const u1 = m(t1);
-        const [x0, y0] = spiral(u0);
-        const [x1, y1] = spiral(u1);
-        g.lineWidth = Math.max(0.6, s * (0.0025 + 0.02 * a));
-        g.strokeStyle = `rgba(${String(Math.round(120 + 60 * a))}, ${String(Math.round(80 + 60 * a))}, ${String(Math.round(160 + 60 * a))}, ${String(0.18 + 0.55 * a)})`;
-        g.beginPath();
-        g.moveTo(x0, y0);
-        g.lineTo(x1, y1);
-        g.stroke();
+    if (wave && wave.min.length > 1) {
+      const key = `${String(s)}|${String(wave.min.length)}|${z.toFixed(3)}|${String(li)}|${String(lo)}|${String(turns)}`;
+      if (key !== this.waveKey) {
+        this.waveKey = key;
+        this.paintWave(wave, r, s, turns, m, spiral);
       }
+      g.drawImage(this.waveLayer, -r, -r);
     }
 
     // The phosphor: fade what the wake layer holds, stamp the head on it in

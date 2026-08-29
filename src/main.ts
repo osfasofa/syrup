@@ -383,7 +383,7 @@ class DeckUI {
       const r = await d.exportWav(clip.start, clip.stop);
       const secs = (clip.stop - clip.start) / d.tape.sampleRate;
       const turns = Math.max(2, Math.min(16, Math.round(secs / 1.8)));
-      this.platter.setWave(await waveformOf(ctx, r.wav as ArrayBuffer, turns * 240));
+      this.platter.setWave(await waveformOf(ctx, r.wav as ArrayBuffer, turns * 720));
     } catch {
       this.platter.setWave(null);
     }
