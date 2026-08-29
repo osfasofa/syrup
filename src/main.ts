@@ -507,6 +507,27 @@ const bootAll = (async () => {
   errEl.textContent = err instanceof Error ? err.message : String(err);
 });
 
+// ------------------------------------------------------------------ dev knobs
+//
+// Test-only controls, never product surface: shown with `?dev` in the URL,
+// and each also settable from the URL (`?slinky=0.5`) or the console.
+
+const params = new URLSearchParams(location.search);
+function setSlinky(v: number): void {
+  const x = Math.max(0, Math.min(1, v));
+  uiA.platter.slinky = x;
+  uiB.platter.slinky = x;
+  el<HTMLInputElement>('dev-slinky').value = String(Math.round(x * 100));
+  el('dev-slinky-v').textContent = x.toFixed(2);
+}
+if (params.has('slinky')) setSlinky(Number(params.get('slinky')));
+if (params.has('dev')) {
+  el('dev').hidden = false;
+  el<HTMLInputElement>('dev-slinky').addEventListener('input', (e) => {
+    setSlinky(Number((e.target as HTMLInputElement).value) / 100);
+  });
+}
+
 // Leaving the page releases both tapes (see `releaseDeck`).
 addEventListener('pagehide', () => {
   for (const d of [uiA.deck, uiB.deck, cassette.deck]) if (d) releaseDeck(d);
@@ -538,6 +559,7 @@ declare global {
       fader: Crossfader;
       cassette: Cassette;
       sources: Sources;
+      slinky: (v: number) => void;
       booted: Promise<void>;
     };
   }
@@ -549,5 +571,6 @@ window.__syrup = {
   fader,
   cassette,
   sources,
+  slinky: setSlinky,
   booted: bootAll,
 };

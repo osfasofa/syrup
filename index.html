@@ -194,6 +194,9 @@
       .empty { color: var(--dim); font-size: 0.72rem; text-align: center; }
       .empty[hidden] { display: none; }
       footer { color: var(--dim); font-size: 0.7rem; text-align: center; line-height: 1.5; }
+      #dev { margin-top: 0.5rem; display: flex; justify-content: center; gap: 0.6rem; }
+      #dev[hidden] { display: none; }
+      #dev input { width: 12rem; vertical-align: middle; }
     </style>
   </head>
   <body>
@@ -329,6 +332,9 @@
 
       <footer>
         two turntables and a cassette in your browser. tapes live on this device.
+        <div id="dev" hidden>
+          <label>slinky <input id="dev-slinky" type="range" min="0" max="100" value="100" /> <span id="dev-slinky-v">1.00</span></label>
+        </div>
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>

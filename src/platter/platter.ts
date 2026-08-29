@@ -69,6 +69,12 @@ export class Platter {
   private groove: Groove | null = null;
   /** 0 = the record laid out as it is; 1 = the loop pulled out like a spring. */
   private zoom = 0;
+  /**
+   * How hard the slinky pulls, 0…1. A test knob: 0 draws a latched loop at
+   * its true size on the spiral; 1 pulls it out to REGION_SPAN. Set from the
+   * page's dev controls; the product ships at 1.
+   */
+  slinky = 1;
   /** The phosphor layer, in the record's frame (unrotated). */
   private readonly trail = document.createElement('canvas');
   private readonly trailCx: CanvasRenderingContext2D;
@@ -286,7 +292,7 @@ export class Platter {
     // groove (0…1), and strokes are walked evenly along the GROOVE — walking
     // them evenly in record time put almost no points in the stretched loop
     // and drew it as a polygon.
-    const z = this.zoom;
+    const z = this.zoom * Math.max(0, Math.min(1, this.slinky));
     const reg = gr.region;
     const li = reg ? Math.max(0, Math.min(1, reg.in)) : 0;
     const lo = reg ? Math.max(li, Math.min(1, reg.out)) : 1;
