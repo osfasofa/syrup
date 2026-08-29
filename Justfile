@@ -52,3 +52,17 @@ bump-sofakit sha:
     cd vendor/sofakit && git fetch -q origin && git checkout -q {{sha}}
     git add vendor/sofakit
     @echo "pinned vendor/sofakit at {{sha}} — now write the why into VENDOR.md and commit"
+
+# Production deploy, from this machine: Vercel's build image has no Rust, so
+# the wasm is built here and the finished output uploaded. One-time setup:
+# `npx vercel login`, then `npx vercel link --project prometheizz`.
+deploy: build-wasm-release bank
+    npm run typecheck
+    SK_DSP_WASM=target/wasm-opt/sk_dsp.wasm npx -y vercel build --prod --yes
+    npx -y vercel deploy --prebuilt --prod --yes
+
+# A preview deploy (its own URL), same recipe.
+deploy-preview: build-wasm-release bank
+    npm run typecheck
+    SK_DSP_WASM=target/wasm-opt/sk_dsp.wasm npx -y vercel build --yes
+    npx -y vercel deploy --prebuilt --yes

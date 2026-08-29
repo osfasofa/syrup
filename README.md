@@ -21,6 +21,13 @@ just check-all    # typecheck, lint, the node tests including the charter regist
 Needs the pinned Rust toolchain (the submodule's `rust-toolchain.toml` installs it on first
 `cargo` run), `just`, node ≥ 20, and `binaryen` for release builds.
 
+## Deploy
+
+Live at https://prometheizz.vercel.app. Vercel's build image has no Rust, so the deploy is done
+from a machine that has it: `just deploy` builds the release wasm, renders the crate, runs the
+Vercel build locally and uploads the finished output (`just deploy-preview` for a preview URL).
+One-time setup: `npx vercel login`, then `npx vercel link --project prometheizz`.
+
 ## The crate
 
 `scripts/bank.mjs` renders seven original 4-bar loops at 90 BPM (drums, sub bass, keys, a pad, a

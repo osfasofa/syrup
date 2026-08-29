@@ -21,3 +21,4 @@
 
 # The factory bank is rendered, not committed (scripts/bank.mjs)
 /public/bank/
+.env*
