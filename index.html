@@ -74,6 +74,16 @@
       .rate .label, .bank .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
+      .table { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.6rem; align-items: start; }
+      .disc { width: 9.5rem; height: 9.5rem; border-radius: 50%; cursor: grab; }
+      .disc:active { cursor: grabbing; }
+      .side { display: grid; gap: 0.4rem; }
+      .side .drop { padding: 0.55rem 0.4rem; }
+      .side .bank { justify-content: flex-start; gap: 0.3rem; }
+      .side .bank button { min-height: 32px; padding: 0.2rem 0.5rem; font-size: 0.72rem; }
+      .row .gap { width: 0.6rem; }
+      .chop { min-width: 2.8rem; font-weight: 700; }
+      .chop.held { background: var(--purple); color: #120c14; }
       .meter { height: 5px; background: #241a2c; border-radius: 3px; overflow: hidden; }
       .meter > div { height: 100%; width: 0; background: var(--ok); }
       .meter.hot > div { background: var(--rec); }
@@ -117,15 +127,23 @@
 
       <section class="deck" id="deck-a" data-role="platter" data-deck="a">
         <header><h2>DECK A</h2><span class="counter">0:00.0</span></header>
-        <div class="drop">drop a WAV here, or tap to pick one</div>
-        <div class="row bank" data-role="bank"><span class="label">or a record from the crate</span></div>
-        <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
+        <div class="table">
+          <canvas class="disc" aria-label="platter A — grab it"></canvas>
+          <div class="side">
+            <div class="drop">drop a WAV, or tap to pick one</div>
+            <div class="row bank" data-role="bank"></div>
+            <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
+          </div>
+        </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="row">
-          <button class="play" data-role="play">play</button>
-          <button class="stop" data-role="stop">stop</button>
+          <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
+          <span class="gap"></span>
+          <button class="chop" data-beats="0.5" data-role="chop" title="hold: loop the last half beat">½</button>
+          <button class="chop" data-beats="1" data-role="chop" title="hold: loop the last beat">1</button>
+          <button class="chop" data-beats="2" data-role="chop" title="hold: loop the last two beats">2</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">rate — pitch follows speed, always</span>
@@ -149,15 +167,23 @@
 
       <section class="deck" id="deck-b" data-role="platter" data-deck="b">
         <header><h2>DECK B</h2><span class="counter">0:00.0</span></header>
-        <div class="drop">drop a WAV here, or tap to pick one</div>
-        <div class="row bank" data-role="bank"><span class="label">or a record from the crate</span></div>
-        <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
+        <div class="table">
+          <canvas class="disc" aria-label="platter B — grab it"></canvas>
+          <div class="side">
+            <div class="drop">drop a WAV, or tap to pick one</div>
+            <div class="row bank" data-role="bank"></div>
+            <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
+          </div>
+        </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="row">
-          <button class="play" data-role="play">play</button>
-          <button class="stop" data-role="stop">stop</button>
+          <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
+          <span class="gap"></span>
+          <button class="chop" data-beats="0.5" data-role="chop" title="hold: loop the last half beat">½</button>
+          <button class="chop" data-beats="1" data-role="chop" title="hold: loop the last beat">1</button>
+          <button class="chop" data-beats="2" data-role="chop" title="hold: loop the last two beats">2</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">rate — pitch follows speed, always</span>

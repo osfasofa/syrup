@@ -10,6 +10,8 @@ import { bootDeck, claimPage, makeContext, releaseDeck } from './decks/boot';
 import { printFile } from './decks/print';
 import { DECK_A, DECK_B } from './decks/profiles';
 import { Crossfader } from './mixer/crossfader';
+import { Platter } from './platter/platter';
+import { SPEED_MAX } from '@sk/audio/tape-fmt.gen';
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
   const e = document.getElementById(id);
@@ -55,7 +57,11 @@ for (const which of ['a', 'b'] as const) {
   const btn = el<HTMLButtonElement>(`cut-${which}`);
   const hold = (e: PointerEvent): void => {
     e.preventDefault();
-    btn.setPointerCapture(e.pointerId);
+    try {
+      btn.setPointerCapture(e.pointerId);
+    } catch {
+      /* a synthetic pointer has no capture; the release listeners still fire */
+    }
     btn.classList.add('held');
     fader.cut(which);
   };
@@ -74,16 +80,20 @@ for (const which of ['a', 'b'] as const) {
 
 class DeckUI {
   deck: DeckController | null = null;
+  readonly platter: Platter;
+  /** The record's own tempo, for chop lengths. The crate's records say; a drop is assumed 90. */
+  bpm = 90;
   private rate = 1;
   private reversed = false;
   private printing = false;
+  private chop: { in: number; out: number } | null = null;
   private readonly root: HTMLElement;
   private readonly dropEl: HTMLElement;
   private readonly fileEl: HTMLInputElement;
   private readonly statusEl: HTMLElement;
   private readonly counterEl: HTMLElement;
   private readonly meterEl: HTMLElement;
-  private readonly playBtn: HTMLButtonElement;
+  private readonly motorBtn: HTMLButtonElement;
   private readonly revBtn: HTMLButtonElement;
   private readonly rateBtns: HTMLButtonElement[];
 
@@ -99,9 +109,27 @@ class DeckUI {
     this.statusEl = q('.status');
     this.counterEl = q('.counter');
     this.meterEl = q('.meter');
-    this.playBtn = q<HTMLButtonElement>('.play');
+    this.motorBtn = q<HTMLButtonElement>('.motor');
     this.revBtn = q<HTMLButtonElement>('.rev');
     this.rateBtns = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-rate]'));
+
+    // The platter owns the deck's speed. The deck rolls while anything moves
+    // the platter and stops when the motor is off and the record has come to
+    // rest — the platter, not a button, is the transport.
+    this.platter = new Platter(q<HTMLCanvasElement>('.disc'), SPEED_MAX, {
+      onSpeed: (r) => {
+        if (this.deck && !this.printing) this.deck.speed(r);
+      },
+      onEngage: () => {
+        if (!this.deck || this.printing) return;
+        resume();
+        const st = this.deck.status().state;
+        if (st === XPORT.STOPPED || st === XPORT.BRAKING) this.deck.play();
+      },
+      onRest: () => {
+        if (this.deck && !this.printing) this.deck.stop();
+      },
+    });
 
     this.dropEl.addEventListener('click', () => this.fileEl.click());
     this.fileEl.addEventListener('change', () => {
@@ -123,15 +151,11 @@ class DeckUI {
       if (f) void this.load(f);
     });
 
-    this.playBtn.addEventListener('click', () => {
+    this.motorBtn.addEventListener('click', () => {
       if (!this.deck || this.printing) return;
       resume();
-      this.applySpeed();
-      this.deck.play();
-    });
-    q<HTMLButtonElement>('.stop').addEventListener('click', () => {
-      if (!this.deck || this.printing) return;
-      this.deck.stop();
+      this.platter.motor(!this.platter.state.on);
+      this.motorBtn.classList.toggle('on', this.platter.state.on);
     });
     this.revBtn.addEventListener('click', () => {
       this.reversed = !this.reversed;
@@ -144,6 +168,39 @@ class DeckUI {
         for (const o of this.rateBtns) o.classList.toggle('on', o === b);
         this.applySpeed();
       });
+    }
+
+    // Chop: hold to loop the last ½, 1 or 2 beats of the record — the doubles
+    // gesture on one deck, with the deck's own frame-accurate loop and its
+    // 3 ms seam. Let go and the record runs on from where the loop left it.
+    for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>('.chop'))) {
+      const beats = Number(b.dataset['beats']);
+      const hold = (e: PointerEvent): void => {
+        e.preventDefault();
+        if (!this.deck || this.printing || this.chop) return;
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch {
+          /* as above */
+        }
+        b.classList.add('held');
+        const d = this.deck;
+        const s = d.status();
+        const len = Math.round((beats * 60 * s.sampleRate) / this.bpm);
+        const out = Math.max(len, Math.min(s.pos, d.tape.lengthFrames));
+        this.chop = { in: out - len, out };
+        d.setLoop(this.chop.in, this.chop.out, true);
+      };
+      const release = (): void => {
+        if (!this.chop) return;
+        b.classList.remove('held');
+        this.deck?.setLoop(this.chop.in, this.chop.out, false);
+        this.chop = null;
+      };
+      b.addEventListener('pointerdown', hold);
+      b.addEventListener('pointerup', release);
+      b.addEventListener('pointercancel', release);
+      b.addEventListener('lostpointercapture', release);
     }
   }
 
@@ -161,6 +218,7 @@ class DeckUI {
           const res = await fetch(r.file);
           if (!res.ok) throw new Error(`${r.name}: HTTP ${String(res.status)}`);
           await this.load(new File([await res.blob()], `${r.id}.wav`, { type: 'audio/wav' }));
+          this.bpm = r.bpm;
         })().catch((err: unknown) => {
           errEl.textContent = err instanceof Error ? err.message : String(err);
         });
@@ -179,13 +237,15 @@ class DeckUI {
   }
 
   private applySpeed(): void {
-    this.deck?.speed(this.reversed ? -this.rate : this.rate);
+    this.platter.setTarget(this.reversed ? -this.rate : this.rate);
   }
 
   private async load(file: File): Promise<void> {
     if (!this.deck || this.printing) return;
     resume();
     this.printing = true;
+    this.platter.motor(false);
+    this.motorBtn.classList.remove('on');
     errEl.textContent = '';
     this.dropEl.classList.add('busy');
     try {
@@ -204,14 +264,15 @@ class DeckUI {
     }
   }
 
-  frame(): void {
+  frame(nowMs: number): void {
     const d = this.deck;
     if (!d) return;
     d.tick();
+    this.platter.enabled = !this.printing;
+    this.platter.tick(nowMs);
     const s = d.status();
     this.counterEl.textContent = fmtTime(s.pos, s.sampleRate);
     const rolling = s.state === XPORT.ROLLING || s.state === XPORT.SPINUP;
-    this.playBtn.classList.toggle('on', rolling);
     const bar = this.meterEl.firstElementChild as HTMLElement | null;
     if (bar) bar.style.width = `${String(Math.min(100, s.outPeak * 100))}%`;
     this.meterEl.classList.toggle('hot', s.outPeak > 0.98);
@@ -219,7 +280,7 @@ class DeckUI {
       this.statusEl.textContent = s.dead
         ? 'the audio engine died — reload'
         : rolling
-          ? `${this.reversed ? '◀ ' : ''}${s.speed.toFixed(2)}× ${(12 * Math.log2(Math.max(0.01, Math.abs(s.speed)))).toFixed(1)} st`
+          ? `${s.speed < 0 ? '◀ ' : ''}${Math.abs(s.speed).toFixed(2)}× ${(12 * Math.log2(Math.max(0.01, Math.abs(s.speed)))).toFixed(1)} st${this.chop ? ' · chop' : ''}${this.platter.held ? ' · hand' : ''}`
           : s.underruns > 0
             ? `stopped · ${String(s.underruns)} underruns`
             : 'stopped';
@@ -271,9 +332,9 @@ addEventListener('pagehide', () => {
 
 // ------------------------------------------------------------------ frame loop
 
-function frame(): void {
-  uiA.frame();
-  uiB.frame();
+function frame(nowMs: number): void {
+  uiA.frame(nowMs);
+  uiB.frame(nowMs);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -285,9 +346,16 @@ declare global {
     __syrup?: {
       ctx: AudioContext;
       decks: () => { a: DeckController | null; b: DeckController | null };
+      platters: { a: Platter; b: Platter };
       fader: Crossfader;
       booted: Promise<void>;
     };
   }
 }
-window.__syrup = { ctx, decks: () => ({ a: uiA.deck, b: uiB.deck }), fader, booted: bootAll };
+window.__syrup = {
+  ctx,
+  decks: () => ({ a: uiA.deck, b: uiB.deck }),
+  platters: { a: uiA.platter, b: uiB.platter },
+  fader,
+  booted: bootAll,
+};

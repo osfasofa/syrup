@@ -98,7 +98,19 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
    the user's attention never committed its take. `print.ts` ticks on a 50 ms timer for its whole
    duration. The same exposure exists for any recording (S3 inherits the fix).
 
+6. **Two physics stack until T-034** (S2). The platter's motor and brake (`src/platter/motor.ts`)
+   drive `deck.speed()`, and the deck applies its own quartz spin-up, brake and ~133 ms follower on
+   top. The platter's numbers are the turntable's (0.7 s to speed); the deck's lag is visible as the
+   audio trailing the disc by about a tenth of a second on a hard scratch. Pending, not faked — the
+   status line says "hand" while a hand is on the record so nobody mistakes the lag for the design.
+7. **A dropped file is assumed to be 90 BPM** for chop lengths (S2); a crate record carries its
+   own tempo. A per-deck tempo control, or tap-tempo, is an open question below.
+
 ## 7. Open questions
+
+- Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.
+- The scratch under T-034: once the follower can be set, what τ feels like vinyl (≈10 ms?) and
+  does the platter want a `drag` term for the hand-on-platter warble?
 
 - Two decks are two OPFS trees; retention is per tape and unaware of the other deck.
 - Whether the cassette wants the platform's `bronze`/`shell` stocks as-is or its own grime macro over
