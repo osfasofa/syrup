@@ -1,0 +1,12 @@
+{
+  "name": "SYRUP",
+  "short_name": "SYRUP",
+  "description": "Two turntables and a cassette in your browser. Slow it down, chop it up.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#120c14",
+  "theme_color": "#120c14",
+  "icons": []
+}

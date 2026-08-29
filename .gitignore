@@ -1,0 +1,20 @@
+# macOS / editor
+.DS_Store
+._*
+*.swp
+*~
+.vscode/
+.idea/
+
+# Build output
+/node_modules/
+/dist/
+/target/
+
+# `vercel link` / `vercel build` state; tokens live under it. Never committed.
+.vercel
+
+# Environment
+.env
+.env.local
+.env.*.local

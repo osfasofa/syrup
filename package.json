@@ -1,0 +1,25 @@
+{
+  "name": "syrup",
+  "private": true,
+  "version": "0.0.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "build-wasm": "cd vendor/sofakit && cargo build -p sk-dsp-wasm --target wasm32-unknown-unknown --profile dev-fast",
+    "test": "npm run build-wasm && node --test tests/node/"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.33.0",
+    "playwright-core": "^1.58.0",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.40.0",
+    "vite": "^8.2.2"
+  }
+}

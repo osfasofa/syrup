@@ -1,0 +1,99 @@
+# The SYRUP charter
+
+**Status:** in force from S0. **Authority:** the platform's ADR-0002 §2b — every instrument ships a
+charter: its declared constraint set, enforced within the instrument as hard errors. This document
+is the human-readable half; `charter.json` beside it is the data half that
+`tests/node/charter.test.mjs` reads and enforces. `SYRUP` is a working codename under the platform's
+naming rules: a collision search and a trademark pass before anything public.
+
+SYRUP is built on one of the platform's two pillars — **the deck** — and refuses the other. Every
+platform invariant binds it unchanged: the audio-thread rules, the tape block format, the file
+identity system, the legal boundary, "every DSP algorithm is ours".
+
+## 1. What SYRUP is
+
+Two turntables and a cassette deck in a browser, for the Houston idiom of slowing records down and
+chopping them up. It is finished when it is a great chop-and-screw toy — never when it is a small
+workstation.
+
+## 2. Surface grammar
+
+1. **Two platters** — the hero interaction. Grab one and the record follows your hand: the platter
+   produces a *speed* into the deck's capstan, never a bare position. A still finger drags it toward
+   stop with the motor fighting back; let go and the motor recovers over the turntable's ~0.7 s
+   curve; a fling is a backspin or a scratch. Each platter has a **rate** — 0.60…1.20×, pitch
+   rigidly following speed, detents at 45→33 (0.7407), −8% and 1× — and a **motor** (start/stop with
+   a time and a curve). **Pitch follows speed, always. There is no time-stretch anywhere in this
+   product.**
+2. **One crossfader**, which can be run reversed ("hamster"), with **chop** (a momentary loop of the
+   last ½, 1 or 2 beats on the active deck) and **cut** stabs.
+3. **One cassette.** Record captures the *mix* — both decks through the fader, plus whatever is on
+   the input — to tape at 1×, with the cassette's stock printed on the way in: hiss, wear and wobble
+   are baked, never applied on playback. The cassette is the third transport and can itself be
+   slowed, which is the second generation of the historical chain. The one record button is the only
+   way sound enters a take. A refusal to record is never silent — the product names the reason.
+4. **A takes list.** Each take is a cassette region; rows carry play, share, export, delete, and the
+   take's sharing state: local · uploading · ghost · preview · full.
+5. **Sources:** the microphone (raw — voice processing requested off and the granted settings read
+   back), browser-tab audio where the platform offers it, and a dropped file onto a platter.
+6. **Reverb**, off by default, labelled as the modern variant, applied to the monitor and the export
+   only — never printed.
+
+## 3. Refusals
+
+Within SYRUP these are law, not guidance; the registry test fails the build on any of them:
+
+1. **No graph.** Nothing from the graph pillar — no compiler, no voices, no modules beyond the deck's
+   fixed chain and the limiter on the export path.
+2. **No cables, no nodes,** and no affordance suggesting one exists.
+3. **No synthesis, no patches, no sequencing, no modulation, no mixer beyond the crossfader** — not
+   as features, and not as *words* anywhere a user can see.
+4. **No time-stretch.** Slower is lower. That is the idiom.
+5. **No track grid, no timeline editing.** The deck below is multitrack by construction; the product
+   never shows it.
+6. **No accounts.** A session is a link; the link is the key.
+7. **No sibling-product reveal.** Nothing in SYRUP mentions or exposes the platform or its other
+   instruments. SYRUP opens its own databases (`syrup-a`, `syrup-b`, …).
+8. **The legal boundary.** No TE marks; and no real person's or label's name in any shipped
+   string — the genre is ours to play in, the people who made it are not ours to trade on.
+
+## 4. Enforcement
+
+`tests/node/charter.test.mjs` runs in `npm test` and CI, and fails hard, parameterised by
+`charter.json`:
+
+1. **Import jurisdiction:** the entry points are bundled and every transitive input must fall under
+   `allowedImports` and never in `forbiddenImports`. A graph import is a failing build, by name.
+2. **Shipped strings:** every string literal in the minified bundles, plus the page and the
+   manifest, is scanned for `forbiddenShippedTerms`. A violation names the term and the file.
+3. **Surface grammar:** at most two platters, at most one crossfader, exactly one record button.
+
+## 5. Honesty commitments
+
+- Tab audio capture exists only on desktop Chromium. The product says so where a user reaches for
+  it, and nowhere else.
+- The web shell cannot capture with the screen locked. Said in the one place a user hits it.
+- A shared take is a public file at an unguessable URL on a blob host. Said where a user shares.
+- The relay that carries a session sees sizes and timing, never content. A take that never uploaded
+  is marked as such, never silently missing.
+- Storage is the user's own device; `persist()` is requested inside the first record gesture.
+- Exports go through the platform's limiter — we never ship a clipped export.
+- Anything the platform has not yet given us (VENDOR.md, "asks") is shown as pending, not faked.
+
+## 6. Judgment calls (spec-silence records)
+
+1. **Loading a record is a print, not an import** (S0). The platform has no PCM import op; a dropped
+   file is played into the deck at 1× and recorded, raw (no stock). Replaced when the import op
+   lands; the user sees a progress bar, not a fake instant load.
+2. **Recording happens at 1×.** Historically the record was slowed on playback and the slowed mix
+   was recorded to cassette in real time — which is exactly what the deck does. Varispeed *record* is
+   not a goal.
+3. **Two decks are two databases.** See `src/decks/profiles.ts`.
+
+## 7. Open questions
+
+- Two decks are two OPFS trees; retention is per tape and unaware of the other deck.
+- Whether the cassette wants the platform's `bronze`/`shell` stocks as-is or its own grime macro over
+  them.
+- Preview encoding for shared takes: decimated int16 WAV first; Opus if size bites.
+- A native shell for screen-off capture — the platform names one; SYRUP inherits the question.

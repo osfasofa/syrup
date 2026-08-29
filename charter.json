@@ -1,0 +1,80 @@
+{
+  "instrument": "syrup",
+  "version": 1,
+  "pillars": {
+    "deck": true,
+    "graph": false
+  },
+  "surface": {
+    "hero": "platter",
+    "platters": 2,
+    "crossfaders": 1,
+    "recordButtons": 1,
+    "grammar": [
+      "two platters",
+      "one crossfader",
+      "one cassette",
+      "a takes list"
+    ]
+  },
+  "refusals": [
+    "graph",
+    "cables",
+    "synthesis",
+    "patch layer",
+    "sequencing",
+    "modulation",
+    "mixer beyond the crossfader",
+    "track grid",
+    "timeline editing",
+    "time-stretch",
+    "accounts",
+    "sibling-product reveal",
+    "real person or label names in shipped strings"
+  ],
+  "entryPoints": [
+    "src/main.ts",
+    "vendor/sofakit/src/workers/tape.worker.ts",
+    "vendor/sofakit/src/audio/engine.worklet.ts"
+  ],
+  "shippedPages": [
+    "index.html",
+    "public/syrup.webmanifest"
+  ],
+  "allowedImports": [
+    "src/",
+    "vendor/sofakit/src/audio/",
+    "vendor/sofakit/src/workers/",
+    "vendor/sofakit/src/storage/db.ts",
+    "vendor/sofakit/src/motion/"
+  ],
+  "forbiddenImports": [
+    "vendor/sofakit/src/audio/graph-host.ts",
+    "vendor/sofakit/src/audio/graph.worklet.ts",
+    "vendor/sofakit/src/audio/telemetry.ts",
+    "vendor/sofakit/src/workers/graph.worker.ts",
+    "vendor/sofakit/src/storage/db-studio.ts",
+    "vendor/sofakit/src/main.tsx"
+  ],
+  "forbiddenShippedTerms": [
+    "sofakit",
+    "reel",
+    "synth",
+    "patch",
+    "oscillator",
+    "sequencer",
+    "modulat",
+    "cable",
+    "workstation",
+    "stretch",
+    "teenage",
+    "op-1",
+    "op1",
+    "tp-7",
+    "tp7",
+    "dj screw",
+    "swishahouse",
+    "screwed up click",
+    "technics"
+  ]
+}

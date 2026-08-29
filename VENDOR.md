@@ -1,0 +1,50 @@
+# The platform pin — `vendor/sofakit`
+
+SYRUP is built on the deck pillar of the SOFAKIT platform (its ADR-0002: a two-pillar core, the
+**deck** and the **graph**, with instruments composing either). The platform is not published as a
+package, so it is consumed as a git submodule pinned to one commit. The pin only moves through
+`just bump-sofakit <sha>`, and every move is logged here with its reason.
+
+What SYRUP imports from the submodule — and the registry test (`tests/node/charter.test.mjs`)
+fails the build on anything outside this set:
+
+| Path | What |
+|---|---|
+| `src/audio/deck.ts` | `DeckController` — the tape transport, record, edit and journal API |
+| `src/audio/host.ts`, `abi.ts`, `spsc.ts`, `tape-layout.ts`, `tape-fmt.gen.ts` | the worklet host, the command ring, the shared-memory layout, the generated tape-format constants |
+| `src/audio/engine.worklet.ts` | the deck-only AudioWorklet processor (zero imports; bundled standalone) |
+| `src/audio/capture.ts`, `wav.ts` | raw mic capture with read-back; the int24 WAV encoder |
+| `src/workers/tape.worker.ts`, `tape-protocol.ts`, `peaks.ts` | the OPFS worker, its protocol, the peak pyramid |
+| `src/storage/db.ts` | the per-instrument IndexedDB profile and schema |
+| `src/motion/physics.ts` | the dependency-free flywheel |
+
+Never imported, by charter: anything under `src/audio/graph*`, `src/workers/graph.worker.ts`,
+`src/audio/telemetry.ts`, `src/storage/db-studio.ts`, `src/surface/`, `src/ui/`, `src/screen/`,
+`src/app/`, `src/reel/`.
+
+The wasm (`sk_dsp.wasm`) is built **from inside the submodule directory** — cargo reads
+`.cargo/config.toml` and `rust-toolchain.toml` from the current directory, not from
+`--manifest-path`, and without them the worklet links without imported memory and dies on boot.
+
+## Asks — what SYRUP needs from the platform and cannot do from TypeScript
+
+Each is a tiny additive change, filed as a ticket upstream with a PR that keeps every golden test
+bit-identical at defaults. Until each lands, SYRUP does the honest thing and says so.
+
+1. **A transport-feel op** (`OP.XPORT_PARAM`: spin-up, brake, follow-τ, speed limit). The deck's
+   speed follower has a ~133 ms time constant tuned for a tape spinning up; a hand on a platter
+   needs ~10 ms. Until then the scratch is smoothed and the UI says "pending".
+2. **A PCM import op** into a tape. Today the only write path is the record ring, so a dropped
+   file is *printed* — played into the deck at 1× and recorded (`src/decks/print.ts`).
+3. **A `shutdown` that releases immediately.** `shutdown()` posts `close` and returns; on a
+   same-tab navigation Chrome can bfcache the old document with the worker — and its exclusive
+   OPFS handles and web lock — frozen inside it, and the next page's boot waits for ever. SYRUP
+   terminates the worker on `pagehide` by reaching past a private field (`src/decks/boot.ts`,
+   `releaseDeck`). Found on the first same-tab reload.
+
+## Log
+
+- **2026-08-28 — pinned at `90a07c7`** (`origin/main`: "M6a — the sound is choosable (#58)"). The
+  merged state at fork time. The deck API used here (`boot`, `play/stop/seek/speed`, `setLoop`,
+  `arm/record/recordStop`, `erase`, `exportWav`, `listTakes`, `status`) has been stable since the
+  platform's M3/MR milestones.
