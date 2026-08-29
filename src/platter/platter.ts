@@ -91,6 +91,8 @@ export class Platter {
    * page's dev controls; the product ships at 1.
    */
   slinky = 1;
+  /** The record's waveform along the groove (0…1 per bin), or null. */
+  private wave: Float32Array | null = null;
   /** The phosphor layer, in the record's frame (unrotated). */
   private readonly trail = document.createElement('canvas');
   private readonly trailCx: CanvasRenderingContext2D;
@@ -143,6 +145,11 @@ export class Platter {
   /** What is on the record and where the head is; null = a blank disc. */
   setGroove(g: Groove | null): void {
     this.groove = g;
+  }
+
+  /** The record's waveform, drawn along the groove; null draws no groove. */
+  setWave(w: Float32Array | null): void {
+    this.wave = w;
   }
 
   private engage(): void {
@@ -277,10 +284,10 @@ export class Platter {
 
   /**
    * The groove: one spiral from the outer edge to the label, as many turns as
-   * the record has at 33⅓ — but NOTHING of it is drawn. The only mark on a
-   * plate is the phosphor: what the stylus paints as it reads, as bright as
-   * the sound is loud. The spiral's geometry is still the slinky map below,
-   * so the wake lands where the groove would be; a held
+   * the record has at 33⅓ — drawn as the record's own WAVEFORM (each bin a
+   * stroke as wide and as light as its loudness) with the phosphor over it:
+   * what the stylus paints as it reads, as bright as the sound is loud. The
+   * spiral's geometry is the slinky map below; a held
    * chop lights white; the head is a bead on the groove. In the record's own
    * frame, so it turns with it.
    */
@@ -315,6 +322,31 @@ export class Platter {
       const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
+    // The waveform along the groove: the record's own picture. Each bin is a
+    // short stroke whose width and light are its loudness, laid along the
+    // spiral through the slinky map — so a latched loop's stretch is pulled
+    // out with its waveform, and the ends squeeze up with theirs.
+    const wave = this.wave;
+    if (wave && wave.length > 1) {
+      g.lineCap = 'butt';
+      const bins = wave.length;
+      for (let b = 0; b < bins; b += 1) {
+        const a = wave[b] ?? 0;
+        const t0 = b / bins;
+        const t1 = (b + 1) / bins;
+        const u0 = m(t0);
+        const u1 = m(t1);
+        const [x0, y0] = spiral(u0);
+        const [x1, y1] = spiral(u1);
+        g.lineWidth = Math.max(0.6, s * (0.0025 + 0.02 * a));
+        g.strokeStyle = `rgba(${String(Math.round(120 + 60 * a))}, ${String(Math.round(80 + 60 * a))}, ${String(Math.round(160 + 60 * a))}, ${String(0.18 + 0.55 * a)})`;
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.lineTo(x1, y1);
+        g.stroke();
+      }
+    }
+
     // The phosphor: fade what the wake layer holds, stamp the head on it in
     // the record's frame, then lay it over the groove inside the rotation.
     {

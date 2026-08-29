@@ -34,6 +34,9 @@ export class Cassette {
   private wasRecording = false;
   private announced = false;
   private playingTo = -1; // frame at which a take's playback stops
+  /** Loop the take that is playing — the dub-tape mode. */
+  private looping = false;
+  private playingGroup: TakeGroup | null = null;
   private readonly recBtn: HTMLButtonElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly statusEl: HTMLElement;
@@ -75,6 +78,12 @@ export class Cassette {
       }
     });
     q<HTMLButtonElement>('.stop').addEventListener('click', () => this.deck?.stop());
+    const loopBtn = q<HTMLButtonElement>('.cloop');
+    loopBtn.addEventListener('click', () => {
+      this.looping = !this.looping;
+      loopBtn.classList.toggle('on', this.looping);
+      this.applyLoop();
+    });
     this.stockSel.addEventListener('change', () => this.deck?.setStock(Number(this.stockSel.value)));
     for (const b of this.rateBtns) {
       b.addEventListener('click', () => {
@@ -120,6 +129,9 @@ export class Cassette {
       d.seek(start);
       d.speed(1);
     }
+    // A take loop would wrap the punch-in; the cassette records straight.
+    this.playingGroup = null;
+    d.setLoop(0, 0, false);
     // rolling: punch in at the playhead and sum — tape physics.
     d.arm(0b0001);
     d.record(0);
@@ -215,6 +227,20 @@ export class Cassette {
     });
   }
 
+  /** The take that is playing cycles when loop is lit; runs to its end otherwise. */
+  private applyLoop(): void {
+    const d = this.deck;
+    const g = this.playingGroup;
+    if (!d) return;
+    if (g && this.looping) {
+      d.setLoop(g.start, g.stop, true);
+      this.playingTo = -1;
+    } else {
+      d.setLoop(g?.start ?? 0, g?.stop ?? 0, false);
+      this.playingTo = g ? g.stop : -1;
+    }
+  }
+
   private playTake(g: TakeGroup): void {
     const d = this.deck;
     if (!d || this.isRecording()) return;
@@ -222,7 +248,8 @@ export class Cassette {
     d.stop();
     d.seek(g.start);
     d.speed(this.rate);
-    this.playingTo = g.stop;
+    this.playingGroup = g;
+    this.applyLoop();
     d.play();
   }
 

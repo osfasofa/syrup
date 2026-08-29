@@ -17,6 +17,7 @@ import type { TakeGroup } from './cassette/takes';
 import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
 import { Platter } from './platter/platter';
+import { waveformOf } from './platter/waveform';
 import { SPEED_MAX } from '@sk/audio/tape-fmt.gen';
 
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -370,6 +371,24 @@ class DeckUI {
     show();
   }
 
+  /** Read the record's waveform for the groove: one render, once per record. */
+  private async refreshWave(): Promise<void> {
+    const d = this.deck;
+    const clip = d?.tape.clips[0]?.[0];
+    if (!d || !clip || clip.stop <= clip.start) {
+      this.platter.setWave(null);
+      return;
+    }
+    try {
+      const r = await d.exportWav(clip.start, clip.stop);
+      const secs = (clip.stop - clip.start) / d.tape.sampleRate;
+      const turns = Math.max(2, Math.min(16, Math.round(secs / 1.8)));
+      this.platter.setWave(await waveformOf(ctx, r.wav as ArrayBuffer, turns * 240));
+    } catch {
+      this.platter.setWave(null);
+    }
+  }
+
   attach(deck: DeckController): void {
     this.deck = deck;
     const clip = deck.tape.clips[0]?.[0];
@@ -378,6 +397,7 @@ class DeckUI {
     // A latched chop is a performance gesture, not state: a reload puts the
     // whole record back on, whatever loop the tape came back with.
     this.punched();
+    void this.refreshWave();
   }
 
   private applySpeed(): void {
@@ -432,6 +452,7 @@ class DeckUI {
       this.printing = false;
       this.punched();
       this.applySpeed();
+      void this.refreshWave();
     }
   }
 
