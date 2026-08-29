@@ -29,8 +29,23 @@ export interface PlatterEvents {
   onRest(): void;
 }
 
+/** Where the head is on the record, as the groove sees it. */
+export interface Groove {
+  /** 0 at the outer edge (the start), 1 at the label (the end). */
+  progress: number;
+  /** Turns of groove the record has: its length at 1×, one turn per 1.8 s. */
+  turns: number;
+  /** A held chop: the looped stretch, as progress fractions. */
+  loop: { in: number; out: number } | null;
+}
+
+/** The groove spans this band of the disc; outer → inner as it plays. */
+const GROOVE_OUT = 0.88;
+const GROOVE_IN = 0.42;
+
 export class Platter {
   readonly state: PlatterState = { omega: 0, target: 1, on: false, held: false };
+  private groove: Groove | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly cx: CanvasRenderingContext2D;
   private readonly ev: PlatterEvents;
@@ -72,6 +87,11 @@ export class Platter {
 
   get held(): boolean {
     return this.state.held;
+  }
+
+  /** What is on the record and where the head is; null = a blank disc. */
+  setGroove(g: Groove | null): void {
+    this.groove = g;
   }
 
   private engage(): void {
@@ -185,13 +205,17 @@ export class Platter {
 
     g.rotate(this.angle);
 
-    // Grooves: faint rings, so rotation reads even at speed.
-    g.strokeStyle = '#1f1724';
-    g.lineWidth = Math.max(1, s * 0.004);
-    for (let i = 0; i < 7; i += 1) {
-      g.beginPath();
-      g.arc(0, 0, r * (0.42 + i * 0.08), 0, 2 * Math.PI);
-      g.stroke();
+    if (this.groove) {
+      this.drawGroove(g, r, s, this.groove);
+    } else {
+      // A blank disc: faint rings, so rotation still reads.
+      g.strokeStyle = '#1f1724';
+      g.lineWidth = Math.max(1, s * 0.004);
+      for (let i = 0; i < 7; i += 1) {
+        g.beginPath();
+        g.arc(0, 0, r * (GROOVE_IN + i * 0.08), 0, 2 * Math.PI);
+        g.stroke();
+      }
     }
     // A strobe of dots at the rim: the turntable's own speed check.
     g.fillStyle = '#3a2a44';
@@ -216,5 +240,92 @@ export class Platter {
     g.fillStyle = '#120c14';
     g.fill();
     g.restore();
+  }
+
+  /**
+   * The groove: one spiral from the outer edge to the label, as many turns as
+   * the record has at 33⅓ — drawn as a tube you are looking down. The outer
+   * turns are near (wide, bright); the inner turns are far (thin, dim); the
+   * played stretch is a lit pipe with dark walls and a bright core; a held
+   * chop lights white; the head is a bead on the groove. In the record's own
+   * frame, so it turns with it.
+   */
+  private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove): void {
+    const turns = Math.max(1, gr.turns);
+    const p = Math.min(1, Math.max(0, gr.progress));
+    const at = (t: number): [number, number] => {
+      const a = t * turns * 2 * Math.PI;
+      const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * t);
+      return [Math.cos(a) * rad, Math.sin(a) * rad];
+    };
+    /** Depth: 1 at the outer edge (near), fading toward the label (far). */
+    const near = (t: number): number => 1 - 0.62 * t;
+    /** Stroke t0→t1 in short pieces so width and colour can follow the depth. */
+    const tube = (t0: number, t1: number, width: number, colour: (n: number, a: number) => string, alpha = 1): void => {
+      if (t1 <= t0) return;
+      const pieces = Math.max(1, Math.ceil((t1 - t0) * turns * 24));
+      for (let i = 0; i < pieces; i += 1) {
+        const a0 = t0 + ((t1 - t0) * i) / pieces;
+        const a1 = t0 + ((t1 - t0) * (i + 1)) / pieces;
+        const n = near((a0 + a1) / 2);
+        g.lineWidth = Math.max(0.75, width * n);
+        g.strokeStyle = colour(n, alpha);
+        const steps = 4;
+        g.beginPath();
+        for (let k = 0; k <= steps; k += 1) {
+          const [x, y] = at(a0 + ((a1 - a0) * k) / steps);
+          if (k === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    };
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    // The tunnel: the disc falls away toward the label.
+    const shade = g.createRadialGradient(0, 0, r * GROOVE_IN * 0.9, 0, 0, r * GROOVE_OUT * 1.05);
+    shade.addColorStop(0, '#0b070d');
+    shade.addColorStop(1, '#1a1320');
+    g.beginPath();
+    g.arc(0, 0, r * 0.96, 0, 2 * Math.PI);
+    g.fillStyle = shade;
+    g.fill();
+
+    // The whole groove, cut but unplayed: a dark channel with a faint lip.
+    tube(0, 1, s * 0.016, (_n, a) => `rgba(8, 5, 10, ${String(0.9 * a)})`);
+    tube(0, 1, s * 0.005, (n, a) => `rgba(120, 100, 135, ${String((0.12 + 0.3 * n) * a)})`);
+
+    // The played stretch: a lit pipe. Walls, body, then the bright core.
+    if (p > 0) {
+      tube(0, p, s * 0.03, (n, a) => `rgba(160, 90, 214, ${String(0.16 * n * a)})`);
+      tube(0, p, s * 0.017, (_n, a) => `rgba(60, 30, 80, ${String(0.95 * a)})`);
+      tube(0, p, s * 0.011, (n, a) => `rgba(${String(120 + 40 * n)}, ${String(70 + 30 * n)}, ${String(180 + 34 * n)}, ${String(a)})`);
+      tube(0, p, s * 0.0045, (n, a) => `rgba(${String(200 + 40 * n)}, ${String(170 + 50 * n)}, 240, ${String((0.55 + 0.45 * n) * a)})`);
+    }
+    // A held chop: the looped stretch, lit white.
+    if (gr.loop) {
+      const li = Math.max(0, Math.min(1, gr.loop.in));
+      const lo = Math.max(li, Math.min(1, gr.loop.out));
+      tube(li, lo, s * 0.034, (n, a) => `rgba(232, 220, 239, ${String(0.22 * n * a)})`);
+      tube(li, lo, s * 0.012, (n, a) => `rgba(255, 255, 255, ${String((0.7 + 0.3 * n) * a)})`);
+    }
+    // The start: a notch at the mouth of the groove.
+    const [sx, sy] = at(0);
+    g.beginPath();
+    g.arc(sx, sy, s * 0.013, 0, 2 * Math.PI);
+    g.fillStyle = '#8a7a96';
+    g.fill();
+    // The head: a bead on the groove, sized for its depth.
+    const [hx, hy] = at(p);
+    const hn = near(p);
+    g.beginPath();
+    g.arc(hx, hy, s * 0.03 * hn, 0, 2 * Math.PI);
+    g.fillStyle = 'rgba(232, 220, 239, 0.25)';
+    g.fill();
+    g.beginPath();
+    g.arc(hx, hy, s * 0.015 * hn, 0, 2 * Math.PI);
+    g.fillStyle = '#ffffff';
+    g.fill();
   }
 }

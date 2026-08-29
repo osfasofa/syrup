@@ -302,8 +302,22 @@ class DeckUI {
     if (!d) return;
     d.tick();
     this.platter.enabled = !this.printing;
-    this.platter.tick(nowMs);
     const s = d.status();
+    // The groove: the record's clip laid out as a spiral, one turn per 1.8 s
+    // at 33⅓, the head where the tape is.
+    const clip = d.tape.clips[0]?.[0];
+    if (clip && clip.stop > clip.start) {
+      const len = clip.stop - clip.start;
+      const frac = (f: number): number => (f - clip.start) / len;
+      this.platter.setGroove({
+        progress: frac(s.pos),
+        turns: Math.max(2, Math.min(16, Math.round(len / s.sampleRate / 1.8))),
+        loop: this.chop ? { in: frac(this.chop.in), out: frac(this.chop.out) } : null,
+      });
+    } else {
+      this.platter.setGroove(null);
+    }
+    this.platter.tick(nowMs);
     this.counterEl.textContent = fmtTime(s.pos, s.sampleRate);
     const rolling = s.state === XPORT.ROLLING || s.state === XPORT.SPINUP;
     const bar = this.meterEl.firstElementChild as HTMLElement | null;
