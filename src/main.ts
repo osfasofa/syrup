@@ -8,7 +8,9 @@ import type { DeckController } from '@sk/audio/deck';
 import { XPORT } from '@sk/audio/tape-fmt.gen';
 import { bootDeck, claimPage, makeContext, releaseDeck } from './decks/boot';
 import { printFile } from './decks/print';
-import { DECK_A, DECK_B } from './decks/profiles';
+import { DECK_A, DECK_B, DECK_C } from './decks/profiles';
+import { Cassette } from './cassette/cassette';
+import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
 import { Platter } from './platter/platter';
 import { SPEED_MAX } from '@sk/audio/tape-fmt.gen';
@@ -43,8 +45,11 @@ document.addEventListener('pointerdown', resume, { passive: true });
 
 // ------------------------------------------------------------------ the fader
 
+// The signal path, fixed: decks → crossfader → the cassette → the speakers,
+// with the input bus (mic, tab) joining at the cassette. What you hear is
+// what the cassette hears; what the cassette prints is what you heard.
 const fader = new Crossfader(ctx);
-fader.out.connect(ctx.destination);
+const sources = new Sources(ctx);
 
 const faderEl = el<HTMLInputElement>('fader');
 const hamsterBtn = el<HTMLButtonElement>('hamster');
@@ -303,6 +308,46 @@ class DeckUI {
 
 const uiA = new DeckUI('deck-a');
 const uiB = new DeckUI('deck-b');
+const cassette = new Cassette(el('cassette'), {
+  resume,
+  fmtTime,
+  error: (m) => {
+    errEl.textContent = m;
+  },
+});
+
+// ------------------------------------------------------------------ sources
+
+const micBtn = el<HTMLButtonElement>('mic');
+const tabBtn = el<HTMLButtonElement>('tab');
+const sourceNote = el('source-note');
+if (!Sources.tabPossible) {
+  tabBtn.disabled = true;
+  tabBtn.title = 'tab audio is desktop Chrome only';
+}
+micBtn.addEventListener('click', () => {
+  resume();
+  sources
+    .setMic(!sources.micOn)
+    .then(() => {
+      micBtn.classList.toggle('on', sources.micOn);
+      sourceNote.textContent =
+        sources.micOn && sources.micRaw === false ? 'the mic came back with voice processing on — this device would not turn it off' : '';
+    })
+    .catch((err: unknown) => {
+      errEl.textContent = err instanceof Error ? err.message : String(err);
+    });
+});
+tabBtn.addEventListener('click', () => {
+  resume();
+  sources
+    .setTab(!sources.tabOn)
+    .then(() => tabBtn.classList.toggle('on', sources.tabOn))
+    .catch((err: unknown) => {
+      tabBtn.classList.remove('on');
+      errEl.textContent = err instanceof Error ? err.message : String(err);
+    });
+});
 
 interface BankRecord {
   id: string;
@@ -334,13 +379,17 @@ const bootAll = (async () => {
   uiA.attach(a);
   const b = await bootDeck(ctx, DECK_B, fader.b);
   uiB.attach(b);
+  const c = await bootDeck(ctx, DECK_C, ctx.destination);
+  fader.out.connect(c.engine.node);
+  sources.bus.connect(c.engine.node);
+  cassette.attach(c);
 })().catch((err: unknown) => {
   errEl.textContent = err instanceof Error ? err.message : String(err);
 });
 
 // Leaving the page releases both tapes (see `releaseDeck`).
 addEventListener('pagehide', () => {
-  for (const u of [uiA, uiB]) if (u.deck) releaseDeck(u.deck);
+  for (const d of [uiA.deck, uiB.deck, cassette.deck]) if (d) releaseDeck(d);
 });
 
 // ------------------------------------------------------------------ frame loop
@@ -348,9 +397,15 @@ addEventListener('pagehide', () => {
 function frame(nowMs: number): void {
   uiA.frame(nowMs);
   uiB.frame(nowMs);
+  cassette.frame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// rAF stops in a hidden tab, and the decks' take tracking rides on tick():
+// a take that ends while the tab is hidden must still close and commit.
+setInterval(() => {
+  for (const d of [uiA.deck, uiB.deck, cassette.deck]) d?.tick();
+}, 250);
 
 // The acceptance harness's hand (tests/browser): the live objects, read-only by
 // convention. Never a product surface.
@@ -361,6 +416,8 @@ declare global {
       decks: () => { a: DeckController | null; b: DeckController | null };
       platters: { a: Platter; b: Platter };
       fader: Crossfader;
+      cassette: Cassette;
+      sources: Sources;
       booted: Promise<void>;
     };
   }
@@ -370,5 +427,7 @@ window.__syrup = {
   decks: () => ({ a: uiA.deck, b: uiB.deck }),
   platters: { a: uiA.platter, b: uiB.platter },
   fader,
+  cassette,
+  sources,
   booted: bootAll,
 };

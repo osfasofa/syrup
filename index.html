@@ -112,11 +112,28 @@
       .fader .opts button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.7rem; }
       .fader .opts button.on { color: var(--purple); }
 
+      .cassette { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.55rem; }
+      .cassette header { align-items: center; }
+      .cassette h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
+      .cassette .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+      .cassette .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
+      .cassette .transport { align-items: center; }
       #rec {
-        width: 3.4rem; height: 3.4rem; border-radius: 50%;
+        width: 3.4rem; height: 3.4rem; border-radius: 50%; padding: 0;
         border: 2px solid var(--rec); color: var(--rec); font-size: 1.3rem; line-height: 1;
-        display: none;
       }
+      #rec.on { background: var(--rec); color: #fff; }
+      .cassette select { font: inherit; color: var(--dim); background: #241a2c; border: 1px solid var(--edge); border-radius: 10px; padding: 0.45rem 0.6rem; min-height: 44px; }
+      .sources .note { width: 100%; text-align: center; color: var(--warn); font-size: 0.7rem; min-height: 1em; }
+      .sources button { font-size: 0.8rem; color: var(--dim); }
+      .sources button.on { color: var(--purple); }
+      .takes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+      .takes li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.8rem; }
+      .takes .meta { color: var(--dim); font-size: 0.72rem; }
+      .takes .verbs { display: flex; gap: 0.3rem; }
+      .takes .verbs button { min-height: 32px; padding: 0.2rem 0.55rem; font-size: 0.72rem; color: var(--dim); }
+      .empty { color: var(--dim); font-size: 0.72rem; text-align: center; }
+      .empty[hidden] { display: none; }
       footer { color: var(--dim); font-size: 0.7rem; text-align: center; line-height: 1.5; }
     </style>
   </head>
@@ -194,8 +211,38 @@
         </div>
       </section>
 
-      <!-- The one cassette record button (charter §2.3). Hidden until the cassette lands (S3). -->
-      <button id="rec" data-role="record" aria-label="record">●</button>
+      <section class="cassette" id="cassette" data-role="cassette">
+        <header><h2>CASSETTE</h2><span class="counter">0:00.0</span></header>
+        <div class="meter"><div></div></div>
+        <div class="status"></div>
+        <div class="row transport">
+          <!-- The one record button (charter §2.3): the only way sound enters a take. -->
+          <button id="rec" data-role="record" aria-label="record">●</button>
+          <button class="play" data-role="play">play</button>
+          <button class="stop" data-role="stop">stop</button>
+          <select class="stock" aria-label="cassette stock" title="printed on the way in — never applied on playback">
+            <option value="0">quartz</option>
+            <option value="1">bronze</option>
+            <option value="2">shell</option>
+            <option value="255">raw</option>
+          </select>
+        </div>
+        <div class="row rate" data-role="rate">
+          <span class="label">play it back slower still — the second generation</span>
+          <button data-rate="0.7407">45→33</button>
+          <button data-rate="0.85">−15%</button>
+          <button data-rate="0.92">−8%</button>
+          <button data-rate="1" class="on">1×</button>
+        </div>
+        <div class="row sources" data-role="sources">
+          <span class="label">also into the cassette</span>
+          <button id="mic" data-role="mic">mic</button>
+          <button id="tab" data-role="tab">tab audio</button>
+          <span class="note" id="source-note"></span>
+        </div>
+        <ol class="takes"></ol>
+        <div class="empty">no takes yet — the mix is recorded here, cassette grime and all</div>
+      </section>
 
       <footer>
         two turntables and a cassette in your browser. tapes live on this device.

@@ -9,3 +9,5 @@ import type { DbProfile } from '@sk/storage/db';
 
 export const DECK_A: DbProfile = { name: 'syrup-a' };
 export const DECK_B: DbProfile = { name: 'syrup-b' };
+/** The cassette: the third transport, the only one that records. */
+export const DECK_C: DbProfile = { name: 'syrup-c' };

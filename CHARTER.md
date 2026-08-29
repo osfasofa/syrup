@@ -106,6 +106,17 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 7. **A dropped file is assumed to be 90 BPM** for chop lengths (S2); a crate record carries its
    own tempo. A per-deck tempo control, or tap-tempo, is an open question below.
 
+8. **The cassette is what you hear** (S3). The fixed path is decks → crossfader → cassette →
+   speakers, with the input bus joining at the cassette, and the cassette's monitor is always on.
+   So a take prints exactly the mix that was audible, the decks stay audible while a take plays
+   back (as on a real desk), and there is no second, un-printed path to the speakers.
+9. **Punch-out keeps the cassette rolling** (S3) — the recorder's rule: only Stop halts a tape, so
+   you hear what you just laid down in context. The next record press from rolling punches in and
+   sums; from stopped it starts a new take after the last one.
+10. **Mic and tab capture are built on the platform's raw capture path and were not exercised by
+    the build's own harness** (permission prompts). The product reads back what the device
+    granted and says so; a device that will not turn voice processing off is reported, not hidden.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.
