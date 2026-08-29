@@ -204,6 +204,21 @@
       .takes .verbs { display: flex; gap: 0.3rem; }
       .takes .verbs button { min-height: 32px; padding: 0.2rem 0.55rem; font-size: 0.72rem; color: var(--dim); }
       .empty { color: var(--dim); font-size: 0.72rem; text-align: center; }
+      .link { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.5rem; align-items: center; margin-top: 0.4rem; border-top: 1px solid var(--edge); padding-top: 0.5rem; }
+      .link .label { grid-column: 1 / -1; color: var(--dim); font-size: 0.7rem; text-align: center; }
+      .link .note { color: var(--dim); font-size: 0.72rem; }
+      .link input { grid-column: 1 / -1; font: inherit; font-size: 0.8rem; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.45rem 0.6rem; min-height: 40px; }
+      .link button { font-size: 0.78rem; min-height: 36px; padding: 0.3rem 0.7rem; }
+      .incoming, .notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+      .incoming li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; background: #15101a; border: 1px dashed var(--edge); border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.8rem; }
+      .incoming li.full { border-style: solid; }
+      .incoming li.ghost { opacity: 0.55; }
+      .incoming .meta { color: var(--dim); font-size: 0.72rem; }
+      .incoming .verbs { display: flex; gap: 0.3rem; }
+      .incoming .verbs button { min-height: 32px; padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--dim); }
+      .notes li { color: var(--dim); font-size: 0.76rem; padding: 0.1rem 0.4rem; }
+      .notes li b { color: var(--ink); font-weight: 400; }
+      .fine { color: var(--dim); font-size: 0.66rem; text-align: center; margin: 0.3rem 0 0; line-height: 1.4; }
       .empty[hidden] { display: none; }
       footer { color: var(--dim); font-size: 0.7rem; text-align: center; line-height: 1.5; }
       #dev { margin-top: 0.5rem; display: flex; justify-content: center; gap: 0.6rem; }
@@ -351,6 +366,15 @@
         </div>
         <ol class="takes"></ol>
         <div class="empty">no takes yet — the mix is recorded here, cassette grime and all</div>
+        <div class="link" data-role="link">
+          <span class="label">the link — takes go to whoever holds it</span>
+          <button id="share" title="copy the session link">copy the link</button>
+          <span id="link-status" class="note"></span>
+          <input id="note" type="text" placeholder="shout-out" maxlength="120" aria-label="shout-out" />
+        </div>
+        <ol class="incoming" id="incoming"></ol>
+        <ol class="notes" id="notes"></ol>
+        <p class="fine">a shared take is a public file at an unguessable address. the relay sees sizes and timing, never sound.</p>
       </section>
 
       <footer>

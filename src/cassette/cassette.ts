@@ -18,6 +18,10 @@ export interface CassetteHost {
   fmtTime(frames: number, sr: number): string;
   /** Cut take `i` to a deck as a dub plate. */
   cut(i: number, deck: 'a' | 'b'): void;
+  /** A new take has landed on the tape (its group index). */
+  onTake?(i: number, g: TakeGroup): void;
+  /** The share state of take group `g`, as a short label, or '' for none. */
+  shareLabel?(g: TakeGroup): string;
 }
 
 /** The drag type a take row carries to a deck. */
@@ -28,6 +32,7 @@ export class Cassette {
   private groups: TakeGroup[] = [];
   private rate = 1;
   private wasRecording = false;
+  private announced = false;
   private playingTo = -1; // frame at which a take's playback stops
   private readonly recBtn: HTMLButtonElement;
   private readonly playBtn: HTMLButtonElement;
@@ -139,8 +144,26 @@ export class Cassette {
   async refresh(): Promise<void> {
     const d = this.deck;
     if (!d) return;
+    const before = new Set(this.groups.map((g) => `${String(g.start)}-${String(g.stop)}`));
     this.groups = groupTakes(await d.listTakes());
     this.render();
+    // New groups (not seen before this refresh) are announced once.
+    if (this.announced) {
+      this.groups.forEach((g, i) => {
+        const k = `${String(g.start)}-${String(g.stop)}`;
+        if (!before.has(k)) this.host.onTake?.(i, g);
+      });
+    }
+    this.announced = true;
+  }
+
+  /** Re-render the rows (share labels changed). */
+  repaint(): void {
+    this.render();
+  }
+
+  get takes(): readonly TakeGroup[] {
+    return this.groups;
   }
 
   private render(): void {
@@ -156,7 +179,8 @@ export class Cassette {
       name.textContent = `take ${String(i + 1)}`;
       const meta = document.createElement('span');
       meta.className = 'meta';
-      meta.textContent = `${this.host.fmtTime(g.stop - g.start, sr)} · ${STOCK_NAMES[g.stock] ?? '?'}${g.layers > 1 ? ` · ${String(g.layers)} layers` : ''}`;
+      const share = this.host.shareLabel?.(g) ?? '';
+      meta.textContent = `${this.host.fmtTime(g.stop - g.start, sr)} · ${STOCK_NAMES[g.stock] ?? '?'}${g.layers > 1 ? ` · ${String(g.layers)} layers` : ''}${share ? ` · ${share}` : ''}`;
       const verbs = document.createElement('span');
       verbs.className = 'verbs';
       const mk = (label: string, fn: (btn: HTMLButtonElement) => void): HTMLButtonElement => {

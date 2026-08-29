@@ -49,10 +49,9 @@ same spool should degrade sanely on them:
 
 | kind | data | meaning |
 |---|---|---|
-| `take` | `{deck, frames, rate, loopIn, loopOut, speed, preview:{url, sha256, bytes}}` | a take, with its low-fidelity preview |
-| `take:wav` | `{url, sha256, bytes}`, `parent` = the take | the full-fidelity file, arriving later |
-| `state` | `{rateA, rateB, fader, stock}` | a small snapshot for "sync up" |
-| `note` | body text | shout-outs |
+| `take` | `{device, name, frames, rate, stock, preview:{url, sha256, bytes}, previewRate}` | a take, with its low-fidelity preview |
+| `take:wav` | `{device, wav:{url, sha256, bytes}}`, `parent` = the take | the full-fidelity file, arriving later |
+| `note` | body text, `{device}` | shout-outs |
 
 ## Honesty
 

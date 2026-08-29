@@ -13,12 +13,13 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
     "baseUrl": ".",
     "paths": { "@sk/*": ["vendor/sofakit/src/*"] }
   },
   "include": [
     "src",
+    "api",
     "vite.config.ts",
     "vite",
     "vendor/sofakit/src/audio/imports.d.ts",

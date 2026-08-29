@@ -10,6 +10,10 @@ import { bootDeck, claimPage, makeContext, releaseDeck } from './decks/boot';
 import { printFile } from './decks/print';
 import { DECK_A, DECK_B, DECK_C } from './decks/profiles';
 import { Cassette, TAKE_DRAG } from './cassette/cassette';
+import { Session } from './spool/session';
+import { SharePipeline } from './share/pipeline';
+import { Incoming } from './share/incoming';
+import type { TakeGroup } from './cassette/takes';
 import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
 import { Platter } from './platter/platter';
@@ -493,6 +497,41 @@ function cutPlate(i: number, which: 'a' | 'b'): void {
     });
 }
 
+// ------------------------------------------------------------------ the link
+//
+// One spool per session; the link is the key. Takes go up as they land:
+// preview first, the plate behind it. Whoever holds the link sees them fill
+// in. Nothing here blocks the instrument — a failed upload is a label on the
+// row, never a stall.
+
+let session: Session | null = null;
+const keyOf = (g: TakeGroup): string => `${String(g.start)}-${String(g.stop)}`;
+const pipeline = new SharePipeline(
+  ctx,
+  () => session,
+  () => cassette.deck,
+  () => cassette.repaint(),
+);
+const incoming = new Incoming(ctx, () => renderIncoming());
+
+function shareLabel(g: TakeGroup): string {
+  const st = pipeline.stateOf(keyOf(g));
+  switch (st.s) {
+    case 'local':
+      return '';
+    case 'rendering':
+      return 'rendering…';
+    case 'uploading':
+      return `sending ${st.what}${st.attempt > 1 ? ` (try ${String(st.attempt)})` : ''}…`;
+    case 'preview':
+      return 'preview on the link · plate sending…';
+    case 'shared':
+      return 'on the link';
+    case 'failed':
+      return `not shared — ${st.why}`;
+  }
+}
+
 const cassette = new Cassette(el('cassette'), {
   resume,
   fmtTime,
@@ -500,7 +539,118 @@ const cassette = new Cassette(el('cassette'), {
     errEl.textContent = m;
   },
   cut: cutPlate,
+  onTake: (i, g) => pipeline.share(keyOf(g), g, `take ${String(i + 1)} from ${session?.device ?? 'here'}`),
+  shareLabel,
 });
+
+const linkStatus = el('link-status');
+const notesEl = el<HTMLOListElement>('notes');
+const incomingEl = el<HTMLOListElement>('incoming');
+
+function renderIncoming(): void {
+  incomingEl.textContent = '';
+  for (const row of incoming.list()) {
+    const li = document.createElement('li');
+    li.className = row.state === 'full' ? 'full' : row.state === 'ghost' || row.state === 'fetching' ? 'ghost' : '';
+    const name = document.createElement('span');
+    name.textContent = row.data.name;
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent =
+      row.state === 'ghost'
+        ? 'on its way…'
+        : row.state === 'fetching'
+          ? 'fetching the preview…'
+          : row.state === 'preview'
+            ? `${fmtTime(row.data.frames, row.data.rate)} · preview · plate on its way…`
+            : row.state === 'full'
+              ? `${fmtTime(row.data.frames, row.data.rate)} · plate`
+              : row.state === 'corrupt'
+                ? 'the file did not match its fingerprint'
+                : 'could not be fetched';
+    const verbs = document.createElement('span');
+    verbs.className = 'verbs';
+    const mk = (label: string, fn: () => void, enabled = true): void => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.disabled = !enabled;
+      b.addEventListener('click', fn);
+      verbs.appendChild(b);
+    };
+    mk(incoming.isPlaying ? 'stop' : 'preview', () => {
+      resume();
+      incoming.playPreview(row);
+      renderIncoming();
+    }, row.previewBuffer !== null);
+    for (const which of ['a', 'b'] as const) {
+      mk(`→ ${which.toUpperCase()}`, () => {
+        if (row.plate) void (which === 'a' ? uiA : uiB).put(row.plate);
+      }, row.plate !== null);
+    }
+    li.append(name, meta, verbs);
+    incomingEl.appendChild(li);
+  }
+}
+
+function renderNotes(): void {
+  if (!session) return;
+  notesEl.textContent = '';
+  for (const n of session.notes().slice(-6)) {
+    const li = document.createElement('li');
+    const who = document.createElement('b');
+    who.textContent = `${(n.data as { device?: string } | undefined)?.device ?? '?'}: `;
+    li.append(who, n.body);
+    notesEl.appendChild(li);
+  }
+}
+
+function renderLink(): void {
+  if (!session) {
+    linkStatus.textContent = 'starting…';
+    return;
+  }
+  const s = session.status;
+  const peers = session.incoming().length;
+  linkStatus.textContent = `${session.device} · ${s}${peers ? ` · ${String(peers)} from friends` : ''}`;
+}
+
+el<HTMLButtonElement>('share').addEventListener('click', () => {
+  if (!session) return;
+  const link = session.link;
+  void navigator.clipboard
+    .writeText(link)
+    .then(() => {
+      linkStatus.textContent = 'copied — send it to someone';
+    })
+    .catch(() => {
+      prompt('the link', link);
+    });
+});
+el<HTMLInputElement>('note').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !session) return;
+  const inp = e.target as HTMLInputElement;
+  const text = inp.value.trim();
+  if (!text) return;
+  session.note(text);
+  inp.value = '';
+  renderNotes();
+});
+
+Session.start()
+  .then((s) => {
+    session = s;
+    s.onChange(() => {
+      renderLink();
+      renderNotes();
+      incoming.sync(s);
+    });
+    renderLink();
+    renderNotes();
+    incoming.sync(s);
+  })
+  .catch((err: unknown) => {
+    linkStatus.textContent = `no link: ${err instanceof Error ? err.message : String(err)}`;
+  });
 uiA.onPlate = (i) => cutPlate(i, 'a');
 uiB.onPlate = (i) => cutPlate(i, 'b');
 
@@ -634,6 +784,9 @@ declare global {
       cassette: Cassette;
       sources: Sources;
       slinky: (v: number) => void;
+      session: () => Session | null;
+      pipeline: SharePipeline;
+      incoming: Incoming;
       booted: Promise<void>;
     };
   }
@@ -646,5 +799,8 @@ window.__syrup = {
   cassette,
   sources,
   slinky: setSlinky,
+  session: () => session,
+  pipeline,
+  incoming,
   booted: bootAll,
 };
