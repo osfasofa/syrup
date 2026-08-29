@@ -12,11 +12,12 @@ const tls =
     : undefined;
 
 // Cross-origin isolation, or there is no SharedArrayBuffer and the deck cannot
-// boot. `credentialless` (not `require-corp`) because shared takes are fetched
-// from a blob host on another origin.
+// boot. `require-corp`, not `credentialless`: iOS Safari knows only the former
+// (found on the first phone, 2026-08-29). Shared takes come from a blob host
+// on another origin, fetched in CORS mode, which require-corp permits.
 const COI = {
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Cross-Origin-Embedder-Policy': 'credentialless',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Document-Isolation-Policy': 'isolate-and-require-corp',
 };
