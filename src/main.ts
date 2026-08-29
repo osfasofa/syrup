@@ -436,6 +436,7 @@ class DeckUI {
         turns: Math.max(2, Math.min(16, Math.round(len / s.sampleRate / 1.8))),
         loop: this.chop ? { in: frac(this.chop.in), out: frac(this.chop.out) } : null,
         region: this.region ? { in: frac(this.region.in), out: frac(this.region.out) } : null,
+        level: s.outPeak,
       });
     } else {
       this.platter.setGroove(null);

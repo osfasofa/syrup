@@ -39,6 +39,19 @@ export interface Groove {
   loop: { in: number; out: number } | null;
   /** The record's own loop-in/out, as progress fractions; null = the whole record. */
   region: { in: number; out: number } | null;
+  /** The deck's output peak, linear 0…1: the stylus's brightness. */
+  level: number;
+}
+
+/** Level → brightness: 0 at −48 dBFS, 1 at 0 dBFS, with a floor so a silent
+ *  stylus can still be found on the groove. */
+const LEVEL_FLOOR_DB = -48;
+const STYLUS_FLOOR = 0.12;
+function brightness(level: number): number {
+  if (!(level > 0)) return STYLUS_FLOOR;
+  const db = 20 * Math.log10(level);
+  const b = Math.max(0, Math.min(1, 1 - db / LEVEL_FLOOR_DB));
+  return STYLUS_FLOOR + (1 - STYLUS_FLOOR) * b;
 }
 
 /** How much of the spiral a punched loop is pulled out to occupy. */
@@ -369,14 +382,13 @@ export class Platter {
       tc.fillStyle = `rgba(0, 0, 0, ${String(fade)})`;
       tc.fillRect(0, 0, s, s);
       tc.globalCompositeOperation = 'source-over';
+      // The stylus stamps a point whose brightness is the deck's level: the
+      // wake becomes a trace of the sound along the groove.
       const [hx, hy] = spiral(m(p));
-      const glow = tc.createRadialGradient(r + hx, r + hy, 0, r + hx, r + hy, s * 0.02);
-      glow.addColorStop(0, 'rgba(220, 180, 255, 0.55)');
-      glow.addColorStop(1, 'rgba(200, 150, 240, 0)');
-      tc.fillStyle = glow;
-      tc.beginPath();
-      tc.arc(r + hx, r + hy, s * 0.02, 0, 2 * Math.PI);
-      tc.fill();
+      const b = brightness(gr.level);
+      const px = Math.max(1.5, s * 0.006);
+      tc.fillStyle = `rgba(${String(Math.round(170 + 85 * b))}, ${String(Math.round(120 + 135 * b))}, 255, ${String(0.15 + 0.85 * b)})`;
+      tc.fillRect(r + hx - px / 2, r + hy - px / 2, px, px);
       g.drawImage(this.trail, -r, -r);
     }
     // The punched loop: a tick at in and at out, and the stretch lit softly.
@@ -403,16 +415,11 @@ export class Platter {
     g.arc(sx, sy, s * 0.013, 0, 2 * Math.PI);
     g.fillStyle = '#8a7a96';
     g.fill();
-    // The head: a bead on the groove, sized for its depth.
+    // The stylus: a pixel on the groove, as bright as the sound is loud.
     const [hx, hy] = at(p);
-    const hn = near();
-    g.beginPath();
-    g.arc(hx, hy, s * 0.03 * hn, 0, 2 * Math.PI);
-    g.fillStyle = 'rgba(232, 220, 239, 0.25)';
-    g.fill();
-    g.beginPath();
-    g.arc(hx, hy, s * 0.015 * hn, 0, 2 * Math.PI);
-    g.fillStyle = '#ffffff';
-    g.fill();
+    const b = brightness(gr.level);
+    const px = Math.max(2, s * 0.008);
+    g.fillStyle = `rgba(255, 255, 255, ${String(0.2 + 0.8 * b)})`;
+    g.fillRect(hx - px / 2, hy - px / 2, px, px);
   }
 }
