@@ -222,27 +222,44 @@ class DeckUI {
     }
   }
 
-  /** The crate: one button per factory record. Choosing one is a drop. */
+  /** The crate: a one-line picker — ◀ name ▶ and "put on". One record at a time. */
   crate(records: BankRecord[]): void {
-    const row = this.root.querySelector<HTMLElement>('.bank');
-    if (!row) return;
-    for (const r of records) {
-      const b = document.createElement('button');
-      b.textContent = r.name;
-      b.title = `${String(r.bpm)} bpm · ${String(r.bars)} bars`;
-      b.addEventListener('click', () => {
-        void (async () => {
-          for (const o of row.querySelectorAll('button')) o.classList.toggle('on', o === b);
-          const res = await fetch(r.file);
-          if (!res.ok) throw new Error(`${r.name}: HTTP ${String(res.status)}`);
-          await this.load(new File([await res.blob()], `${r.id}.wav`, { type: 'audio/wav' }));
-          this.bpm = r.bpm;
-        })().catch((err: unknown) => {
-          errEl.textContent = err instanceof Error ? err.message : String(err);
-        });
+    const box = this.root.querySelector<HTMLElement>('.crate');
+    if (!box || records.length === 0) return;
+    const pick = box.querySelector<HTMLElement>('.pick');
+    const q = (sel: string): HTMLButtonElement => {
+      const e = box.querySelector<HTMLButtonElement>(sel);
+      if (!e || !pick) throw new Error(`crate is missing ${sel}`);
+      return e;
+    };
+    let i = 0;
+    const show = (): void => {
+      const r = records[i];
+      if (!r || !pick) return;
+      pick.textContent = r.name;
+      pick.title = `${String(r.bpm)} bpm · ${String(r.bars)} bars · ${String(i + 1)}/${String(records.length)}`;
+    };
+    q('.prev').addEventListener('click', () => {
+      i = (i + records.length - 1) % records.length;
+      show();
+    });
+    q('.next').addEventListener('click', () => {
+      i = (i + 1) % records.length;
+      show();
+    });
+    q('.put').addEventListener('click', () => {
+      const r = records[i];
+      if (!r) return;
+      void (async () => {
+        const res = await fetch(r.file);
+        if (!res.ok) throw new Error(`${r.name}: HTTP ${String(res.status)}`);
+        await this.load(new File([await res.blob()], `${r.id}.wav`, { type: 'audio/wav' }));
+        this.bpm = r.bpm;
+      })().catch((err: unknown) => {
+        errEl.textContent = err instanceof Error ? err.message : String(err);
       });
-      row.appendChild(b);
-    }
+    });
+    show();
   }
 
   attach(deck: DeckController): void {

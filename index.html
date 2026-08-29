@@ -35,7 +35,42 @@
         user-select: none;
         -webkit-user-select: none;
       }
-      main { width: min(30rem, 100vw); padding: 0.75rem 1rem 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+      /* One grid, two shapes. A phone stacks it: A, the fader, B, the cassette.
+         A desk lays the two turntables either side of the cassette, with the
+         crossfader under the cassette — the way the gear sits on a table. */
+      main {
+        width: min(30rem, 100vw);
+        padding: 0.75rem 1rem 2rem;
+        display: grid;
+        gap: 0.75rem;
+        grid-template-columns: 1fr;
+        grid-template-areas: 'head' 'err' 'a' 'x' 'b' 'c' 'foot';
+        align-content: start;
+      }
+      main > header { grid-area: head; }
+      #err { grid-area: err; }
+      #deck-a { grid-area: a; }
+      #xfade { grid-area: x; }
+      #deck-b { grid-area: b; }
+      #cassette { grid-area: c; }
+      main > footer { grid-area: foot; }
+      @media (min-width: 62rem) {
+        main {
+          width: min(78rem, 100vw);
+          padding: 1rem 1.25rem 2rem;
+          grid-template-columns: minmax(19rem, 1fr) minmax(22rem, 1.15fr) minmax(19rem, 1fr);
+          grid-template-areas:
+            'head head head'
+            'err  err  err'
+            'a    c    b'
+            'a    x    b'
+            'foot foot foot';
+          align-items: start;
+        }
+        #xfade { align-self: start; }
+        .disc { width: 11rem; height: 11rem; }
+        .table { grid-template-columns: 11rem 1fr; }
+      }
       header { display: flex; align-items: baseline; justify-content: space-between; }
       header h1 { font-size: 1rem; margin: 0; letter-spacing: 0.4em; font-weight: 700; color: var(--purple); }
       #err { color: var(--warn); font-size: 0.78rem; text-align: center; min-height: 1.2em; }
@@ -71,7 +106,7 @@
       button.held { background: var(--purple); color: #120c14; }
       button:disabled { opacity: 0.4; cursor: default; }
       .rate button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-      .rate .label, .bank .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .chops .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       .table { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.6rem; align-items: start; }
@@ -79,10 +114,13 @@
       .disc:active { cursor: grabbing; }
       .side { display: grid; gap: 0.4rem; }
       .side .drop { padding: 0.55rem 0.4rem; }
-      .side .bank { justify-content: flex-start; gap: 0.3rem; }
-      .side .bank button { min-height: 32px; padding: 0.2rem 0.5rem; font-size: 0.72rem; }
-      .row .gap { width: 0.6rem; }
-      .chop { min-width: 2.8rem; font-weight: 700; }
+      .crate { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 0.35rem; align-items: center; }
+      .crate .label { color: var(--dim); font-size: 0.7rem; }
+      .crate button { min-height: 34px; padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--dim); }
+      .crate .put { color: var(--ink); }
+      .crate .pick { text-align: center; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .crate[hidden] { display: none; }
+      .chop { min-width: 3.6rem; font-weight: 700; }
       .chop.held { background: var(--purple); color: #120c14; }
       .meter { height: 5px; background: #241a2c; border-radius: 3px; overflow: hidden; }
       .meter > div { height: 100%; width: 0; background: var(--ok); }
@@ -148,16 +186,24 @@
           <canvas class="disc" aria-label="platter A — grab it"></canvas>
           <div class="side">
             <div class="drop">drop a WAV, or tap to pick one</div>
-            <div class="row bank" data-role="bank"></div>
             <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
           </div>
+        </div>
+        <div class="crate" data-role="bank">
+          <span class="label">the crate</span>
+          <button class="prev" aria-label="previous record">◀</button>
+          <span class="pick" aria-live="polite">crate</span>
+          <button class="next" aria-label="next record">▶</button>
+          <button class="put" title="put this record on the deck">put on</button>
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="row">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
-          <span class="gap"></span>
+        </div>
+        <div class="row chops" data-role="chops">
+          <span class="label">chop — hold to loop the last beats</span>
           <button class="chop" data-beats="0.5" data-role="chop" title="hold: loop the last half beat">½</button>
           <button class="chop" data-beats="1" data-role="chop" title="hold: loop the last beat">1</button>
           <button class="chop" data-beats="2" data-role="chop" title="hold: loop the last two beats">2</button>
@@ -188,16 +234,24 @@
           <canvas class="disc" aria-label="platter B — grab it"></canvas>
           <div class="side">
             <div class="drop">drop a WAV, or tap to pick one</div>
-            <div class="row bank" data-role="bank"></div>
             <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
           </div>
+        </div>
+        <div class="crate" data-role="bank">
+          <span class="label">the crate</span>
+          <button class="prev" aria-label="previous record">◀</button>
+          <span class="pick" aria-live="polite">crate</span>
+          <button class="next" aria-label="next record">▶</button>
+          <button class="put" title="put this record on the deck">put on</button>
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="row">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
-          <span class="gap"></span>
+        </div>
+        <div class="row chops" data-role="chops">
+          <span class="label">chop — hold to loop the last beats</span>
           <button class="chop" data-beats="0.5" data-role="chop" title="hold: loop the last half beat">½</button>
           <button class="chop" data-beats="1" data-role="chop" title="hold: loop the last beat">1</button>
           <button class="chop" data-beats="2" data-role="chop" title="hold: loop the last two beats">2</button>
