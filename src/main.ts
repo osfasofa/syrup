@@ -94,8 +94,12 @@ class DeckUI {
   private mode: 'loop' | 'bounce' = 'loop';
   /** Bounce: which way the record is currently going, ±1. */
   private dir = 1;
-  /** The record's punched loop-in/out, frames; null = the whole record. */
+  /** The record's latched loop, frames; null = the whole record. */
   private region: { in: number; out: number } | null = null;
+  /** The hold modifier: the next chop latches instead of holding. */
+  private hold = false;
+  /** The chop button currently latched as the loop, if any. */
+  private latched: HTMLButtonElement | null = null;
   private printing = false;
   private chop: { in: number; out: number } | null = null;
   private readonly root: HTMLElement;
@@ -209,53 +213,48 @@ class DeckUI {
       });
     }
 
-    // Loop in / out: punched at the head. `in` alone opens a loop to the end
-    // of the record; `out` closes it; `whole` puts the record back. The
-    // groove zooms to show the loop pulled out like a spring.
-    q<HTMLButtonElement>('.lin').addEventListener('click', () => {
-      const d = this.deck;
-      const clip = d?.tape.clips[0]?.[0];
-      if (!d || !clip) return;
-      const at = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
-      const out = this.region && this.region.out > at ? this.region.out : clip.stop;
-      this.region = { in: at, out };
-      this.punched();
-    });
-    q<HTMLButtonElement>('.lout').addEventListener('click', () => {
-      const d = this.deck;
-      const clip = d?.tape.clips[0]?.[0];
-      if (!d || !clip) return;
-      const at = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
-      const inF = this.region && this.region.in < at ? this.region.in : clip.start;
-      if (at - inF < d.tape.sampleRate * 0.05) return; // a loop shorter than the seam is not a loop
-      this.region = { in: inF, out: at };
-      this.punched();
-    });
-    q<HTMLButtonElement>('.lclear').addEventListener('click', () => {
-      this.region = null;
-      this.punched();
-    });
-
-    // Chop: hold to loop the last ½, 1 or 2 beats of the record — the doubles
+    // Chop: press to loop the last ¼ … 16 beats of the record — the doubles
     // gesture on one deck, with the deck's own frame-accurate loop and its
-    // 3 ms seam. Let go and the record runs on from where the loop left it.
+    // 3 ms seam. Let go and the record runs on. With `hold` lit, the chop
+    // LATCHES instead: it becomes the record's loop, the groove zooms to it,
+    // and it stays until that chop is tapped again or hold is turned off.
+    const holdBtn = q<HTMLButtonElement>('.hold');
+    holdBtn.addEventListener('click', () => {
+      this.hold = !this.hold;
+      holdBtn.classList.toggle('on', this.hold);
+      if (!this.hold && this.region) this.latch(null, null);
+    });
     for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>('.chop'))) {
       const beats = Number(b.dataset['beats']);
+      const lastBeats = (): { in: number; out: number } | null => {
+        const d = this.deck;
+        const clip = d?.tape.clips[0]?.[0];
+        if (!d || !clip) return null;
+        const s = d.status();
+        const len = Math.round((beats * 60 * s.sampleRate) / this.bpm);
+        const out = Math.max(clip.start + Math.min(len, clip.stop - clip.start), Math.min(s.pos, clip.stop));
+        return { in: Math.max(clip.start, out - len), out };
+      };
       const hold = (e: PointerEvent): void => {
         e.preventDefault();
-        if (!this.deck || this.printing || this.chop) return;
+        if (!this.deck || this.printing) return;
+        if (this.hold) {
+          // Latch — or unlatch, if this chop is the one holding.
+          if (this.latched === b) this.latch(null, null);
+          else this.latch(lastBeats(), b);
+          return;
+        }
+        if (this.chop) return;
         try {
           b.setPointerCapture(e.pointerId);
         } catch {
-          /* as above */
+          /* a synthetic pointer has no capture; the release listeners still fire */
         }
         b.classList.add('held');
-        const d = this.deck;
-        const s = d.status();
-        const len = Math.round((beats * 60 * s.sampleRate) / this.bpm);
-        const out = Math.max(len, Math.min(s.pos, d.tape.lengthFrames));
-        this.chop = { in: out - len, out };
-        d.setLoop(this.chop.in, this.chop.out, true);
+        const r = lastBeats();
+        if (!r) return;
+        this.chop = r;
+        this.deck.setLoop(r.in, r.out, true);
       };
       const release = (): void => {
         if (!this.chop) return;
@@ -268,6 +267,15 @@ class DeckUI {
       b.addEventListener('pointercancel', release);
       b.addEventListener('lostpointercapture', release);
     }
+  }
+
+  /** Make `r` the record's loop (null = the whole record), lit on `btn`. */
+  private latch(r: { in: number; out: number } | null, btn: HTMLButtonElement | null): void {
+    this.latched?.classList.remove('latched');
+    this.latched = btn;
+    btn?.classList.add('latched');
+    this.region = r;
+    this.applyRecordLoop();
   }
 
   /** The crate: a one-line picker — ◀ name ▶ and "put on". One record at a time. */
@@ -315,10 +323,8 @@ class DeckUI {
     const clip = deck.tape.clips[0]?.[0];
     if (clip) this.dropEl.textContent = `a record · ${fmtTime(clip.stop - clip.start, deck.tape.sampleRate)} · drop or tap to change`;
     this.statusEl.textContent = clip ? 'ready' : 'nothing on the deck yet';
-    // A loop punched last session came back with the tape; keep it if it is
-    // narrower than the record.
-    const l = deck.tape.loop;
-    if (clip && l.on && (l.in > clip.start || l.out < clip.stop) && l.out > l.in) this.region = { in: l.in, out: l.out };
+    // A latched chop is a performance gesture, not state: a reload puts the
+    // whole record back on, whatever loop the tape came back with.
     this.punched();
   }
 
@@ -343,12 +349,6 @@ class DeckUI {
   }
 
   private punched(): void {
-    for (const [sel, on] of [
-      ['.lin', this.region !== null],
-      ['.lout', this.region !== null],
-    ] as const) {
-      this.root.querySelector(sel)?.classList.toggle('on', on);
-    }
     this.applyRecordLoop();
   }
 
@@ -360,7 +360,7 @@ class DeckUI {
     this.motorBtn.classList.remove('on');
     errEl.textContent = '';
     this.dropEl.classList.add('busy');
-    this.region = null;
+    this.latch(null, null);
     try {
       await printFile(ctx, this.deck, file, (f) => {
         this.dropEl.textContent = `printing ${file.name} … ${String(Math.round(f * 100))}%`;

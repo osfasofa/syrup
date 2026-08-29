@@ -105,7 +105,7 @@
       button.held { background: var(--purple); color: #120c14; }
       button:disabled { opacity: 0.4; cursor: default; }
       .rate button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-      .rate .label, .chops .label, .punch .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .chops .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -138,9 +138,10 @@
       .crate .put { color: var(--ink); }
       .crate .pick { text-align: center; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .crate[hidden] { display: none; }
-      .chop { min-width: 3.6rem; font-weight: 700; }
-      .punch button { min-width: 3.6rem; }
-      .punch .lclear { color: var(--dim); }
+      .chops { gap: 0.3rem; }
+      .chop { min-width: 2.5rem; padding: 0.3rem 0.4rem; font-weight: 700; font-size: 0.85rem; }
+      .chop.latched { border-color: var(--ink); color: var(--ink); }
+      .hold { min-width: 3.2rem; padding: 0.3rem 0.5rem; font-size: 0.78rem; color: var(--dim); }
       .chop.held { background: var(--purple); color: #120c14; }
       .meter { height: 5px; background: #241a2c; border-radius: 3px; overflow: hidden; }
       .meter > div { height: 100%; width: 0; background: var(--ok); }
@@ -221,17 +222,16 @@
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
         </div>
-        <div class="row punch" data-role="punch">
-          <span class="label">loop in and out — punch them at the head</span>
-          <button class="lin" data-role="loop-in">in</button>
-          <button class="lout" data-role="loop-out">out</button>
-          <button class="lclear" data-role="loop-clear" title="back to the whole record">whole</button>
-        </div>
         <div class="row chops" data-role="chops">
-          <span class="label">chop — hold to loop the last beats</span>
-          <button class="chop" data-beats="0.5" data-role="chop" title="hold: loop the last half beat">½</button>
-          <button class="chop" data-beats="1" data-role="chop" title="hold: loop the last beat">1</button>
-          <button class="chop" data-beats="2" data-role="chop" title="hold: loop the last two beats">2</button>
+          <span class="label">chop — press to loop the last beats; with hold, it stays</span>
+          <button class="chop" data-beats="0.25" data-role="chop">¼</button>
+          <button class="chop" data-beats="0.5" data-role="chop">½</button>
+          <button class="chop" data-beats="1" data-role="chop">1</button>
+          <button class="chop" data-beats="2" data-role="chop">2</button>
+          <button class="chop" data-beats="4" data-role="chop">4</button>
+          <button class="chop" data-beats="8" data-role="chop">8</button>
+          <button class="chop" data-beats="16" data-role="chop">16</button>
+          <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">rate — pitch follows speed, always</span>
@@ -274,17 +274,16 @@
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
         </div>
-        <div class="row punch" data-role="punch">
-          <span class="label">loop in and out — punch them at the head</span>
-          <button class="lin" data-role="loop-in">in</button>
-          <button class="lout" data-role="loop-out">out</button>
-          <button class="lclear" data-role="loop-clear" title="back to the whole record">whole</button>
-        </div>
         <div class="row chops" data-role="chops">
-          <span class="label">chop — hold to loop the last beats</span>
-          <button class="chop" data-beats="0.5" data-role="chop" title="hold: loop the last half beat">½</button>
-          <button class="chop" data-beats="1" data-role="chop" title="hold: loop the last beat">1</button>
-          <button class="chop" data-beats="2" data-role="chop" title="hold: loop the last two beats">2</button>
+          <span class="label">chop — press to loop the last beats; with hold, it stays</span>
+          <button class="chop" data-beats="0.25" data-role="chop">¼</button>
+          <button class="chop" data-beats="0.5" data-role="chop">½</button>
+          <button class="chop" data-beats="1" data-role="chop">1</button>
+          <button class="chop" data-beats="2" data-role="chop">2</button>
+          <button class="chop" data-beats="4" data-role="chop">4</button>
+          <button class="chop" data-beats="8" data-role="chop">8</button>
+          <button class="chop" data-beats="16" data-role="chop">16</button>
+          <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">rate — pitch follows speed, always</span>
