@@ -265,9 +265,7 @@ class DeckUI {
   attach(deck: DeckController): void {
     this.deck = deck;
     const clip = deck.tape.clips[0]?.[0];
-    if (clip) {
-      this.dropEl.textContent = `a record is on the deck — ${fmtTime(clip.stop - clip.start, deck.tape.sampleRate)}. drop another to replace it`;
-    }
+    if (clip) this.dropEl.textContent = `a record · ${fmtTime(clip.stop - clip.start, deck.tape.sampleRate)} · drop or tap to change`;
     this.statusEl.textContent = clip ? 'ready' : 'nothing on the deck yet';
   }
 
@@ -287,11 +285,11 @@ class DeckUI {
       await printFile(ctx, this.deck, file, (f) => {
         this.dropEl.textContent = `printing ${file.name} … ${String(Math.round(f * 100))}%`;
       });
-      this.dropEl.textContent = file.name;
+      this.dropEl.textContent = `${file.name.replace(/\.wav$/i, '')} · drop or tap to change`;
       this.statusEl.textContent = 'ready';
     } catch (err) {
       errEl.textContent = err instanceof Error ? err.message : String(err);
-      this.dropEl.textContent = 'drop a WAV here, or tap to pick one';
+      this.dropEl.textContent = 'no record — drop a WAV, or tap to pick one';
     } finally {
       this.dropEl.classList.remove('busy');
       this.printing = false;

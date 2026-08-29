@@ -68,8 +68,7 @@
           align-items: start;
         }
         #xfade { align-self: start; }
-        .disc { width: 11rem; height: 11rem; }
-        .table { grid-template-columns: 11rem 1fr; }
+        .disc { width: calc(100% + 1rem); max-width: 24rem; margin: 0 -0.5rem; }
       }
       header { display: flex; align-items: baseline; justify-content: space-between; }
       header h1 { font-size: 1rem; margin: 0; letter-spacing: 0.4em; font-weight: 700; color: var(--purple); }
@@ -109,11 +108,30 @@
       .rate .label, .chops .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
-      .table { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.6rem; align-items: start; }
-      .disc { width: 9.5rem; height: 9.5rem; border-radius: 50%; cursor: grab; }
+      /* The record IS the control surface: it fills the card's width and bleeds
+         past its edge, so a thumb can take it anywhere. The record's name is
+         one line beneath it, and that line is the drop target. */
+      .table { display: grid; justify-items: center; gap: 0.35rem; }
+      .disc {
+        width: calc(100% + 1.5rem);
+        max-width: 28rem;
+        aspect-ratio: 1;
+        height: auto;
+        margin: 0 -0.75rem;
+        border-radius: 50%;
+        cursor: grab;
+        touch-action: none;
+      }
       .disc:active { cursor: grabbing; }
-      .side { display: grid; gap: 0.4rem; }
-      .side .drop { padding: 0.55rem 0.4rem; }
+      .deck { overflow: visible; }
+      .table .drop {
+        width: 100%;
+        padding: 0.45rem 0.5rem;
+        font-size: 0.74rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       .crate { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 0.35rem; align-items: center; }
       .crate .label { color: var(--dim); font-size: 0.7rem; }
       .crate button { min-height: 34px; padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--dim); }
@@ -184,10 +202,8 @@
         <header><h2>DECK A</h2><span class="counter">0:00.0</span></header>
         <div class="table">
           <canvas class="disc" aria-label="platter A — grab it"></canvas>
-          <div class="side">
-            <div class="drop">drop a WAV, or tap to pick one</div>
-            <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
-          </div>
+          <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
+          <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
         <div class="crate" data-role="bank">
           <span class="label">the crate</span>
@@ -232,10 +248,8 @@
         <header><h2>DECK B</h2><span class="counter">0:00.0</span></header>
         <div class="table">
           <canvas class="disc" aria-label="platter B — grab it"></canvas>
-          <div class="side">
-            <div class="drop">drop a WAV, or tap to pick one</div>
-            <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
-          </div>
+          <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
+          <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
         <div class="crate" data-role="bank">
           <span class="label">the crate</span>
