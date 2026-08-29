@@ -261,18 +261,7 @@ export class Platter {
 
     g.rotate(this.angle);
 
-    if (this.groove) {
-      this.drawGroove(g, r, s, this.groove);
-    } else {
-      // A blank disc: faint rings, so rotation still reads.
-      g.strokeStyle = '#1f1724';
-      g.lineWidth = Math.max(1, s * 0.004);
-      for (let i = 0; i < 7; i += 1) {
-        g.beginPath();
-        g.arc(0, 0, r * (GROOVE_IN + i * 0.08), 0, 2 * Math.PI);
-        g.stroke();
-      }
-    }
+    if (this.groove) this.drawGroove(g, r, s, this.groove);
     // The label: plain. The groove and the stylus are the only marks.
     g.beginPath();
     g.arc(0, 0, r * LABEL_R, 0, 2 * Math.PI);
@@ -288,8 +277,10 @@ export class Platter {
 
   /**
    * The groove: one spiral from the outer edge to the label, as many turns as
-   * the record has at 33⅓, drawn flat. The played stretch is a lit pipe
-   * with dark walls and a bright core; a held
+   * the record has at 33⅓ — but NOTHING of it is drawn. The only mark on a
+   * plate is the phosphor: what the stylus paints as it reads, as bright as
+   * the sound is loud. The spiral's geometry is still the slinky map below,
+   * so the wake lands where the groove would be; a held
    * chop lights white; the head is a bead on the groove. In the record's own
    * frame, so it turns with it.
    */
@@ -324,47 +315,6 @@ export class Platter {
       const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
-    const at = (t: number): [number, number] => spiral(m(t));
-    /** Flat: the groove is the same width and light the whole way in. The
-     *  hook stays so a tunnel can be tried again by changing one line. */
-    const near = (): number => 1;
-    /** Stroke record-time t0→t1, walked evenly along the groove. */
-    const tube = (t0: number, t1: number, width: number, colour: (n: number, a: number) => string, alpha = 1): void => {
-      if (t1 <= t0) return;
-      const u0 = m(t0);
-      const u1 = m(t1);
-      const pieces = Math.max(1, Math.ceil((u1 - u0) * turns * 24));
-      for (let i = 0; i < pieces; i += 1) {
-        const b0 = u0 + ((u1 - u0) * i) / pieces;
-        const b1 = u0 + ((u1 - u0) * (i + 1)) / pieces;
-        const n = near();
-        g.lineWidth = Math.max(0.75, width * n);
-        g.strokeStyle = colour(n, alpha);
-        const steps = 4;
-        g.beginPath();
-        for (let k = 0; k <= steps; k += 1) {
-          const [x, y] = spiral(b0 + ((b1 - b0) * k) / steps);
-          if (k === 0) g.moveTo(x, y);
-          else g.lineTo(x, y);
-        }
-        g.stroke();
-      }
-    };
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
-
-    // The whole groove: a dark channel with a faint lip, the same from the
-    // outer horizon to the inner one.
-    tube(0, 1, s * 0.016, (_n, a) => `rgba(8, 5, 10, ${String(0.9 * a)})`);
-    tube(0, 1, s * 0.005, (n, a) => `rgba(130, 105, 150, ${String((0.16 + 0.3 * n) * a)})`);
-
-    // A held chop: the looped stretch, lit softly — a stretch, not a beacon.
-    if (gr.loop) {
-      const li = Math.max(0, Math.min(1, gr.loop.in));
-      const lo = Math.max(li, Math.min(1, gr.loop.out));
-      tube(li, lo, s * 0.03, (n, a) => `rgba(232, 220, 239, ${String(0.18 * n * a)})`);
-      tube(li, lo, s * 0.007, (n, a) => `rgba(232, 220, 239, ${String(0.45 * n * a)})`);
-    }
     // The phosphor: fade what the wake layer holds, stamp the head on it in
     // the record's frame, then lay it over the groove inside the rotation.
     {
@@ -390,29 +340,5 @@ export class Platter {
       tc.fillRect(r + hx - px / 2, r + hy - px / 2, px, px);
       g.drawImage(this.trail, -r, -r);
     }
-    // The punched loop: a tick at in and at out, and the stretch lit softly.
-    if (reg) {
-      const li = Math.max(0, Math.min(1, reg.in));
-      const lo = Math.max(li, Math.min(1, reg.out));
-      tube(li, lo, s * 0.024, (n, a) => `rgba(160, 90, 214, ${String(0.14 * n * a)})`);
-      for (const t of [li, lo]) {
-        const [x, y] = at(t);
-        const a = m(t) * turns * 2 * Math.PI;
-        const dx = Math.cos(a) * s * 0.022;
-        const dy = Math.sin(a) * s * 0.022;
-        g.beginPath();
-        g.moveTo(x - dx, y - dy);
-        g.lineTo(x + dx, y + dy);
-        g.lineWidth = Math.max(1, s * 0.006);
-        g.strokeStyle = '#e8dcef';
-        g.stroke();
-      }
-    }
-    // The stylus: a pixel on the groove, as bright as the sound is loud.
-    const [hx, hy] = at(p);
-    const b = brightness(gr.level);
-    const px = Math.max(2, s * 0.008);
-    g.fillStyle = `rgba(255, 255, 255, ${String(0.2 + 0.8 * b)})`;
-    g.fillRect(hx - px / 2, hy - px / 2, px, px);
   }
 }
