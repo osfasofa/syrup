@@ -89,6 +89,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
    was recorded to cassette in real time — which is exactly what the deck does. Varispeed *record* is
    not a goal.
 3. **Two decks are two databases.** See `src/decks/profiles.ts`.
+4. **One tab at a time** (S1). The decks' OPFS handles are exclusive, so a second tab would wait
+   for ever; instead the page claims a web lock (`claimPage`) and a second tab is told, in words,
+   that SYRUP is open elsewhere. The platform's multi-tab policy is an open question upstream
+   (its spec/03 Q4); this is SYRUP's answer for itself.
+5. **A print ticks the deck from its own timer** (S1). The deck's take tracking rides on `tick()`,
+   which the page drives from rAF — and rAF stops in a background tab, so a print that outlived
+   the user's attention never committed its take. `print.ts` ticks on a 50 ms timer for its whole
+   duration. The same exposure exists for any recording (S3 inherits the fix).
 
 ## 7. Open questions
 

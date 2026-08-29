@@ -35,69 +35,125 @@
         user-select: none;
         -webkit-user-select: none;
       }
-      main { width: min(28rem, 100vw); padding: 0.75rem 1rem 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+      main { width: min(30rem, 100vw); padding: 0.75rem 1rem 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
       header { display: flex; align-items: baseline; justify-content: space-between; }
       header h1 { font-size: 1rem; margin: 0; letter-spacing: 0.4em; font-weight: 700; color: var(--purple); }
-      #status { text-align: center; color: var(--dim); font-size: 0.8rem; min-height: 1.2em; }
-      #status.rec { color: var(--rec); }
       #err { color: var(--warn); font-size: 0.78rem; text-align: center; min-height: 1.2em; }
-      #counter { text-align: center; font-size: 1.6rem; font-variant-numeric: tabular-nums; letter-spacing: 0.05em; }
-      .deck { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.6rem; }
+      .deck { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.55rem; }
+      .deck header { align-items: center; }
       .deck h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
-      #drop {
+      .deck .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+      .deck .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
+      .drop {
         border: 1px dashed var(--edge);
         border-radius: 10px;
-        padding: 1.1rem 0.5rem;
+        padding: 0.9rem 0.5rem;
         text-align: center;
         color: var(--dim);
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         cursor: pointer;
       }
-      #drop.over { border-color: var(--purple); color: var(--ink); }
-      #drop.busy { border-style: solid; color: var(--rec); }
-      .row { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
+      .drop.over { border-color: var(--purple); color: var(--ink); }
+      .drop.busy { border-style: solid; color: var(--rec); }
+      .row { display: flex; gap: 0.45rem; justify-content: center; flex-wrap: wrap; }
       button {
         font: inherit;
         color: var(--ink);
         background: #241a2c;
         border: 1px solid var(--edge);
         border-radius: 10px;
-        padding: 0.5rem 0.9rem;
+        padding: 0.45rem 0.8rem;
         cursor: pointer;
         min-height: 44px;
       }
       button:active { background: #30223b; }
       button.on { border-color: var(--purple); color: var(--purple); }
+      button.held { background: var(--purple); color: #120c14; }
       button:disabled { opacity: 0.4; cursor: default; }
-      .rate button { min-width: 4.6rem; font-variant-numeric: tabular-nums; }
-      .rate .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.72rem; }
+      .rate button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+      .rate .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .meter { height: 5px; background: #241a2c; border-radius: 3px; overflow: hidden; }
+      .meter > div { height: 100%; width: 0; background: var(--ok); }
+      .meter.hot > div { background: var(--rec); }
+
+      /* The crossfader: one wide fader between the decks, cut buttons at its ends. */
+      .fader { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.6rem 0.75rem; display: grid; gap: 0.5rem; }
+      .fader .lane { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; }
+      .fader input[type='range'] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 44px;
+        background: transparent;
+        touch-action: none;
+      }
+      .fader input[type='range']::-webkit-slider-runnable-track { height: 6px; background: #2b1f33; border-radius: 3px; }
+      .fader input[type='range']::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 22px; height: 44px; margin-top: -19px;
+        background: var(--ink); border-radius: 6px; border: 1px solid var(--edge);
+      }
+      .fader input[type='range']::-moz-range-track { height: 6px; background: #2b1f33; border-radius: 3px; }
+      .fader input[type='range']::-moz-range-thumb { width: 22px; height: 44px; background: var(--ink); border-radius: 6px; border: 1px solid var(--edge); }
+      .fader .cut { min-width: 3.6rem; font-weight: 700; }
+      .fader .opts { display: flex; justify-content: center; gap: 0.5rem; }
+      .fader .opts button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.7rem; }
+      .fader .opts button.on { color: var(--purple); }
+
       #rec {
         width: 3.4rem; height: 3.4rem; border-radius: 50%;
         border: 2px solid var(--rec); color: var(--rec); font-size: 1.3rem; line-height: 1;
         display: none;
       }
-      .meter { height: 6px; background: #241a2c; border-radius: 3px; overflow: hidden; }
-      .meter > div { height: 100%; width: 0; background: var(--ok); }
-      .meter.hot > div { background: var(--rec); }
       footer { color: var(--dim); font-size: 0.7rem; text-align: center; line-height: 1.5; }
     </style>
   </head>
   <body>
     <main>
       <header><h1>SYRUP</h1><span id="pin"></span></header>
-      <div id="counter">0:00.0</div>
-      <div id="status"></div>
       <div id="err"></div>
 
-      <section class="deck" id="deck-a" data-role="platter">
-        <h2>DECK A</h2>
-        <div id="drop">drop a WAV here, or tap to pick one</div>
-        <input id="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
-        <div class="meter" id="m-out"><div></div></div>
+      <section class="deck" id="deck-a" data-role="platter" data-deck="a">
+        <header><h2>DECK A</h2><span class="counter">0:00.0</span></header>
+        <div class="drop">drop a WAV here, or tap to pick one</div>
+        <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
+        <div class="meter"><div></div></div>
+        <div class="status"></div>
         <div class="row">
-          <button id="play" data-role="play">play</button>
-          <button id="stop" data-role="stop">stop</button>
-          <button id="rev" data-role="reverse">reverse</button>
+          <button class="play" data-role="play">play</button>
+          <button class="stop" data-role="stop">stop</button>
+          <button class="rev" data-role="reverse">reverse</button>
+        </div>
+        <div class="row rate" data-role="rate">
+          <span class="label">rate — pitch follows speed, always</span>
+          <button data-rate="0.7407">45→33</button>
+          <button data-rate="0.85">−15%</button>
+          <button data-rate="0.92">−8%</button>
+          <button data-rate="1" class="on">1×</button>
+        </div>
+      </section>
+
+      <section class="fader" id="xfade" data-role="crossfader">
+        <div class="lane">
+          <button class="cut" id="cut-a" data-role="cut" aria-label="cut to A">A</button>
+          <input id="fader" type="range" min="0" max="1000" value="500" aria-label="crossfader" />
+          <button class="cut" id="cut-b" data-role="cut" aria-label="cut to B">B</button>
+        </div>
+        <div class="opts">
+          <button id="hamster" title="reverse the fader — cuts on the inward stroke">hamster</button>
+        </div>
+      </section>
+
+      <section class="deck" id="deck-b" data-role="platter" data-deck="b">
+        <header><h2>DECK B</h2><span class="counter">0:00.0</span></header>
+        <div class="drop">drop a WAV here, or tap to pick one</div>
+        <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
+        <div class="meter"><div></div></div>
+        <div class="status"></div>
+        <div class="row">
+          <button class="play" data-role="play">play</button>
+          <button class="stop" data-role="stop">stop</button>
+          <button class="rev" data-role="reverse">reverse</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">rate — pitch follows speed, always</span>

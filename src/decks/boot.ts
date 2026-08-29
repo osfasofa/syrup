@@ -65,3 +65,20 @@ export function releaseDeck(deck: DeckController): void {
   void deck.shutdown();
   (deck as unknown as { worker?: Worker }).worker?.terminate();
 }
+
+/**
+ * One page at a time. The decks' OPFS handles are exclusive, so a second tab
+ * would not boot — it would wait, silently, for ever. Claim a page-wide lock
+ * first; if another tab holds it, say so and do not boot. The lock is held
+ * until the page dies, which releases it along with the tapes.
+ */
+export function claimPage(): Promise<boolean> {
+  if (!('locks' in navigator)) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    void navigator.locks.request('syrup-page', { ifAvailable: true }, (lock) => {
+      resolve(lock !== null);
+      if (lock === null) return Promise.resolve();
+      return new Promise<never>(() => {}); // held until the page is gone
+    });
+  });
+}

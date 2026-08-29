@@ -49,7 +49,7 @@ export async function printFile(
   // braking transport is parked until it stops. Let it come to rest first —
   // it is a machine, and it does not punch in mid-brake.
   deck.stop();
-  const stopped = await waitFor(() => deck.status().state === XPORT.STOPPED, 3000);
+  const stopped = await waitFor(deck, () => deck.status().state === XPORT.STOPPED, 3000);
   if (!stopped) {
     src.disconnect();
     throw new Error('the deck did not come to rest — try again');
@@ -63,7 +63,7 @@ export async function printFile(
 
   // The deck refuses REC_START in one case (rate mismatch, guarded above); if
   // it ever refuses anyway, say so rather than starting a source into nothing.
-  const started = await waitFor(() => deck.status().recording, 1200);
+  const started = await waitFor(deck, () => deck.status().recording, 1200);
   if (!started) {
     src.disconnect();
     deck.arm(0);
@@ -75,24 +75,22 @@ export async function printFile(
   const done = new Promise<void>((resolve) => {
     src.onended = () => resolve();
   });
-  const tickProgress = (): void => {
-    if (deck.status().recording) {
-      onProgress(Math.min(1, (ctx.currentTime - t0) / buffer.duration));
-      requestAnimationFrame(tickProgress);
-    }
-  };
-  requestAnimationFrame(tickProgress);
+  const progress = setInterval(() => {
+    deck.tick();
+    onProgress(Math.min(1, (ctx.currentTime - t0) / buffer.duration));
+  }, 100);
   await done;
+  clearInterval(progress);
   // The punch-out tail (splice fade) streams for a few hundred frames after
   // REC_STOP; do not disarm yet — the deck's take tracking closes the take.
   deck.recordStop();
   src.disconnect();
   deck.monitor(false);
-  const closed = await waitFor(() => !deck.status().recording, 2000);
+  const closed = await waitFor(deck, () => !deck.status().recording, 2000);
   if (!closed) throw new Error('the take did not close after the file ended');
   // The take is on tape once its clip exists — that is the journal commit
   // landing, and it is what "loaded" means. Anything less is a lie.
-  const committed = await waitFor(() => (deck.tape.clips[0]?.length ?? 0) > 0, 4000);
+  const committed = await waitFor(deck, () => (deck.tape.clips[0]?.length ?? 0) > 0, 4000);
   if (!committed) throw new Error('the take never reached the tape');
   deck.stop();
   deck.seek(0);
@@ -100,10 +98,17 @@ export async function printFile(
   return { frames };
 }
 
-function waitFor(cond: () => boolean, ms: number): Promise<boolean> {
+/**
+ * Poll `cond` every 50 ms, ticking the deck each time. The deck's take
+ * tracking (begin, end, the journal commit) rides on `tick()`, which the page
+ * drives from requestAnimationFrame — and rAF stops dead in a background tab.
+ * A print that outlives the user's attention must still close its take.
+ */
+function waitFor(deck: DeckController, cond: () => boolean, ms: number): Promise<boolean> {
   return new Promise((resolve) => {
     const t0 = performance.now();
     const poll = (): void => {
+      deck.tick();
       if (cond()) resolve(true);
       else if (performance.now() - t0 > ms) resolve(false);
       else setTimeout(poll, 50);

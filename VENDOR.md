@@ -31,16 +31,18 @@ The wasm (`sk_dsp.wasm`) is built **from inside the submodule directory** — ca
 Each is a tiny additive change, filed as a ticket upstream with a PR that keeps every golden test
 bit-identical at defaults. Until each lands, SYRUP does the honest thing and says so.
 
-1. **A transport-feel op** (`OP.XPORT_PARAM`: spin-up, brake, follow-τ, speed limit). The deck's
+1. **A transport-feel op** — upstream **T-034** / [#64](https://github.com/osfasofa/sofakit/issues/64) (`OP.XPORT_PARAM`: spin-up, brake, follow-τ, speed limit). The deck's
    speed follower has a ~133 ms time constant tuned for a tape spinning up; a hand on a platter
    needs ~10 ms. Until then the scratch is smoothed and the UI says "pending".
-2. **A PCM import op** into a tape. Today the only write path is the record ring, so a dropped
+2. **A PCM import op** — upstream **T-035** / [#65](https://github.com/osfasofa/sofakit/issues/65) — into a tape. Today the only write path is the record ring, so a dropped
    file is *printed* — played into the deck at 1× and recorded (`src/decks/print.ts`).
-3. **A `shutdown` that releases immediately.** `shutdown()` posts `close` and returns; on a
+3. **A `shutdown` that releases immediately** — upstream **T-036** / [#66](https://github.com/osfasofa/sofakit/issues/66). `shutdown()` posts `close` and returns; on a
    same-tab navigation Chrome can bfcache the old document with the worker — and its exclusive
    OPFS handles and web lock — frozen inside it, and the next page's boot waits for ever. SYRUP
    terminates the worker on `pagehide` by reaching past a private field (`src/decks/boot.ts`,
    `releaseDeck`). Found on the first same-tab reload.
+
+Filed together as sofakit PR #62.
 
 ## Log
 

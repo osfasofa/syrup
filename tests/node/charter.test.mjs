@@ -98,8 +98,7 @@ test('surface grammar: the platters, the crossfader, one record button', () => {
   const html = readFileSync(path.join(root, 'index.html'), 'utf8');
   const count = (role) => (html.match(new RegExp(`data-role="${role}"`, 'g')) ?? []).length;
   assert.equal(count('record'), charter.surface.recordButtons, 'record buttons');
-  // S0 ships one platter and no crossfader; the charter states the finished
-  // surface. Until S1 lands the page may have FEWER, never more.
-  assert.ok(count('platter') >= 1 && count('platter') <= charter.surface.platters, 'platters');
-  assert.ok(count('crossfader') <= charter.surface.crossfaders, 'crossfaders');
+  assert.equal(count('platter'), charter.surface.platters, 'platters');
+  assert.equal(count('crossfader'), charter.surface.crossfaders, 'crossfaders');
+  assert.equal(count('cut'), 2, 'one cut button per deck, at the fader\'s ends');
 });
