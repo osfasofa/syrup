@@ -63,10 +63,13 @@ const ZOOM_TAU = 0.12;
  * The groove runs from the disc's outer horizon to the label's edge: the
  * record enters at the rim, winds in, and at the label jumps back out to the
  * rim — a torus seen from above, the loop crossing from the inner horizon to
- * the outer one. The label sits at 0.36 r; the rim stroke at 0.98 r.
+ * the outer one. It spans exactly the disc's edge to the label's edge, by
+ * the pixel: no marks on either.
  */
-const GROOVE_OUT = 0.965;
-const GROOVE_IN = 0.385;
+const DISC_R = 0.98;
+const LABEL_R = 0.36;
+const GROOVE_OUT = DISC_R;
+const GROOVE_IN = LABEL_R;
 /**
  * Phosphor: the head's wake is PAINTED, not computed. A second bitmap in the
  * record's frame keeps what was drawn on it; every frame it is faded toward
@@ -249,7 +252,7 @@ export class Platter {
 
     // The record.
     g.beginPath();
-    g.arc(0, 0, r * 0.98, 0, 2 * Math.PI);
+    g.arc(0, 0, r * DISC_R, 0, 2 * Math.PI);
     g.fillStyle = '#151016';
     g.fill();
     g.lineWidth = Math.max(1, s * 0.008);
@@ -270,14 +273,10 @@ export class Platter {
         g.stroke();
       }
     }
-    // The label, with one bright index so a single glance gives the angle.
+    // The label: plain. The groove and the stylus are the only marks.
     g.beginPath();
-    g.arc(0, 0, r * 0.36, 0, 2 * Math.PI);
+    g.arc(0, 0, r * LABEL_R, 0, 2 * Math.PI);
     g.fillStyle = '#a05ad6';
-    g.fill();
-    g.beginPath();
-    g.arc(r * 0.24, 0, r * 0.05, 0, 2 * Math.PI);
-    g.fillStyle = '#e8dcef';
     g.fill();
     // Spindle.
     g.beginPath();
@@ -409,12 +408,6 @@ export class Platter {
         g.stroke();
       }
     }
-    // The start: a notch at the mouth of the groove.
-    const [sx, sy] = at(0);
-    g.beginPath();
-    g.arc(sx, sy, s * 0.013, 0, 2 * Math.PI);
-    g.fillStyle = '#8a7a96';
-    g.fill();
     // The stylus: a pixel on the groove, as bright as the sound is loud.
     const [hx, hy] = at(p);
     const b = brightness(gr.level);
