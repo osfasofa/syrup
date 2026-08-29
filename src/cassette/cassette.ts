@@ -212,7 +212,7 @@ export class Cassette {
       const blob = new Blob([r.wav], { type: 'audio/wav' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `syrup take ${String(i + 1)}.wav`;
+      a.download = `prometheizz take ${String(i + 1)}.wav`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
       this.statusEl.textContent = r.reduced ? 'exported — the limiter touched it' : 'exported — bit-clean';

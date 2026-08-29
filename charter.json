@@ -1,5 +1,6 @@
 {
   "instrument": "syrup",
+  "brand": "Prometheizz",
   "version": 1,
   "pillars": {
     "deck": true,

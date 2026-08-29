@@ -1,5 +1,7 @@
 # SYRUP
 
+**Branded Prometheizz** on the surface (owner, 2026-08-29); the project, repo and internals are SYRUP. The naming rules (collision search, trademark pass) apply to the brand before anything public.
+
 Two turntables and a cassette deck in your browser, for slowing records down and chopping them
 up. Local-first: your tapes live on your device. Shared by link: a session is a spool you hand to a
 friend, and the takes fill in — ghost, then preview, then full — as they upload.

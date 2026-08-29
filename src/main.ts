@@ -1,4 +1,4 @@
-// SYRUP — two turntables and a cassette in a browser. S1: two decks boot from
+// SYRUP — branded Prometheizz on the surface — two turntables and a cassette in a browser. S1: two decks boot from
 // the pinned platform, each takes a dropped WAV and plays it slowed with the
 // pitch following, and one crossfader sits between them — the doubles gesture
 // (the same record on both, one a beat behind) is now possible. The charter
@@ -567,7 +567,7 @@ void fetch('/bank/bank.json')
 // and the print path says so rather than pretending.
 const bootAll = (async () => {
   if (!(await claimPage())) {
-    throw new Error('SYRUP is already open in another tab — use that one, or close it and reload');
+    throw new Error('Prometheizz is already open in another tab — use that one, or close it and reload');
   }
   const a = await bootDeck(ctx, DECK_A, fader.a);
   uiA.attach(a);
