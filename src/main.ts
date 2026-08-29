@@ -45,11 +45,15 @@ document.addEventListener('pointerdown', resume, { passive: true });
 
 // ------------------------------------------------------------------ the fader
 
-// The signal path, fixed: decks → crossfader → the cassette → the speakers,
-// with the input bus (mic, tab) joining at the cassette. What you hear is
-// what the cassette hears; what the cassette prints is what you heard.
+// The signal path, fixed: decks → crossfader → the speakers, and the same
+// mix → the cassette; the input bus (mic, tab) → the cassette, and → the
+// speakers only through the `hear` gain. So the cassette always records
+// the mix plus the inputs, while what you hear of the inputs is a choice —
+// off by default, because an open mic over speakers feeds back.
 const fader = new Crossfader(ctx);
+fader.out.connect(ctx.destination);
 const sources = new Sources(ctx);
+sources.monitor.connect(ctx.destination);
 
 const faderEl = el<HTMLInputElement>('fader');
 const hamsterBtn = el<HTMLButtonElement>('hamster');
@@ -482,6 +486,12 @@ uiB.onPlate = (i) => cutPlate(i, 'b');
 
 const micBtn = el<HTMLButtonElement>('mic');
 const tabBtn = el<HTMLButtonElement>('tab');
+const hearBtn = el<HTMLButtonElement>('hear');
+hearBtn.addEventListener('click', () => {
+  resume();
+  sources.hear(!sources.hearing);
+  hearBtn.classList.toggle('on', sources.hearing);
+});
 const sourceNote = el('source-note');
 if (!Sources.tabPossible) {
   tabBtn.disabled = true;

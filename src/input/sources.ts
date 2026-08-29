@@ -15,12 +15,34 @@ export interface TabCapture {
 }
 
 export class Sources {
+  /** What the cassette records: every source, summed. */
   readonly bus: GainNode;
+  /** What you hear of it: the bus through a gain the `hear` toggle owns.
+   *  Off by default — an open mic over speakers feeds back, and a phone's
+   *  mic picks up the room you did not mean to record. */
+  readonly monitor: GainNode;
   private mic: CaptureState | null = null;
   private tab: TabCapture | null = null;
+  private heard = false;
 
   constructor(private readonly ctx: AudioContext) {
     this.bus = ctx.createGain();
+    this.monitor = ctx.createGain();
+    this.monitor.gain.value = 0;
+    this.bus.connect(this.monitor);
+  }
+
+  get hearing(): boolean {
+    return this.heard;
+  }
+
+  /** Hear the input sources, or record them silently. A short ramp: no click. */
+  hear(on: boolean): void {
+    this.heard = on;
+    const t = this.ctx.currentTime;
+    this.monitor.gain.cancelScheduledValues(t);
+    this.monitor.gain.setValueAtTime(this.monitor.gain.value, t);
+    this.monitor.gain.linearRampToValueAtTime(on ? 1 : 0, t + 0.01);
   }
 
   get micOn(): boolean {

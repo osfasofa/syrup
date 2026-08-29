@@ -106,10 +106,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 7. **A dropped file is assumed to be 90 BPM** for chop lengths (S2); a crate record carries its
    own tempo. A per-deck tempo control, or tap-tempo, is an open question below.
 
-8. **The cassette is what you hear** (S3). The fixed path is decks → crossfader → cassette →
-   speakers, with the input bus joining at the cassette, and the cassette's monitor is always on.
-   So a take prints exactly the mix that was audible, the decks stay audible while a take plays
-   back (as on a real desk), and there is no second, un-printed path to the speakers.
+8. **What is recorded and what is heard can differ, on purpose** (S3; revised 2026-08-29). The
+   fixed path is decks → crossfader → speakers and the same mix → cassette; the input bus (mic,
+   tab) → cassette always, and → speakers only through a `hear` gain that is **off by default** —
+   an open mic over speakers feeds back, and a mic picks up the room you did not mean to hear. The
+   cassette's own pass-through is off. A take still prints the mix plus the inputs.
 9. **Punch-out keeps the cassette rolling** (S3) — the recorder's rule: only Stop halts a tape, so
    you hear what you just laid down in context. The next record press from rolling punches in and
    sums; from stopped it starts a new take after the last one.

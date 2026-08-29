@@ -82,7 +82,10 @@ export class Cassette {
 
   attach(deck: DeckController): void {
     this.deck = deck;
-    deck.monitor(true); // the cassette is what you hear: the mix passes through it
+    // The cassette does NOT pass its input through: the decks reach the
+    // speakers directly and the input sources through their own `hear`
+    // gain, so what is heard and what is recorded can differ on purpose.
+    deck.monitor(false);
     this.stockSel.value = String(deck.tape.stockId);
     void this.refresh();
   }
