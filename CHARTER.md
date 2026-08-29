@@ -21,9 +21,11 @@ workstation.
 1. **Two platters** — the hero interaction. Grab one and the record follows your hand: the platter
    produces a *speed* into the deck's capstan, never a bare position. A still finger drags it toward
    stop with the motor fighting back; let go and the motor recovers over the turntable's ~0.7 s
-   curve; a fling is a backspin or a scratch. Each platter has a **rate** — 0.60…1.20×, pitch
-   rigidly following speed, detents at 45→33 (0.7407), −8% and 1× — and a **motor** (start/stop with
-   a time and a curve). **Pitch follows speed, always. There is no time-stretch anywhere in this
+   curve; a fling is a backspin or a scratch. Each platter **spins at 33 or 45**, each record was
+   **cut at 33 or 45** (a dub plate is cut at 45), and the rate is the ratio — a 45 on a platter at
+   33 is 0.7407×, the screw — with a **trim** of a few percent on top, pitch rigidly following
+   speed; and a **motor** (start/stop with a time and a curve). Records are read-only: a plate is
+   cut once and played, never edited on the deck. **Pitch follows speed, always. There is no time-stretch anywhere in this
    product.**
 2. **One crossfader**, which can be run reversed ("hamster"), with **chop** (a momentary loop of the
    last ½, 1 or 2 beats on the active deck) and **cut** stabs.

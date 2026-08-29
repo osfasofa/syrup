@@ -104,8 +104,10 @@
       button.on { border-color: var(--purple); color: var(--purple); }
       button.held { background: var(--purple); color: #120c14; }
       button:disabled { opacity: 0.4; cursor: default; }
-      .rate button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-      .rate .label, .chops .label, .trim .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate button, .origin button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+      .origin button { min-height: 36px; padding: 0.3rem 0.6rem; color: var(--dim); }
+      .origin button.on { color: var(--purple); }
+      .rate .label, .origin .label, .chops .label, .trim .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -264,11 +266,14 @@
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
         </div>
         <div class="row rate" data-role="rate">
-          <span class="label">rate — pitch follows speed, always</span>
-          <button data-rate="0.7407">45→33</button>
-          <button data-rate="0.85">−15%</button>
-          <button data-rate="0.92">−8%</button>
-          <button data-rate="1" class="on">1×</button>
+          <span class="label">platter — how fast it spins; pitch follows, always</span>
+          <button data-rpm="33">33</button>
+          <button data-rpm="45" class="on">45</button>
+        </div>
+        <div class="row origin" data-role="origin">
+          <span class="label">cut at — the record's own speed</span>
+          <button data-origin="33">33</button>
+          <button data-origin="45" class="on">45</button>
         </div>
         <div class="row trim" data-role="trim">
           <span class="label">trim — a few percent either way, on top of the rate</span>
@@ -321,11 +326,14 @@
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
         </div>
         <div class="row rate" data-role="rate">
-          <span class="label">rate — pitch follows speed, always</span>
-          <button data-rate="0.7407">45→33</button>
-          <button data-rate="0.85">−15%</button>
-          <button data-rate="0.92">−8%</button>
-          <button data-rate="1" class="on">1×</button>
+          <span class="label">platter — how fast it spins; pitch follows, always</span>
+          <button data-rpm="33">33</button>
+          <button data-rpm="45" class="on">45</button>
+        </div>
+        <div class="row origin" data-role="origin">
+          <span class="label">cut at — the record's own speed</span>
+          <button data-origin="33">33</button>
+          <button data-origin="45" class="on">45</button>
         </div>
         <div class="row trim" data-role="trim">
           <span class="label">trim — a few percent either way, on top of the rate</span>

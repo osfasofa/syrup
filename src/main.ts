@@ -99,7 +99,10 @@ class DeckUI {
   onPlate: ((i: number) => void) | null = null;
   /** The record's own tempo, for chop lengths. The crate's records say; a drop is assumed 90. */
   bpm = 90;
-  private rate = 1;
+  /** The platter's speed, rpm. */
+  private rpm = 45;
+  /** The record's own speed, rpm — what it was cut at. A dub plate is cut at 45. */
+  private origin = 45;
   /** The trim: a few percent on top of the rate, from the slider. */
   private trim = 0;
   private reversed = false;
@@ -125,6 +128,7 @@ class DeckUI {
   private readonly modeBtn: HTMLButtonElement;
   private readonly revBtn: HTMLButtonElement;
   private readonly rateBtns: HTMLButtonElement[];
+  private readonly originBtns: HTMLButtonElement[];
 
   constructor(id: string) {
     this.root = el(id);
@@ -141,7 +145,8 @@ class DeckUI {
     this.motorBtn = q<HTMLButtonElement>('.motor');
     this.modeBtn = q<HTMLButtonElement>('.mode');
     this.revBtn = q<HTMLButtonElement>('.rev');
-    this.rateBtns = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-rate]'));
+    this.rateBtns = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-rpm]'));
+    this.originBtns = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-origin]'));
 
     // The platter owns the deck's speed. The deck rolls while anything moves
     // the platter and stops when the motor is off and the record has come to
@@ -239,10 +244,18 @@ class DeckUI {
       this.applyRecordLoop();
       this.applySpeed();
     });
+    // The rate is a ratio: the platter's rpm over the record's. A 45 on a
+    // platter at 33 is 0.7407× — the screw. A 33 on a platter at 45 is 1.35×.
     for (const b of this.rateBtns) {
       b.addEventListener('click', () => {
-        this.rate = Number(b.dataset['rate']);
+        this.rpm = Number(b.dataset['rpm']);
         for (const o of this.rateBtns) o.classList.toggle('on', o === b);
+        this.applySpeed();
+      });
+    }
+    for (const b of this.originBtns) {
+      b.addEventListener('click', () => {
+        this.setOrigin(Number(b.dataset['origin']));
         this.applySpeed();
       });
     }
@@ -401,7 +414,13 @@ class DeckUI {
   }
 
   private applySpeed(): void {
-    this.platter.setTarget(this.dir * this.rate * (1 + this.trim / 100));
+    this.platter.setTarget((this.dir * (this.rpm / this.origin)) * (1 + this.trim / 100));
+  }
+
+  /** The record's cut speed; lit on its button. A new record resets to 45. */
+  private setOrigin(rpm: number): void {
+    this.origin = rpm;
+    for (const o of this.originBtns) o.classList.toggle('on', Number(o.dataset['origin']) === rpm);
   }
 
   /** The stretch the record cycles over: the punched loop, else the whole clip. */
@@ -438,6 +457,7 @@ class DeckUI {
     errEl.textContent = '';
     this.dropEl.classList.add('busy');
     this.latch(null, null);
+    this.setOrigin(45);
     try {
       await printFile(ctx, this.deck, file, (f) => {
         this.dropEl.textContent = `printing ${file.name} … ${String(Math.round(f * 100))}%`;
