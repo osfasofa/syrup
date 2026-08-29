@@ -54,14 +54,25 @@ const ZOOM_TAU = 0.12;
  */
 const GROOVE_OUT = 0.965;
 const GROOVE_IN = 0.385;
-/** The comet behind the head, in turns of groove. */
-const TRAIL_TURNS = 0.7;
+/**
+ * Phosphor: the head's wake is PAINTED, not computed. A second bitmap in the
+ * record's frame keeps what was drawn on it; every frame it is faded toward
+ * clear by a fraction set by this time constant, and the head is stamped
+ * again. The wake is therefore a record of time, not of path — a bead that
+ * lingers burns brighter — and it costs one fade and one stamp per frame.
+ * The clock is the record's: the fade is scaled by its speed.
+ */
+const PHOSPHOR_TAU = 0.55;
 
 export class Platter {
   readonly state: PlatterState = { omega: 0, target: 1, on: false, held: false };
   private groove: Groove | null = null;
   /** 0 = the record laid out as it is; 1 = the loop pulled out like a spring. */
   private zoom = 0;
+  /** The phosphor layer, in the record's frame (unrotated). */
+  private readonly trail = document.createElement('canvas');
+  private readonly trailCx: CanvasRenderingContext2D;
+  private lastDt = 1 / 60;
   private readonly canvas: HTMLCanvasElement;
   private readonly cx: CanvasRenderingContext2D;
   private readonly ev: PlatterEvents;
@@ -81,8 +92,10 @@ export class Platter {
     this.ev = ev;
     this.spec = spec;
     const cx = canvas.getContext('2d');
-    if (!cx) throw new Error('no 2d context');
+    const tcx = this.trail.getContext('2d');
+    if (!cx || !tcx) throw new Error('no 2d context');
     this.cx = cx;
+    this.trailCx = tcx;
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
@@ -176,6 +189,7 @@ export class Platter {
   tick(nowMs: number): void {
     const dt = this.lastFrameMs === 0 ? 1 / 60 : Math.min(0.25, (nowMs - this.lastFrameMs) / 1000);
     this.lastFrameMs = nowMs;
+    this.lastDt = dt;
     if (this.state.held) {
       // A finger that stops moving must read as holding the record still
       // without waiting for a pointermove.
@@ -333,32 +347,31 @@ export class Platter {
       tube(li, lo, s * 0.03, (n, a) => `rgba(232, 220, 239, ${String(0.18 * n * a)})`);
       tube(li, lo, s * 0.007, (n, a) => `rgba(232, 220, 239, ${String(0.45 * n * a)})`);
     }
-    // The comet: the head's wake, fading back along the groove — behind it
-    // whichever way the record is turning. Walked in groove space.
+    // The phosphor: fade what the wake layer holds, stamp the head on it in
+    // the record's frame, then lay it over the groove inside the rotation.
     {
-      const up = m(p);
-      const len = TRAIL_TURNS / turns;
-      const back = this.state.omega < 0 ? 1 : -1; // the tail lies opposite to travel
-      const K = 24;
-      for (let k = 0; k < K; k += 1) {
-        const f0 = k / K;
-        const f1 = (k + 1) / K;
-        const u0 = up + back * len * (1 - f0);
-        const u1 = up + back * len * (1 - f1);
-        if (Math.max(u0, u1) < 0 || Math.min(u0, u1) > 1) continue;
-        const a = f1 * f1;
-        g.lineWidth = Math.max(1, s * (0.006 + 0.012 * f1));
-        g.strokeStyle = `rgba(200, 150, 240, ${String(0.85 * a)})`;
-        g.beginPath();
-        const steps = 3;
-        for (let i = 0; i <= steps; i += 1) {
-          const u = Math.max(0, Math.min(1, u0 + ((u1 - u0) * i) / steps));
-          const [x, y] = spiral(u);
-          if (i === 0) g.moveTo(x, y);
-          else g.lineTo(x, y);
-        }
-        g.stroke();
+      const tc = this.trailCx;
+      if (this.trail.width !== s || this.trail.height !== s) {
+        this.trail.width = s;
+        this.trail.height = s;
       }
+      // Decay runs on TAPE time, not wall time: at 1× a wake fades over
+      // PHOSPHOR_TAU seconds; slowed, it lingers in proportion; held still,
+      // it does not fade at all — the record's own clock, not the room's.
+      const fade = 1 - Math.exp((-this.lastDt * Math.abs(this.state.omega)) / PHOSPHOR_TAU);
+      tc.globalCompositeOperation = 'destination-out';
+      tc.fillStyle = `rgba(0, 0, 0, ${String(fade)})`;
+      tc.fillRect(0, 0, s, s);
+      tc.globalCompositeOperation = 'source-over';
+      const [hx, hy] = spiral(m(p));
+      const glow = tc.createRadialGradient(r + hx, r + hy, 0, r + hx, r + hy, s * 0.02);
+      glow.addColorStop(0, 'rgba(220, 180, 255, 0.55)');
+      glow.addColorStop(1, 'rgba(200, 150, 240, 0)');
+      tc.fillStyle = glow;
+      tc.beginPath();
+      tc.arc(r + hx, r + hy, s * 0.02, 0, 2 * Math.PI);
+      tc.fill();
+      g.drawImage(this.trail, -r, -r);
     }
     // The punched loop: a tick at in and at out, and the stretch lit softly.
     if (reg) {
