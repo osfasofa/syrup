@@ -105,7 +105,7 @@
       button.held { background: var(--purple); color: #120c14; }
       button:disabled { opacity: 0.4; cursor: default; }
       .rate button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-      .rate .label, .chops .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .chops .label, .trim .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -139,6 +139,14 @@
       .crate .pick { text-align: center; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .crate[hidden] { display: none; }
       .chops { gap: 0.3rem; }
+      .trim { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
+      .trim .label { grid-column: 1 / -1; }
+      .trim input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; touch-action: none; }
+      .trim input[type='range']::-webkit-slider-runnable-track { height: 4px; background: #2b1f33; border-radius: 2px; }
+      .trim input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 28px; margin-top: -12px; background: var(--ink); border-radius: 4px; border: 1px solid var(--edge); }
+      .trim input[type='range']::-moz-range-track { height: 4px; background: #2b1f33; border-radius: 2px; }
+      .trim input[type='range']::-moz-range-thumb { width: 14px; height: 28px; background: var(--ink); border-radius: 4px; border: 1px solid var(--edge); }
+      .trim-v { min-width: 4.4rem; min-height: 36px; padding: 0.2rem 0.5rem; font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--dim); }
       .chop { min-width: 2.5rem; padding: 0.3rem 0.4rem; font-weight: 700; font-size: 0.85rem; }
       .chop.latched { border-color: var(--ink); color: var(--ink); }
       .hold { min-width: 3.2rem; padding: 0.3rem 0.5rem; font-size: 0.78rem; color: var(--dim); }
@@ -247,6 +255,11 @@
           <button data-rate="0.92">−8%</button>
           <button data-rate="1" class="on">1×</button>
         </div>
+        <div class="row trim" data-role="trim">
+          <span class="label">trim — a few percent either way, on top of the rate</span>
+          <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
+          <button class="trim-v" title="tap to zero">0.0%</button>
+        </div>
       </section>
 
       <section class="fader" id="xfade" data-role="crossfader">
@@ -298,6 +311,11 @@
           <button data-rate="0.85">−15%</button>
           <button data-rate="0.92">−8%</button>
           <button data-rate="1" class="on">1×</button>
+        </div>
+        <div class="row trim" data-role="trim">
+          <span class="label">trim — a few percent either way, on top of the rate</span>
+          <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
+          <button class="trim-v" title="tap to zero">0.0%</button>
         </div>
       </section>
 

@@ -95,6 +95,8 @@ class DeckUI {
   /** The record's own tempo, for chop lengths. The crate's records say; a drop is assumed 90. */
   bpm = 90;
   private rate = 1;
+  /** The trim: a few percent on top of the rate, from the slider. */
+  private trim = 0;
   private reversed = false;
   /** What the end of the record does: wrap to the start, or bounce back. */
   private mode: 'loop' | 'bounce' = 'loop';
@@ -239,6 +241,25 @@ class DeckUI {
         this.applySpeed();
       });
     }
+    // Trim: the pitch fader's job, on top of the detent. Multiplicative, so
+    // 45→33 with −5 % is 0.7407 × 0.95. Tap the readout to zero it.
+    const trimIn = q<HTMLInputElement>('.trim-in');
+    const trimV = q<HTMLButtonElement>('.trim-v');
+    const showTrim = (): void => {
+      trimV.textContent = `${this.trim >= 0 ? '+' : '−'}${Math.abs(this.trim).toFixed(1)}%`;
+      trimV.classList.toggle('on', this.trim !== 0);
+    };
+    trimIn.addEventListener('input', () => {
+      this.trim = Number(trimIn.value) / 10;
+      showTrim();
+      this.applySpeed();
+    });
+    trimV.addEventListener('click', () => {
+      this.trim = 0;
+      trimIn.value = '0';
+      showTrim();
+      this.applySpeed();
+    });
 
     // Chop: press to loop the last ¼ … 16 beats of the record — the doubles
     // gesture on one deck, with the deck's own frame-accurate loop and its
@@ -356,7 +377,7 @@ class DeckUI {
   }
 
   private applySpeed(): void {
-    this.platter.setTarget(this.dir * this.rate);
+    this.platter.setTarget(this.dir * this.rate * (1 + this.trim / 100));
   }
 
   /** The stretch the record cycles over: the punched loop, else the whole clip. */
