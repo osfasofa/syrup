@@ -117,6 +117,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     the build's own harness** (permission prompts). The product reads back what the device
     granted and says so; a device that will not turn voice processing off is reported, not hidden.
 
+11. **A record is a spool: it loops** (owner, 2026-08-29). The whole clip is the deck's loop by
+    default, seam and all; a held chop narrows it and letting go widens it back. **Bounce** is the
+    other end-of-record behaviour: the motor is turned round and the platter does the rest,
+    decelerating through zero and returning — slow on purpose, because it is the motor's reversal
+    and not a cut. Both are per deck, a button, `loop` the default.
+12. **The groove is flat** (owner's call after seeing the tunnel). The depth hook stays as one
+    function returning 1.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.

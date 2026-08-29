@@ -90,6 +90,10 @@ class DeckUI {
   bpm = 90;
   private rate = 1;
   private reversed = false;
+  /** What the end of the record does: wrap to the start, or bounce back. */
+  private mode: 'loop' | 'bounce' = 'loop';
+  /** Bounce: which way the record is currently going, ±1. */
+  private dir = 1;
   private printing = false;
   private chop: { in: number; out: number } | null = null;
   private readonly root: HTMLElement;
@@ -99,6 +103,7 @@ class DeckUI {
   private readonly counterEl: HTMLElement;
   private readonly meterEl: HTMLElement;
   private readonly motorBtn: HTMLButtonElement;
+  private readonly modeBtn: HTMLButtonElement;
   private readonly revBtn: HTMLButtonElement;
   private readonly rateBtns: HTMLButtonElement[];
 
@@ -115,6 +120,7 @@ class DeckUI {
     this.counterEl = q('.counter');
     this.meterEl = q('.meter');
     this.motorBtn = q<HTMLButtonElement>('.motor');
+    this.modeBtn = q<HTMLButtonElement>('.mode');
     this.revBtn = q<HTMLButtonElement>('.rev');
     this.rateBtns = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-rate]'));
 
@@ -177,7 +183,20 @@ class DeckUI {
     });
     this.revBtn.addEventListener('click', () => {
       this.reversed = !this.reversed;
+      this.dir = this.reversed ? -1 : 1;
       this.revBtn.classList.toggle('on', this.reversed);
+      this.applySpeed();
+    });
+    // loop: the groove wraps — end to start, seamlessly, the deck's own loop
+    // with its 3 ms seam. bounce: the record runs off the end and the motor
+    // pulls it back the other way, through zero — the syrupy ping-pong. The
+    // reversal is the motor's, so it is slow, and that is the point.
+    this.modeBtn.addEventListener('click', () => {
+      this.mode = this.mode === 'loop' ? 'bounce' : 'loop';
+      this.modeBtn.textContent = this.mode;
+      this.modeBtn.classList.toggle('on', this.mode === 'bounce');
+      this.dir = this.reversed ? -1 : 1;
+      this.applyRecordLoop();
       this.applySpeed();
     });
     for (const b of this.rateBtns) {
@@ -212,8 +231,8 @@ class DeckUI {
       const release = (): void => {
         if (!this.chop) return;
         b.classList.remove('held');
-        this.deck?.setLoop(this.chop.in, this.chop.out, false);
         this.chop = null;
+        this.applyRecordLoop();
       };
       b.addEventListener('pointerdown', hold);
       b.addEventListener('pointerup', release);
@@ -267,10 +286,20 @@ class DeckUI {
     const clip = deck.tape.clips[0]?.[0];
     if (clip) this.dropEl.textContent = `a record · ${fmtTime(clip.stop - clip.start, deck.tape.sampleRate)} · drop or tap to change`;
     this.statusEl.textContent = clip ? 'ready' : 'nothing on the deck yet';
+    this.applyRecordLoop();
   }
 
   private applySpeed(): void {
-    this.platter.setTarget(this.reversed ? -this.rate : this.rate);
+    this.platter.setTarget(this.dir * this.rate);
+  }
+
+  /** The record's own loop: the whole clip, on in loop mode, off in bounce. */
+  private applyRecordLoop(): void {
+    const d = this.deck;
+    if (!d) return;
+    const clip = d.tape.clips[0]?.[0];
+    if (clip && this.mode === 'loop') d.setLoop(clip.start, clip.stop, true);
+    else d.setLoop(clip?.start ?? 0, clip?.stop ?? 0, false);
   }
 
   private async load(file: File): Promise<void> {
@@ -293,6 +322,7 @@ class DeckUI {
     } finally {
       this.dropEl.classList.remove('busy');
       this.printing = false;
+      this.applyRecordLoop();
       this.applySpeed();
     }
   }
@@ -306,6 +336,14 @@ class DeckUI {
     // The groove: the record's clip laid out as a spiral, one turn per 1.8 s
     // at 33⅓, the head where the tape is.
     const clip = d.tape.clips[0]?.[0];
+    if (clip && this.mode === 'bounce' && !this.printing && !this.chop) {
+      // Off the end going forward, or off the start going back: turn the
+      // motor round. The platter does the rest — decelerates through zero,
+      // pitch falling away and returning — and the head comes back.
+      if (this.dir > 0 && s.pos >= clip.stop && s.speed > 0) this.dir = -1;
+      else if (this.dir < 0 && s.pos <= clip.start && s.speed < 0) this.dir = 1;
+      this.applySpeed();
+    }
     if (clip && clip.stop > clip.start) {
       const len = clip.stop - clip.start;
       const frac = (f: number): number => (f - clip.start) / len;

@@ -244,9 +244,8 @@ export class Platter {
 
   /**
    * The groove: one spiral from the outer edge to the label, as many turns as
-   * the record has at 33⅓ — drawn as a tube you are looking down. The outer
-   * turns are near (wide, bright); the inner turns are far (thin, dim); the
-   * played stretch is a lit pipe with dark walls and a bright core; a held
+   * the record has at 33⅓, drawn flat. The played stretch is a lit pipe
+   * with dark walls and a bright core; a held
    * chop lights white; the head is a bead on the groove. In the record's own
    * frame, so it turns with it.
    */
@@ -258,8 +257,9 @@ export class Platter {
       const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * t);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
-    /** Depth: 1 at the outer edge (near), fading toward the label (far). */
-    const near = (t: number): number => 1 - 0.62 * t;
+    /** Flat: the groove is the same width and light the whole way in. The
+     *  hook stays so a tunnel can be tried again by changing one line. */
+    const near = (): number => 1;
     /** Stroke t0→t1 in short pieces so width and colour can follow the depth. */
     const tube = (t0: number, t1: number, width: number, colour: (n: number, a: number) => string, alpha = 1): void => {
       if (t1 <= t0) return;
@@ -267,7 +267,7 @@ export class Platter {
       for (let i = 0; i < pieces; i += 1) {
         const a0 = t0 + ((t1 - t0) * i) / pieces;
         const a1 = t0 + ((t1 - t0) * (i + 1)) / pieces;
-        const n = near((a0 + a1) / 2);
+        const n = near();
         g.lineWidth = Math.max(0.75, width * n);
         g.strokeStyle = colour(n, alpha);
         const steps = 4;
@@ -282,15 +282,6 @@ export class Platter {
     };
     g.lineCap = 'round';
     g.lineJoin = 'round';
-
-    // The tunnel: the disc falls away toward the label.
-    const shade = g.createRadialGradient(0, 0, r * GROOVE_IN * 0.9, 0, 0, r * GROOVE_OUT * 1.05);
-    shade.addColorStop(0, '#0b070d');
-    shade.addColorStop(1, '#1a1320');
-    g.beginPath();
-    g.arc(0, 0, r * 0.96, 0, 2 * Math.PI);
-    g.fillStyle = shade;
-    g.fill();
 
     // The whole groove, cut but unplayed: a dark channel with a faint lip.
     tube(0, 1, s * 0.016, (_n, a) => `rgba(8, 5, 10, ${String(0.9 * a)})`);
@@ -318,7 +309,7 @@ export class Platter {
     g.fill();
     // The head: a bead on the groove, sized for its depth.
     const [hx, hy] = at(p);
-    const hn = near(p);
+    const hn = near();
     g.beginPath();
     g.arc(hx, hy, s * 0.03 * hn, 0, 2 * Math.PI);
     g.fillStyle = 'rgba(232, 220, 239, 0.25)';
