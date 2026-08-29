@@ -46,9 +46,16 @@ const REGION_SPAN = 0.78;
 /** Zoom animation time constant, seconds. */
 const ZOOM_TAU = 0.12;
 
-/** The groove spans this band of the disc; outer → inner as it plays. */
-const GROOVE_OUT = 0.88;
-const GROOVE_IN = 0.42;
+/**
+ * The groove runs from the disc's outer horizon to the label's edge: the
+ * record enters at the rim, winds in, and at the label jumps back out to the
+ * rim — a torus seen from above, the loop crossing from the inner horizon to
+ * the outer one. The label sits at 0.36 r; the rim stroke at 0.98 r.
+ */
+const GROOVE_OUT = 0.965;
+const GROOVE_IN = 0.385;
+/** The comet behind the head, in turns of groove. */
+const TRAIL_TURNS = 0.7;
 
 export class Platter {
   readonly state: PlatterState = { omega: 0, target: 1, on: false, held: false };
@@ -230,14 +237,6 @@ export class Platter {
         g.stroke();
       }
     }
-    // A strobe of dots at the rim: the turntable's own speed check.
-    g.fillStyle = '#3a2a44';
-    for (let i = 0; i < 36; i += 1) {
-      const a = (i / 36) * 2 * Math.PI;
-      g.beginPath();
-      g.arc(Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93, s * 0.007, 0, 2 * Math.PI);
-      g.fill();
-    }
     // The label, with one bright index so a single glance gives the angle.
     g.beginPath();
     g.arc(0, 0, r * 0.36, 0, 2 * Math.PI);
@@ -322,29 +321,50 @@ export class Platter {
     g.lineCap = 'round';
     g.lineJoin = 'round';
 
-    // The whole groove, cut but unplayed: a dark channel with a faint lip.
+    // The whole groove: a dark channel with a faint lip, the same from the
+    // outer horizon to the inner one.
     tube(0, 1, s * 0.016, (_n, a) => `rgba(8, 5, 10, ${String(0.9 * a)})`);
-    tube(0, 1, s * 0.005, (n, a) => `rgba(120, 100, 135, ${String((0.12 + 0.3 * n) * a)})`);
+    tube(0, 1, s * 0.005, (n, a) => `rgba(130, 105, 150, ${String((0.16 + 0.3 * n) * a)})`);
 
-    // The played stretch: a lit pipe. Walls, body, then the bright core.
-    if (p > 0) {
-      tube(0, p, s * 0.03, (n, a) => `rgba(160, 90, 214, ${String(0.16 * n * a)})`);
-      tube(0, p, s * 0.017, (_n, a) => `rgba(60, 30, 80, ${String(0.95 * a)})`);
-      tube(0, p, s * 0.011, (n, a) => `rgba(${String(120 + 40 * n)}, ${String(70 + 30 * n)}, ${String(180 + 34 * n)}, ${String(a)})`);
-      tube(0, p, s * 0.0045, (n, a) => `rgba(${String(200 + 40 * n)}, ${String(170 + 50 * n)}, 240, ${String((0.55 + 0.45 * n) * a)})`);
-    }
-    // A held chop: the looped stretch, lit white.
+    // A held chop: the looped stretch, lit softly — a stretch, not a beacon.
     if (gr.loop) {
       const li = Math.max(0, Math.min(1, gr.loop.in));
       const lo = Math.max(li, Math.min(1, gr.loop.out));
-      tube(li, lo, s * 0.034, (n, a) => `rgba(232, 220, 239, ${String(0.22 * n * a)})`);
-      tube(li, lo, s * 0.012, (n, a) => `rgba(255, 255, 255, ${String((0.7 + 0.3 * n) * a)})`);
+      tube(li, lo, s * 0.03, (n, a) => `rgba(232, 220, 239, ${String(0.18 * n * a)})`);
+      tube(li, lo, s * 0.007, (n, a) => `rgba(232, 220, 239, ${String(0.45 * n * a)})`);
+    }
+    // The comet: the head's wake, fading back along the groove — behind it
+    // whichever way the record is turning. Walked in groove space.
+    {
+      const up = m(p);
+      const len = TRAIL_TURNS / turns;
+      const back = this.state.omega < 0 ? 1 : -1; // the tail lies opposite to travel
+      const K = 24;
+      for (let k = 0; k < K; k += 1) {
+        const f0 = k / K;
+        const f1 = (k + 1) / K;
+        const u0 = up + back * len * (1 - f0);
+        const u1 = up + back * len * (1 - f1);
+        if (Math.max(u0, u1) < 0 || Math.min(u0, u1) > 1) continue;
+        const a = f1 * f1;
+        g.lineWidth = Math.max(1, s * (0.006 + 0.012 * f1));
+        g.strokeStyle = `rgba(200, 150, 240, ${String(0.85 * a)})`;
+        g.beginPath();
+        const steps = 3;
+        for (let i = 0; i <= steps; i += 1) {
+          const u = Math.max(0, Math.min(1, u0 + ((u1 - u0) * i) / steps));
+          const [x, y] = spiral(u);
+          if (i === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+        g.stroke();
+      }
     }
     // The punched loop: a tick at in and at out, and the stretch lit softly.
     if (reg) {
       const li = Math.max(0, Math.min(1, reg.in));
       const lo = Math.max(li, Math.min(1, reg.out));
-      tube(li, lo, s * 0.02, (n, a) => `rgba(232, 220, 239, ${String(0.1 * n * a)})`);
+      tube(li, lo, s * 0.024, (n, a) => `rgba(160, 90, 214, ${String(0.14 * n * a)})`);
       for (const t of [li, lo]) {
         const [x, y] = at(t);
         const a = m(t) * turns * 2 * Math.PI;
