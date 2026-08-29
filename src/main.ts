@@ -94,6 +94,8 @@ class DeckUI {
   private mode: 'loop' | 'bounce' = 'loop';
   /** Bounce: which way the record is currently going, ±1. */
   private dir = 1;
+  /** The record's punched loop-in/out, frames; null = the whole record. */
+  private region: { in: number; out: number } | null = null;
   private printing = false;
   private chop: { in: number; out: number } | null = null;
   private readonly root: HTMLElement;
@@ -207,6 +209,33 @@ class DeckUI {
       });
     }
 
+    // Loop in / out: punched at the head. `in` alone opens a loop to the end
+    // of the record; `out` closes it; `whole` puts the record back. The
+    // groove zooms to show the loop pulled out like a spring.
+    q<HTMLButtonElement>('.lin').addEventListener('click', () => {
+      const d = this.deck;
+      const clip = d?.tape.clips[0]?.[0];
+      if (!d || !clip) return;
+      const at = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
+      const out = this.region && this.region.out > at ? this.region.out : clip.stop;
+      this.region = { in: at, out };
+      this.punched();
+    });
+    q<HTMLButtonElement>('.lout').addEventListener('click', () => {
+      const d = this.deck;
+      const clip = d?.tape.clips[0]?.[0];
+      if (!d || !clip) return;
+      const at = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
+      const inF = this.region && this.region.in < at ? this.region.in : clip.start;
+      if (at - inF < d.tape.sampleRate * 0.05) return; // a loop shorter than the seam is not a loop
+      this.region = { in: inF, out: at };
+      this.punched();
+    });
+    q<HTMLButtonElement>('.lclear').addEventListener('click', () => {
+      this.region = null;
+      this.punched();
+    });
+
     // Chop: hold to loop the last ½, 1 or 2 beats of the record — the doubles
     // gesture on one deck, with the deck's own frame-accurate loop and its
     // 3 ms seam. Let go and the record runs on from where the loop left it.
@@ -286,20 +315,41 @@ class DeckUI {
     const clip = deck.tape.clips[0]?.[0];
     if (clip) this.dropEl.textContent = `a record · ${fmtTime(clip.stop - clip.start, deck.tape.sampleRate)} · drop or tap to change`;
     this.statusEl.textContent = clip ? 'ready' : 'nothing on the deck yet';
-    this.applyRecordLoop();
+    // A loop punched last session came back with the tape; keep it if it is
+    // narrower than the record.
+    const l = deck.tape.loop;
+    if (clip && l.on && (l.in > clip.start || l.out < clip.stop) && l.out > l.in) this.region = { in: l.in, out: l.out };
+    this.punched();
   }
 
   private applySpeed(): void {
     this.platter.setTarget(this.dir * this.rate);
   }
 
-  /** The record's own loop: the whole clip, on in loop mode, off in bounce. */
+  /** The stretch the record cycles over: the punched loop, else the whole clip. */
+  private bounds(): { in: number; out: number } | null {
+    const clip = this.deck?.tape.clips[0]?.[0];
+    if (!clip) return null;
+    return this.region ?? { in: clip.start, out: clip.stop };
+  }
+
+  /** The record's own loop: its bounds, on in loop mode, off in bounce. */
   private applyRecordLoop(): void {
     const d = this.deck;
     if (!d) return;
-    const clip = d.tape.clips[0]?.[0];
-    if (clip && this.mode === 'loop') d.setLoop(clip.start, clip.stop, true);
-    else d.setLoop(clip?.start ?? 0, clip?.stop ?? 0, false);
+    const b = this.bounds();
+    if (b && this.mode === 'loop') d.setLoop(b.in, b.out, true);
+    else d.setLoop(b?.in ?? 0, b?.out ?? 0, false);
+  }
+
+  private punched(): void {
+    for (const [sel, on] of [
+      ['.lin', this.region !== null],
+      ['.lout', this.region !== null],
+    ] as const) {
+      this.root.querySelector(sel)?.classList.toggle('on', on);
+    }
+    this.applyRecordLoop();
   }
 
   private async load(file: File): Promise<void> {
@@ -310,6 +360,7 @@ class DeckUI {
     this.motorBtn.classList.remove('on');
     errEl.textContent = '';
     this.dropEl.classList.add('busy');
+    this.region = null;
     try {
       await printFile(ctx, this.deck, file, (f) => {
         this.dropEl.textContent = `printing ${file.name} … ${String(Math.round(f * 100))}%`;
@@ -322,7 +373,7 @@ class DeckUI {
     } finally {
       this.dropEl.classList.remove('busy');
       this.printing = false;
-      this.applyRecordLoop();
+      this.punched();
       this.applySpeed();
     }
   }
@@ -336,12 +387,13 @@ class DeckUI {
     // The groove: the record's clip laid out as a spiral, one turn per 1.8 s
     // at 33⅓, the head where the tape is.
     const clip = d.tape.clips[0]?.[0];
-    if (clip && this.mode === 'bounce' && !this.printing && !this.chop) {
+    const b = this.bounds();
+    if (b && this.mode === 'bounce' && !this.printing && !this.chop) {
       // Off the end going forward, or off the start going back: turn the
       // motor round. The platter does the rest — decelerates through zero,
       // pitch falling away and returning — and the head comes back.
-      if (this.dir > 0 && s.pos >= clip.stop && s.speed > 0) this.dir = -1;
-      else if (this.dir < 0 && s.pos <= clip.start && s.speed < 0) this.dir = 1;
+      if (this.dir > 0 && s.pos >= b.out && s.speed > 0) this.dir = -1;
+      else if (this.dir < 0 && s.pos <= b.in && s.speed < 0) this.dir = 1;
       this.applySpeed();
     }
     if (clip && clip.stop > clip.start) {
@@ -351,6 +403,7 @@ class DeckUI {
         progress: frac(s.pos),
         turns: Math.max(2, Math.min(16, Math.round(len / s.sampleRate / 1.8))),
         loop: this.chop ? { in: frac(this.chop.in), out: frac(this.chop.out) } : null,
+        region: this.region ? { in: frac(this.region.in), out: frac(this.region.out) } : null,
       });
     } else {
       this.platter.setGroove(null);

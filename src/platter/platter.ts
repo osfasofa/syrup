@@ -37,7 +37,14 @@ export interface Groove {
   turns: number;
   /** A held chop: the looped stretch, as progress fractions. */
   loop: { in: number; out: number } | null;
+  /** The record's own loop-in/out, as progress fractions; null = the whole record. */
+  region: { in: number; out: number } | null;
 }
+
+/** How much of the spiral a punched loop is pulled out to occupy. */
+const REGION_SPAN = 0.78;
+/** Zoom animation time constant, seconds. */
+const ZOOM_TAU = 0.12;
 
 /** The groove spans this band of the disc; outer → inner as it plays. */
 const GROOVE_OUT = 0.88;
@@ -46,6 +53,8 @@ const GROOVE_IN = 0.42;
 export class Platter {
   readonly state: PlatterState = { omega: 0, target: 1, on: false, held: false };
   private groove: Groove | null = null;
+  /** 0 = the record laid out as it is; 1 = the loop pulled out like a spring. */
+  private zoom = 0;
   private readonly canvas: HTMLCanvasElement;
   private readonly cx: CanvasRenderingContext2D;
   private readonly ev: PlatterEvents;
@@ -172,6 +181,10 @@ export class Platter {
       this.angle += this.state.omega * NOMINAL_RPS * 2 * Math.PI * dt;
     }
     this.emit();
+    // The groove's zoom eases toward "pulled out" while a loop is punched.
+    const wantZoom = this.groove?.region ? 1 : 0;
+    this.zoom += (wantZoom - this.zoom) * (1 - Math.exp(-dt / ZOOM_TAU));
+    if (Math.abs(this.zoom - wantZoom) < 0.002) this.zoom = wantZoom;
     if (this.engaged && !this.state.on && !this.state.held && Math.abs(this.state.omega) < REST_EPS) {
       this.engaged = false;
       this.ev.onRest();
@@ -252,9 +265,28 @@ export class Platter {
   private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove): void {
     const turns = Math.max(1, gr.turns);
     const p = Math.min(1, Math.max(0, gr.progress));
+    // The spring: with a loop punched, the looped stretch is pulled out to
+    // REGION_SPAN of the spiral and the two ends are squeezed into the rest,
+    // each keeping its share. `zoom` eases between the two layouts.
+    const z = this.zoom;
+    const reg = gr.region;
+    const m = (t: number): number => {
+      if (!reg || z <= 0) return t;
+      const li = Math.max(0, Math.min(1, reg.in));
+      const lo = Math.max(li, Math.min(1, reg.out));
+      const ends = li + (1 - lo);
+      if (lo - li <= 0 || ends <= 0) return t;
+      const span = (lo - li) * (1 - z) + REGION_SPAN * z;
+      const before = li * (1 - z) + ((1 - span) * li) / ends * z;
+      const after = 1 - lo * 0 - (before + span); // what is left for the tail
+      if (t < li) return (t / li) * before;
+      if (t <= lo) return before + ((t - li) / (lo - li)) * span;
+      return before + span + ((t - lo) / (1 - lo)) * after;
+    };
     const at = (t: number): [number, number] => {
-      const a = t * turns * 2 * Math.PI;
-      const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * t);
+      const u = m(t);
+      const a = u * turns * 2 * Math.PI;
+      const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
     /** Flat: the groove is the same width and light the whole way in. The
@@ -263,7 +295,7 @@ export class Platter {
     /** Stroke t0→t1 in short pieces so width and colour can follow the depth. */
     const tube = (t0: number, t1: number, width: number, colour: (n: number, a: number) => string, alpha = 1): void => {
       if (t1 <= t0) return;
-      const pieces = Math.max(1, Math.ceil((t1 - t0) * turns * 24));
+      const pieces = Math.max(1, Math.ceil((m(t1) - m(t0)) * turns * 24));
       for (let i = 0; i < pieces; i += 1) {
         const a0 = t0 + ((t1 - t0) * i) / pieces;
         const a1 = t0 + ((t1 - t0) * (i + 1)) / pieces;
@@ -300,6 +332,24 @@ export class Platter {
       const lo = Math.max(li, Math.min(1, gr.loop.out));
       tube(li, lo, s * 0.034, (n, a) => `rgba(232, 220, 239, ${String(0.22 * n * a)})`);
       tube(li, lo, s * 0.012, (n, a) => `rgba(255, 255, 255, ${String((0.7 + 0.3 * n) * a)})`);
+    }
+    // The punched loop: a tick at in and at out, and the stretch lit softly.
+    if (reg) {
+      const li = Math.max(0, Math.min(1, reg.in));
+      const lo = Math.max(li, Math.min(1, reg.out));
+      tube(li, lo, s * 0.02, (n, a) => `rgba(232, 220, 239, ${String(0.1 * n * a)})`);
+      for (const t of [li, lo]) {
+        const [x, y] = at(t);
+        const a = m(t) * turns * 2 * Math.PI;
+        const dx = Math.cos(a) * s * 0.022;
+        const dy = Math.sin(a) * s * 0.022;
+        g.beginPath();
+        g.moveTo(x - dx, y - dy);
+        g.lineTo(x + dx, y + dy);
+        g.lineWidth = Math.max(1, s * 0.006);
+        g.strokeStyle = '#e8dcef';
+        g.stroke();
+      }
     }
     // The start: a notch at the mouth of the groove.
     const [sx, sy] = at(0);
