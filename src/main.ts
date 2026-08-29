@@ -521,12 +521,12 @@ function setSlinky(v: number): void {
   el('dev-slinky-v').textContent = x.toFixed(2);
 }
 if (params.has('slinky')) setSlinky(Number(params.get('slinky')));
-if (params.has('dev')) {
-  el('dev').hidden = false;
-  el<HTMLInputElement>('dev-slinky').addEventListener('input', (e) => {
-    setSlinky(Number((e.target as HTMLInputElement).value) / 100);
-  });
-}
+// The slinky slider stays on the page for now (owner, 2026-08-29) while the
+// feel is being decided; it goes back behind `?dev` when a number is chosen.
+el('dev').hidden = false;
+el<HTMLInputElement>('dev-slinky').addEventListener('input', (e) => {
+  setSlinky(Number((e.target as HTMLInputElement).value) / 100);
+});
 
 // Leaving the page releases both tapes (see `releaseDeck`).
 addEventListener('pagehide', () => {
