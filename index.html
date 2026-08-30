@@ -126,6 +126,15 @@
       .row.tempo .bpm { font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.4rem; width: 4.2rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
       .listener .listen.on { color: var(--warn); border-color: var(--warn); }
       .listener .disk-note { display: block; text-align: center; color: var(--dim); font-size: 0.68rem; }
+      .loops .lin.on, .loops .lout.on { color: var(--ink); border-color: var(--ink); }
+      .loops .lslot { min-width: 2.6rem; color: var(--dim); }
+      .loops .lslot.kept { color: var(--ink); }
+      .loops .lslot[data-slot="0"].kept { border-color: #ffb347; }
+      .loops .lslot[data-slot="1"].kept { border-color: #5bd1ff; }
+      .loops .lslot[data-slot="2"].kept { border-color: #8dff7a; }
+      .loops .lslot[data-slot="3"].kept { border-color: #ff7ad9; }
+      .loops .lslot.on { background: #2a1f33; }
+      .loops .lforget { color: var(--dim); font-size: 0.72rem; }
       .transport .stylus, .transport .hand { color: var(--dim); font-size: 0.72rem; }
       .transport .stylus.on, .transport .hand.on { color: var(--purple); border-color: var(--purple); }
       .chops .chop-src { color: var(--dim); font-size: 0.72rem; }
@@ -153,7 +162,7 @@
       .rate button, .origin button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
       .origin button { min-height: 36px; padding: 0.3rem 0.6rem; color: var(--dim); }
       .origin button.on { color: var(--purple); }
-      .rate .label, .origin .label, .chops .label, .trim .label, .slinky .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .origin .label, .chops .label, .loops .label, .trim .label, .slinky .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -341,6 +350,16 @@
           <button class="chop-src" data-role="chop-source">page bpm</button>
           <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
         </div>
+        <div class="row loops" data-role="loops">
+          <span class="label">loops — in and out at the head make one; a slot keeps it on the record</span>
+          <button class="lin" data-role="loop-in" title="loop in, at the head">in</button>
+          <button class="lout" data-role="loop-out" title="loop out, at the head — the loop is on">out</button>
+          <button class="lslot" data-slot="0" title="empty — tap to keep the loop that is on here">1</button>
+          <button class="lslot" data-slot="1" title="empty — tap to keep the loop that is on here">2</button>
+          <button class="lslot" data-slot="2" title="empty — tap to keep the loop that is on here">3</button>
+          <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
+          <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
+        </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
           <button data-rpm="33">33</button>
@@ -446,6 +465,16 @@
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
           <button class="chop-src" data-role="chop-source">page bpm</button>
           <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
+        </div>
+        <div class="row loops" data-role="loops">
+          <span class="label">loops — in and out at the head make one; a slot keeps it on the record</span>
+          <button class="lin" data-role="loop-in" title="loop in, at the head">in</button>
+          <button class="lout" data-role="loop-out" title="loop out, at the head — the loop is on">out</button>
+          <button class="lslot" data-slot="0" title="empty — tap to keep the loop that is on here">1</button>
+          <button class="lslot" data-slot="1" title="empty — tap to keep the loop that is on here">2</button>
+          <button class="lslot" data-slot="2" title="empty — tap to keep the loop that is on here">3</button>
+          <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
+          <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>

@@ -47,6 +47,17 @@ interface GrooveLayout {
   spiral: (u: number) => [number, number];
 }
 
+export interface GrooveMark {
+  at: number;
+  kind: 'in' | 'out';
+  /** 0…3 a kept loop; -1 a point being set. */
+  slot: number;
+  on: boolean;
+}
+
+/** One tint per loop slot; the point being set is white. */
+const SLOT_TINTS = ['#ffb347', '#5bd1ff', '#8dff7a', '#ff7ad9'];
+
 export interface Groove {
   /** 0 at the outer edge (the start), 1 at the label (the end). */
   progress: number;
@@ -58,6 +69,9 @@ export interface Groove {
   region: { in: number; out: number } | null;
   /** The deck's output peak, linear 0…1: the stylus's brightness. */
   level: number;
+  /** Loop points kept on the record, as progress fractions: a dot for in, a
+   *  ring for out, tinted by slot; the lit one is the loop that is on. */
+  marks: GrooveMark[];
 }
 
 /** Level → brightness: 0 at −48 dBFS, 1 at 0 dBFS, with a floor so a silent
@@ -513,6 +527,24 @@ export class Platter {
       tc.fillStyle = `rgba(${String(Math.round(170 + 85 * b))}, ${String(Math.round(120 + 135 * b))}, 255, ${String(0.15 + 0.85 * b)})`;
       tc.fillRect(r + hx - px / 2, r + hy - px / 2, px, px);
       g.drawImage(this.trail, -r, -r);
+      // Loop points on the record: they turn with it, over the groove.
+      for (const mk of gr.marks) {
+        const [mx, my] = spiral(m(Math.min(1, Math.max(0, mk.at))));
+        const tint = mk.slot >= 0 ? (SLOT_TINTS[mk.slot % SLOT_TINTS.length] ?? '#ffffff') : '#ffffff';
+        const rad = Math.max(3, s * (mk.on ? 0.014 : 0.011));
+        g.beginPath();
+        g.arc(mx, my, rad, 0, Math.PI * 2);
+        g.globalAlpha = mk.on ? 1 : 0.6;
+        if (mk.kind === 'in') {
+          g.fillStyle = tint;
+          g.fill();
+        } else {
+          g.lineWidth = Math.max(1.5, s * 0.005);
+          g.strokeStyle = tint;
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+      }
       // The stylus itself: a ring over everything, never painted into the
       // wake — so the head can be found at a glance while the phosphor
       // stays the trace of the sound.

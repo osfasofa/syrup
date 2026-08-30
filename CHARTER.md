@@ -207,6 +207,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 25. **The slinky is each deck's own, and off** (owner, 2026-08-30). How far a held loop is pulled
     out on the groove is a look, never a sound, so it is a slider on the deck — 0 by default, kept
     per browser per deck — not a page rule. The footer's test knob is gone.
+26. **Four loops on the record** (owner, 2026-08-30). `in` and `out` at the head make a loop that
+    is on at once — a custom loop, not a chop's length. A slot (1–4) keeps the loop that is on;
+    a kept slot puts its loop on or lets the record run; `forget` empties the lit one. Loops are
+    the record's: kept per record (its crate key, or a dropped file's name and size) per browser,
+    and they come back with it, though which one was on does not. The points show on the record
+    as a dot (in) and a ring (out) in the slot's tint, turning with it. A slot loop and a held chop
+    are one latch: the newer one wins.
 
 ## 7. Open questions
 

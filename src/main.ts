@@ -28,7 +28,7 @@ const PLATE_DRAG = 'application/x-syrup-plate';
 import type { TakeGroup } from './cassette/takes';
 import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
-import { Platter } from './platter/platter';
+import { type GrooveMark, Platter } from './platter/platter';
 import { waveformOf } from './platter/waveform';
 import { SPEED_MAX } from '@sk/audio/tape-fmt.gen';
 
@@ -107,6 +107,7 @@ for (const which of ['a', 'b'] as const) {
 const STYLUS_KEY = 'syrup.stylus';
 const HAND_KEY = 'syrup.groove-hand';
 const SLINKY_KEY = 'syrup.slinky';
+const RECORD_KEY = 'syrup.record';
 
 class DeckUI {
   deck: DeckController | null = null;
@@ -118,6 +119,17 @@ class DeckUI {
   private chopSource: 'page' | 'own' = 'page';
   private readonly ownBpm: HTMLInputElement;
   private readonly slinkyIn: HTMLInputElement;
+  /** Four loops kept on the record, in record frames (from the clip's start). */
+  private loops: ({ in: number; out: number } | null)[] = [null, null, null, null];
+  /** Which slot's loop is on, if one is. */
+  private loopOn = -1;
+  /** A loop-in set at the head, waiting for its out. */
+  private pendingIn: number | null = null;
+  /** The record's identity, so its loops come back with it. */
+  private recordKey: string | null = null;
+  private readonly slotBtns: HTMLButtonElement[];
+  private readonly linBtn: HTMLButtonElement;
+  private readonly loutBtn: HTMLButtonElement;
   private readonly slinkyV: HTMLButtonElement;
   private readonly chopSrcBtn: HTMLButtonElement;
   /** The platter's speed, rpm. */
@@ -281,6 +293,73 @@ class DeckUI {
     }
     // Trim: the pitch fader's job, on top of the detent. Multiplicative, so
     // 45→33 with −5 % is 0.7407 × 0.95. Tap the readout to zero it.
+    // Loops: in and out at the head make one and it is on; a slot keeps it
+    // on the record (four per record, per browser); a kept slot toggles its
+    // loop; `forget` empties the lit slot. Points show on the record.
+    this.linBtn = q<HTMLButtonElement>('.lin');
+    this.loutBtn = q<HTMLButtonElement>('.lout');
+    this.slotBtns = Array.from(this.root.querySelectorAll<HTMLButtonElement>('.lslot'));
+    this.linBtn.addEventListener('click', () => {
+      const d = this.deck;
+      const clip = d?.tape.clips[0]?.[0];
+      if (!d || !clip || this.printing) return;
+      this.pendingIn = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
+      this.paintLoops();
+    });
+    this.loutBtn.addEventListener('click', () => {
+      const d = this.deck;
+      const clip = d?.tape.clips[0]?.[0];
+      if (!d || !clip || this.printing) return;
+      const at = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
+      const minLen = Math.round(d.tape.sampleRate * 0.05);
+      // No in yet: the loop runs from the record's start to here.
+      const inF = this.pendingIn ?? this.region?.in ?? clip.start;
+      if (at < inF + minLen) {
+        errEl.textContent = 'out must be after in';
+        return;
+      }
+      this.pendingIn = null;
+      this.loopOn = -1;
+      this.latch({ in: inF, out: at }, this.loutBtn);
+      this.paintLoops();
+    });
+    for (const b of this.slotBtns) {
+      const slot = Number(b.dataset['slot']);
+      b.addEventListener('click', () => {
+        const kept = this.loops[slot];
+        if (!kept) {
+          // Keep the loop that is on.
+          if (!this.region) {
+            errEl.textContent = 'make a loop first — in and out, or a held chop';
+            return;
+          }
+          this.loops[slot] = { ...this.region };
+          this.loopOn = slot;
+          this.latch(this.region, b);
+          this.saveLoops();
+        } else if (this.loopOn === slot) {
+          this.loopOn = -1;
+          this.latch(null, null);
+        } else {
+          this.loopOn = slot;
+          this.latch({ ...kept }, b);
+        }
+        this.paintLoops();
+      });
+    }
+    q<HTMLButtonElement>('.lforget').addEventListener('click', () => {
+      if (this.loopOn < 0) {
+        errEl.textContent = 'light a slot to forget it';
+        return;
+      }
+      this.loops[this.loopOn] = null;
+      this.loopOn = -1;
+      this.latch(null, null);
+      this.saveLoops();
+      this.paintLoops();
+    });
+    this.paintLoops();
+
     // The slinky: how far a held loop is pulled out on the groove. A look,
     // never a sound; each deck's own, 0 by default, kept per browser.
     this.slinkyIn = q<HTMLInputElement>('.slinky-in');
@@ -439,6 +518,8 @@ class DeckUI {
   private latch(r: { in: number; out: number } | null, btn: HTMLButtonElement | null): void {
     this.latched?.classList.remove('latched');
     this.latched = btn;
+    if (!btn || !btn.classList.contains('lslot')) this.loopOn = -1;
+    if (this.slotBtns.length > 0) this.paintLoops();
     btn?.classList.add('latched');
     this.region = r;
     this.applyRecordLoop();
@@ -470,6 +551,13 @@ class DeckUI {
     const clip = deck.tape.clips[0]?.[0];
     if (clip) this.dropEl.textContent = `a record · ${fmtTime(clip.stop - clip.start, deck.tape.sampleRate)} · drop or tap to change`;
     this.statusEl.textContent = clip ? 'ready' : 'nothing on the deck yet';
+    // The record's kept loops come back with it; which one was on does not.
+    try {
+      this.recordKey = clip ? localStorage.getItem(`${RECORD_KEY}.${this.root.id}`) : null;
+    } catch {
+      this.recordKey = null;
+    }
+    this.loadLoops();
     // A latched chop is a performance gesture, not state: a reload puts the
     // whole record back on, whatever loop the tape came back with.
     this.punched();
@@ -491,6 +579,72 @@ class DeckUI {
     const clip = this.deck?.tape.clips[0]?.[0];
     if (!clip) return null;
     return this.region ?? { in: clip.start, out: clip.stop };
+  }
+
+  private loopsKey(): string | null {
+    return this.recordKey ? `syrup.loops.${this.recordKey}` : null;
+  }
+
+  private saveLoops(): void {
+    const k = this.loopsKey();
+    const clip = this.deck?.tape.clips[0]?.[0];
+    if (!k || !clip) return;
+    try {
+      localStorage.setItem(k, JSON.stringify(this.loops.map((l) => (l ? { in: l.in - clip.start, out: l.out - clip.start } : null))));
+    } catch {
+      /* fine */
+    }
+  }
+
+  private loadLoops(): void {
+    this.loops = [null, null, null, null];
+    this.loopOn = -1;
+    this.pendingIn = null;
+    const k = this.loopsKey();
+    const clip = this.deck?.tape.clips[0]?.[0];
+    if (k && clip) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(k) ?? 'null') as ({ in: number; out: number } | null)[] | null;
+        if (Array.isArray(raw)) {
+          for (let i = 0; i < 4; i += 1) {
+            const l = raw[i];
+            if (l && Number.isFinite(l.in) && Number.isFinite(l.out) && l.out > l.in) {
+              this.loops[i] = { in: clip.start + Math.max(0, l.in), out: clip.start + Math.min(clip.stop - clip.start, l.out) };
+            }
+          }
+        }
+      } catch {
+        /* fine */
+      }
+    }
+    this.paintLoops();
+  }
+
+  private paintLoops(): void {
+    this.linBtn.classList.toggle('on', this.pendingIn !== null);
+    this.loutBtn.classList.toggle('on', this.latched === this.loutBtn);
+    this.slotBtns.forEach((b, i) => {
+      const kept = this.loops[i];
+      b.classList.toggle('kept', kept !== null);
+      b.classList.toggle('on', this.loopOn === i);
+      b.title = kept
+        ? this.loopOn === i
+          ? 'this loop is on — tap to let the record run'
+          : 'a kept loop — tap to put it on'
+        : 'empty — tap to keep the loop that is on here';
+    });
+  }
+
+  /** The points on the record, for the platter. */
+  private marks(frac: (f: number) => number): GrooveMark[] {
+    const out: GrooveMark[] = [];
+    this.loops.forEach((l, i) => {
+      if (!l) return;
+      out.push({ at: frac(l.in), kind: 'in', slot: i, on: this.loopOn === i });
+      out.push({ at: frac(l.out), kind: 'out', slot: i, on: this.loopOn === i });
+    });
+    if (this.pendingIn !== null) out.push({ at: frac(this.pendingIn), kind: 'in', slot: -1, on: true });
+    return out;
   }
 
   setSlinky(v: number): void {
@@ -547,15 +701,21 @@ class DeckUI {
   }
 
   /** Put a file on the deck as its record (the print path), with its tempo and cut speed. */
-  async put(file: File, bpm = 90, origin = 45): Promise<void> {
-    await this.load(file);
+  async put(file: File, bpm = 90, origin = 45, key?: string): Promise<void> {
+    await this.load(file, key);
     this.bpm = bpm;
     this.paintChopSource();
     this.setOrigin(origin);
   }
 
-  private async load(file: File): Promise<void> {
+  private async load(file: File, key?: string): Promise<void> {
     if (!this.deck || this.printing) return;
+    this.recordKey = key ?? `file:${file.name}:${String(file.size)}`;
+    try {
+      localStorage.setItem(`${RECORD_KEY}.${this.root.id}`, this.recordKey);
+    } catch {
+      /* fine */
+    }
     resume();
     this.printing = true;
     this.platter.motor(false);
@@ -576,6 +736,7 @@ class DeckUI {
     } finally {
       this.dropEl.classList.remove('busy');
       this.printing = false;
+      this.loadLoops();
       this.punched();
       this.applySpeed();
       void this.refreshWave();
@@ -609,6 +770,7 @@ class DeckUI {
         loop: this.chop ? { in: frac(this.chop.in), out: frac(this.chop.out) } : null,
         region: this.region ? { in: frac(this.region.in), out: frac(this.region.out) } : null,
         level: s.outPeak,
+        marks: this.marks(frac),
       });
     } else {
       this.platter.setGroove(null);
@@ -822,7 +984,7 @@ function putOn(it: CrateItem, which: 'a' | 'b'): void {
     .fileOf(it)
     .then(async (f) => {
       if (!f) return;
-      await ui.put(f, it.kind === 'record' ? it.record.bpm : 90, it.kind === 'plate' ? it.plate.origin : 45);
+      await ui.put(f, it.kind === 'record' ? it.record.bpm : 90, it.kind === 'plate' ? it.plate.origin : 45, crateKey(it));
     })
     .catch((err: unknown) => {
       errEl.textContent = err instanceof Error ? err.message : String(err);
