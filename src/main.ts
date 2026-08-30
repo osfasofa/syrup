@@ -12,7 +12,7 @@ import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
 import { Cassette } from './cassette/cassette';
 import { clampBpm, TempoStore } from './tempo/tempo';
-import { Session } from './spool/session';
+import { Session, deviceName, setDeviceName } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
@@ -1149,7 +1149,7 @@ function shareLabel(sha: string): string {
 /** A cut from a deck: the record is on track 1, at the record's own speed. */
 async function cutDeck(deck: DeckController, region: { start: number; stop: number }, name: string, origin: number): Promise<void> {
   const device = session?.device ?? 'here';
-  const plate: Plate = await cutPlate(deck, region, `${name} · ${device}`, device, origin, 0b0001);
+  const plate: Plate = await cutPlate(deck, region, `${name} · ${session?.who ?? 'here'}`, device, origin, 0b0001);
   await crate.refresh();
   cratePicker.choose(`p:${plate.sha256}`);
   pipeline.share(plate);
@@ -1159,7 +1159,7 @@ uiB.onCut = cutDeck;
 
 async function cutMark(g: TakeGroup, name: string, deck: DeckController, trackMask: number): Promise<void> {
   const device = session?.device ?? 'here';
-  const plate: Plate = await cutPlate(deck, g, `${name} · ${device}`, device, 45, trackMask);
+  const plate: Plate = await cutPlate(deck, g, `${name} · ${session?.who ?? 'here'}`, device, 45, trackMask);
   await crate.refresh();
   pipeline.share(plate);
 }
@@ -1201,7 +1201,8 @@ function renderNotes(): void {
   for (const n of session.notes().slice(-6)) {
     const li = document.createElement('li');
     const who = document.createElement('b');
-    who.textContent = `${(n.data as { device?: string } | undefined)?.device ?? '?'}: `;
+    const d = n.data as { device?: string; who?: string } | undefined;
+    who.textContent = `${d?.who ?? d?.device ?? '?'}: `;
     li.append(who, n.body);
     notesEl.appendChild(li);
   }
@@ -1212,11 +1213,25 @@ function renderLink(): void {
     linkStatus.textContent = 'starting…';
     return;
   }
-  const s = session.status;
-  const peers = session.incoming().length;
-  linkStatus.textContent = `${session.device} · ${s}${peers ? ` · ${String(peers)} from friends` : ''}`;
+  const here = session.peers();
+  const takes = session.incoming().length;
+  linkStatus.textContent = [
+    `you: ${session.who}`,
+    session.status,
+    here.length ? `here now: ${here.map((p) => p.who).join(', ')}` : null,
+    takes ? `${String(takes)} from friends` : null,
+  ]
+    .filter((x) => x !== null)
+    .join(' · ');
 }
 
+const whoami = el<HTMLInputElement>('whoami');
+whoami.addEventListener('change', () => {
+  setDeviceName(whoami.value);
+  whoami.value = deviceName();
+  session?.hello();
+  renderLink();
+});
 el<HTMLButtonElement>('share').addEventListener('click', () => {
   if (!session) return;
   const link = session.link;
@@ -1247,6 +1262,10 @@ Session.start()
       renderNotes();
       incoming.sync(s);
     });
+    // Presence: say who this device is, and hear who else is here.
+    whoami.value = deviceName();
+    s.hello();
+    s.onPresence(renderLink);
     renderLink();
     renderNotes();
     incoming.sync(s);

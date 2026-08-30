@@ -90,6 +90,7 @@ export class SharePipeline {
       const previewRate = Math.round(plate.rate / PREVIEW_DECIMATE);
       const take = session.windTake({
         device: session.device,
+        who: session.who,
         name: plate.name,
         frames: plate.frames,
         rate: plate.rate,

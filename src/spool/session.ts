@@ -17,6 +17,8 @@ export interface Pointer {
 export interface TakeData {
   /** Which device wound it — takes from this device are not "incoming". */
   device: string;
+  /** What that device calls itself, at the moment of the cut. */
+  who?: string;
   name: string;
   frames: number;
   rate: number;
@@ -36,6 +38,31 @@ export interface WavData {
 export const KIND_TAKE = 'take';
 export const KIND_WAV = 'take:wav';
 export const KIND_NOTE = 'note';
+
+const NAME_KEY = 'syrup.name';
+
+/** What this device calls itself; the id when nothing is set. */
+export function deviceName(): string {
+  try {
+    return (localStorage.getItem(NAME_KEY) ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function setDeviceName(name: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, name.trim().slice(0, 24));
+  } catch {
+    /* fine */
+  }
+}
+
+/** A person on the link right now. */
+export interface Peer {
+  device: string;
+  who: string;
+}
 
 /** A stable id for this browser: the author of what it winds. */
 export function deviceId(): string {
@@ -76,6 +103,42 @@ export class Session {
     return this.spool.share();
   }
 
+  /** This device's display name, falling back to its id. */
+  get who(): string {
+    return deviceName() || this.device;
+  }
+
+  /**
+   * Presence rides the spool's awareness: ephemeral by design (the SDK
+   * expires a quiet writer after ~30 s and never persists it — no ghost
+   * presence), encrypted like everything else on the link. `hello` stamps
+   * who this device is; the SDK keeps the lease alive while the page lives.
+   */
+  hello(): void {
+    this.spool.awareness?.setLocalStateField('syrup', { device: this.device, who: this.who });
+  }
+
+  /** Everyone else on the link right now. */
+  peers(): Peer[] {
+    const aw = this.spool.awareness;
+    if (!aw) return [];
+    const out: Peer[] = [];
+    for (const [clientId, state] of aw.getStates()) {
+      if (clientId === aw.clientID) continue;
+      const p = (state as { syrup?: { device?: string; who?: string } }).syrup;
+      if (p?.device && p.device !== this.device) out.push({ device: p.device, who: p.who ?? p.device });
+    }
+    // Two tabs of one device are one person.
+    return out.filter((p, i) => out.findIndex((q) => q.device === p.device) === i);
+  }
+
+  onPresence(cb: () => void): () => void {
+    const aw = this.spool.awareness;
+    if (!aw) return () => undefined;
+    aw.on('change', cb);
+    return () => aw.off('change', cb);
+  }
+
   get status(): string {
     return this.spool.status;
   }
@@ -90,7 +153,7 @@ export class Session {
   }
 
   note(body: string): void {
-    this.spool.wind({ kind: KIND_NOTE, body, data: { device: this.device } });
+    this.spool.wind({ kind: KIND_NOTE, body, data: { device: this.device, who: this.who } });
   }
 
   windTake(data: TakeData): Entry {

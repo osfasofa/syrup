@@ -330,6 +330,7 @@
       .crate-box .pick:hover { border-color: var(--edge); }
       footer .link { display: flex; justify-content: center; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
       footer .link .note { color: var(--dim); font-size: 0.72rem; }
+      footer .link #whoami { width: 8rem; }
       footer .link input { font: inherit; font-size: 0.78rem; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.35rem 0.6rem; min-height: 36px; width: min(22rem, 100%); }
       footer .link button { font-size: 0.74rem; min-height: 36px; padding: 0.3rem 0.7rem; color: var(--dim); }
       footer .notes { max-width: 40rem; margin: 0 auto 0.3rem; }
@@ -709,6 +710,7 @@
           <button id="layout-reset" title="back to the desk layout">reset layout</button>
         </div>
         <div class="link" data-role="link">
+          <input id="whoami" type="text" placeholder="your name" maxlength="24" aria-label="what the link calls you" title="what the link calls you — shown to whoever holds it" />
           <button id="share" title="copy the session link">copy the link</button>
           <span id="link-status" class="note"></span>
           <input id="note" type="text" placeholder="shout-out" maxlength="120" aria-label="shout-out" />
