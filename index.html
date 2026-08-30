@@ -182,6 +182,8 @@
       .chopsrc .own-bpm::-webkit-inner-spin-button, .chopsrc .own-bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .row.tempo .bpm::-webkit-inner-spin-button, .row.tempo .bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .row.tempo .unit, .row.tempo .meter-sig { color: var(--dim); font-size: 0.78rem; }
+      .row.tempo .tempo-link { color: var(--warn); border-color: var(--warn); font-size: 0.72rem; }
+      .row.tempo .tempo-link[hidden] { display: none; }
       .row.tempo .meter-sig { border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.5rem; }
       header .bars { margin-left: auto; margin-right: 0.8rem; color: var(--dim); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
       button {
@@ -666,6 +668,7 @@
           <span class="meter-sig" title="four beats to the bar — other meters later">4/4</span>
           <button class="bar-one" title="bar 1 starts at the head">bar 1 here</button>
           <button class="snap" title="points land on the nearest beat">snap</button>
+          <button class="tempo-link" data-role="tempo-link" hidden></button>
         </div>
         <div class="row tracks" data-role="tracks">
           <span class="label">track — where ● records; all four play</span>

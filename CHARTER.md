@@ -278,6 +278,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     carries its four kept loops (frames from its start), and a cut carries the marks that fit
     inside its region, re-based. An arriving plate brings the sender's tape — unless this device
     already taped that record, in which case its own marks stand. Local tape always wins.
+36. **The link has a tempo, and nobody's hand but yours sets yours** (owner, 2026-08-30). A page
+    announces its bpm to the link (debounced — a run of taps is one word); when someone else's
+    differs, a chip by the tempo row says who and what — tap to match. Adopting is not an
+    announcement, so two pages matching each other cannot chase. No auto-follow, ever: the
+    cassette is this device's hardware.
 
 ## 7. Open questions
 

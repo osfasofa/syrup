@@ -40,6 +40,13 @@ export interface WavData {
 export const KIND_TAKE = 'take';
 export const KIND_WAV = 'take:wav';
 export const KIND_NOTE = 'note';
+export const KIND_TEMPO = 'tempo';
+
+export interface TempoAnnounce {
+  device: string;
+  who?: string;
+  bpm: number;
+}
 
 const NAME_KEY = 'syrup.name';
 
@@ -156,6 +163,22 @@ export class Session {
 
   note(body: string): void {
     this.spool.wind({ kind: KIND_NOTE, body, data: { device: this.device, who: this.who } });
+  }
+
+  /** Say what tempo this page runs at; the other side chooses to match. */
+  windTempo(bpm: number): void {
+    this.spool.wind({ kind: KIND_TEMPO, data: { device: this.device, who: this.who, bpm } as unknown as Record<string, unknown> });
+  }
+
+  /** The newest tempo another device announced, if any. */
+  latestTempo(): TempoAnnounce | null {
+    for (let i = this.spool.entries.length - 1; i >= 0; i -= 1) {
+      const e = this.spool.entries[i];
+      if (e?.kind !== KIND_TEMPO) continue;
+      const d = e.data as unknown as TempoAnnounce | undefined;
+      if (d && d.device !== this.device && Number.isFinite(d.bpm)) return d;
+    }
+    return null;
   }
 
   windTake(data: TakeData): Entry {

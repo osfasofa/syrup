@@ -1249,9 +1249,11 @@ el<HTMLInputElement>('note').addEventListener('keydown', (e) => {
   renderNotes();
 });
 
+const onSessionReady: ((s: Session) => void)[] = [];
 Session.start()
   .then((s) => {
     session = s;
+    for (const cb of onSessionReady) cb(s);
     s.onChange(() => {
       renderLink();
       renderNotes();
@@ -1436,6 +1438,45 @@ function renderCrate(): void {
 }
 crate.onChange(renderCrate);
 void crate.refresh();
+
+// The link has a tempo: this page announces its bpm (debounced — a run of
+// +/+/+ is one word), and when someone else's differs a chip appears by the
+// tempo row — tap to match. Nothing changes your tempo but your hand.
+{
+  const chip = el<HTMLButtonElement>('cassette').querySelector<HTMLButtonElement>('.tempo-link');
+  if (chip) {
+    let windTimer = 0;
+    let lastWound = 0;
+    tempo.onChange((t) => {
+      clearTimeout(windTimer);
+      windTimer = window.setTimeout(() => {
+        if (session && t.bpm !== lastWound) {
+          lastWound = t.bpm;
+          session.windTempo(t.bpm);
+        }
+      }, 1500);
+    });
+    const paintChip = (): void => {
+      const other = session?.latestTempo() ?? null;
+      const differs = other !== null && Math.abs(other.bpm - tempo.get().bpm) > 0.05;
+      chip.hidden = !differs;
+      if (other && differs) {
+        chip.textContent = `${other.who ?? other.device}: ${String(other.bpm)} bpm — tap to match`;
+        chip.onclick = () => {
+          lastWound = other.bpm; // adopting is not an announcement
+          tempo.set({ bpm: other.bpm });
+          paintChip();
+        };
+      }
+    };
+    tempo.onChange(paintChip);
+    onSessionReady.push((s) => {
+      lastWound = tempo.get().bpm;
+      s.onChange(paintChip);
+      paintChip();
+    });
+  }
+}
 
 // The crate's player follows the picker's choice.
 const player = new PlatePlayer(
