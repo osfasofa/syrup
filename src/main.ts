@@ -1250,6 +1250,12 @@ Session.start()
     renderLink();
     renderNotes();
     incoming.sync(s);
+    // Cuts share themselves, but a reload mid-upload used to lose the job
+    // (the queue is memory): any plate still without a URL goes back on the
+    // queue now that the link is up. Idempotent — shared plates are skipped.
+    void crate.refresh().then(() => {
+      for (const plate of crate.all) if (!plate.url) pipeline.share(plate);
+    });
   })
   .catch((err: unknown) => {
     linkStatus.textContent = `no link: ${err instanceof Error ? err.message : String(err)}`;

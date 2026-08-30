@@ -44,6 +44,11 @@ export class Crate {
     this.changed();
   }
 
+  /** Every plate here, newest last — for the pipeline's re-queue. */
+  get all(): readonly Plate[] {
+    return this.plates;
+  }
+
   has(sha256: string): boolean {
     return this.plates.some((p) => p.sha256 === sha256);
   }

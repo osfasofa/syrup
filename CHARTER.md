@@ -83,7 +83,7 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 - Tab audio capture exists only on desktop Chromium. The product says so where a user reaches for
   it, and nowhere else.
 - The web shell cannot capture with the screen locked. Said in the one place a user hits it.
-- A shared take is a public file at an unguessable URL on a blob host. Said where a user shares.
+- A shared plate lives in a private blob store; the session link is the only key, and the route stamps short-lived doors. Said where a user shares.
 - The relay that carries a session sees sizes and timing, never content. A take that never uploaded
   is marked as such, never silently missing.
 - Storage is the user's own device; `persist()` is requested inside the first record gesture.
@@ -254,6 +254,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     transport, the phone's), `panel` (play, chop, loop and speed as four labelled boxes two by
     two, the desk's), `rack` (the platter left and the controls right, on a desk; the stack on a
     phone). A layout never adds or removes a control; it only decides where it sits.
+33. **The blob store is private, and sharing works with that** (found 2026-08-30). The store was
+    attached as a private store, so nothing in it has a public URL — the S4 design's
+    "public at an unguessable address" was never true, and the legacy client-token upload flow
+    was dead from a browser anyway (its bytes PUT to vercel.com, which allows no origin). Now:
+    uploads are presigned by our route (`handleUploadPresigned` + `issueSignedToken`), and the
+    receiving side asks the same route to stamp a short-lived presigned GET for a pathname it got
+    from the session. The link stays the only key; the bytes are still verified against the
+    pointer's sha256; the honesty line reads "a private store; the link is the only key".
+    A reload no longer loses a share: plates without a URL re-queue when the link comes up.
 32. **A deck cuts plates too** (owner, 2026-08-30: "the plates we cut should be in the crate").
     `cut` on the deck makes a new plate in the crate from what is on the deck — the lit loop, or
     the whole record — at the record's own cut speed, on the deck's track. It is a copy: the deck

@@ -2,7 +2,7 @@
 // allowed. Retries with backoff: a phone on a bad connection is the normal
 // case, not the edge case. A missing store (the route answering 503) is
 // reported as such, in words, and not retried — nothing will change.
-import { upload } from '@vercel/blob/client';
+import { uploadPresigned } from '@vercel/blob/client';
 
 export class NoStoreError extends Error {}
 
@@ -18,7 +18,7 @@ export async function putBlob(path: string, blob: Blob, onAttempt?: (n: number) 
     if (delays[attempt]) await new Promise((r) => setTimeout(r, delays[attempt]));
     onAttempt?.(attempt + 1);
     try {
-      const res = await upload(path, blob, {
+      const res = await uploadPresigned(path, blob, {
         access: 'public',
         handleUploadUrl: '/api/blob',
         contentType: 'audio/wav',

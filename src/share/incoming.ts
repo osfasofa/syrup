@@ -21,9 +21,27 @@ export interface IncomingTake {
   plate: Plate | null;
 }
 
+/** The store is private: a blob URL is an identity, not a door. The door is
+ *  a short-lived presigned GET from our own route, minted per fetch. The
+ *  bytes are still verified against the pointer's sha256 either way. */
+async function resolveUrl(url: string): Promise<string> {
+  const u = new URL(url);
+  if (!u.hostname.endsWith('.blob.vercel-storage.com')) return url;
+  const pathname = decodeURIComponent(u.pathname.replace(/^\//, ''));
+  const res = await fetch('/api/blob', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'syrup.presign-get', pathname }),
+  });
+  if (!res.ok) throw new Error(`presign ${String(res.status)}`);
+  const j = (await res.json()) as { url?: string };
+  if (!j.url) throw new Error('no presigned url');
+  return j.url;
+}
+
 async function fetchVerified(p: Pointer): Promise<ArrayBuffer | 'corrupt' | 'unreachable'> {
   try {
-    const res = await fetch(p.url, { mode: 'cors' });
+    const res = await fetch(await resolveUrl(p.url), { mode: 'cors' });
     if (!res.ok) return 'unreachable';
     const bytes = await res.arrayBuffer();
     if ((await sha256(bytes)) !== p.sha256) return 'corrupt';
