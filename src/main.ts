@@ -4,7 +4,7 @@
 // (the same record on both, one a beat behind) is now possible. The charter
 // (CHARTER.md) binds this file; tests/node/charter.test.mjs enforces it.
 
-import type { DeckController } from '@sk/audio/deck';
+import type { DeckController, DeckStatus } from '@sk/audio/deck';
 import { XPORT } from '@sk/audio/tape-fmt.gen';
 import { bootDeck, claimPage, makeContext, releaseDeck } from './decks/boot';
 import { printFile } from './decks/print';
@@ -140,7 +140,10 @@ class DeckUI {
   private trim = 0;
   private reversed = false;
   /** What the end of the record does: wrap to the start, or bounce back. */
-  private mode: 'loop' | 'bounce' = 'loop';
+  private mode: 'loop' | 'bounce' | 'beat' = 'loop';
+  /** Beats a beat bounce's turn takes, from a beat: 0 is at once. */
+  private turnBeats = 0;
+  private readonly turnRow: HTMLElement;
   /** Bounce: which way the record is currently going, ±1. */
   private dir = 1;
   /** The record's latched loop, frames; null = the whole record. */
@@ -268,14 +271,25 @@ class DeckUI {
     // with its 3 ms seam. bounce: the record runs off the end and the motor
     // pulls it back the other way, through zero — the syrupy ping-pong. The
     // reversal is the motor's, so it is slow, and that is the point.
+    // beat bounce: the same ping-pong, but it does not wait to run off the
+    // end — it turns from a beat, so the beat is kept through the turn, and
+    // the turn takes a whole number of beats (0 = at once). See beatTurn().
+    this.turnRow = q('.turn');
     this.modeBtn.addEventListener('click', () => {
-      this.mode = this.mode === 'loop' ? 'bounce' : 'loop';
-      this.modeBtn.textContent = this.mode;
-      this.modeBtn.classList.toggle('on', this.mode === 'bounce');
+      this.mode = this.mode === 'loop' ? 'bounce' : this.mode === 'bounce' ? 'beat' : 'loop';
+      this.modeBtn.textContent = this.mode === 'beat' ? 'beat bounce' : this.mode;
+      this.modeBtn.classList.toggle('on', this.mode !== 'loop');
+      this.turnRow.hidden = this.mode !== 'beat';
       this.dir = this.reversed ? -1 : 1;
       this.applyRecordLoop();
       this.applySpeed();
     });
+    for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>('.turn-n'))) {
+      b.addEventListener('click', () => {
+        this.turnBeats = Number(b.dataset['turn']);
+        for (const o of this.root.querySelectorAll<HTMLButtonElement>('.turn-n')) o.classList.toggle('on', o === b);
+      });
+    }
     // The rate is a ratio: the platter's rpm over the record's. A 45 on a
     // platter at 33 is 0.7407× — the screw. A 33 on a platter at 45 is 1.35×.
     for (const b of this.rateBtns) {
@@ -564,6 +578,45 @@ class DeckUI {
     void this.refreshWave();
   }
 
+  /**
+   * The beat bounce. A symmetric turn — from +v to −v at a constant rate over
+   * N beats of real time — brings the record back to where the turn began,
+   * N beats later; so if it begins on a beat, the beat is kept, backwards.
+   * It reaches N·beat/4 of record past that point, so it begins on the last
+   * beat from which that reach stays inside the bounds (mirrored going
+   * back). Beats are the chop's (page or own), from the record's start.
+   */
+  private beatBounce(s: DeckStatus, b: { in: number; out: number }, start: number): void {
+    const beatF = this.chopFrames(1, s.sampleRate);
+    if (!(beatF > 0)) return;
+    const reach = (this.turnBeats * beatF) / 4;
+    const rate = Math.abs(s.speed);
+    if (rate < 0.05) return;
+    // The platform's deck follows a speed with a ~130 ms lag (T-034 pending
+    // upstream), which lands the turn late by about that much; the beat is
+    // asked for that much early so the tape turns on it. Measured: 110 ms
+    // for a ramp, 45 ms for a step. Goes when T-034 lands.
+    const lead = (this.turnBeats > 0 ? 0.11 : 0.045) * rate * s.sampleRate;
+    let p0: number | null = null;
+    if (this.dir > 0 && s.speed > 0) {
+      const n = Math.floor((b.out - reach - start) / beatF);
+      const at = start + n * beatF;
+      if (at > b.in && s.pos >= at - lead) p0 = at - lead;
+    } else if (this.dir < 0 && s.speed < 0) {
+      const n = Math.ceil((b.in + reach - start) / beatF);
+      const at = start + n * beatF;
+      if (at < b.out && s.pos <= at + lead) p0 = at + lead;
+    }
+    if (p0 === null) return;
+    // Late by however far the head got past the point since the last frame.
+    const late = Math.abs(s.pos - p0) / (rate * s.sampleRate);
+    const period = beatF / (this.nominalRate() * s.sampleRate); // real seconds per beat
+    const from = this.platter.state.omega;
+    this.dir = -this.dir;
+    this.platter.turn(from, -from, this.turnBeats * period, late);
+    this.applySpeed();
+  }
+
   private applySpeed(): void {
     this.platter.setTarget((this.dir * (this.rpm / this.origin)) * (1 + this.trim / 100));
   }
@@ -753,10 +806,12 @@ class DeckUI {
     // at 33⅓, the head where the tape is.
     const clip = d.tape.clips[0]?.[0];
     const b = this.bounds();
-    if (b && this.mode === 'bounce' && !this.printing && !this.chop) {
+    if (b && (this.mode === 'bounce' || this.mode === 'beat') && !this.printing && !this.chop) {
+      if (this.mode === 'beat' && clip && !this.platter.turning) this.beatBounce(s, b, clip.start);
       // Off the end going forward, or off the start going back: turn the
       // motor round. The platter does the rest — decelerates through zero,
-      // pitch falling away and returning — and the head comes back.
+      // pitch falling away and returning — and the head comes back. (In beat
+      // bounce this is the backstop, for a region too short for a turn.)
       if (this.dir > 0 && s.pos >= b.out && s.speed > 0) this.dir = -1;
       else if (this.dir < 0 && s.pos <= b.in && s.speed < 0) this.dir = 1;
       this.applySpeed();

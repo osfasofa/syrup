@@ -214,6 +214,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     and they come back with it, though which one was on does not. The points show on the record
     as a dot (in) and a ring (out) in the slot's tint, turning with it. A slot loop and a held chop
     are one latch: the newer one wins.
+27. **Beat bounce** (owner, 2026-08-30). A third end-of-record mode: the ping-pong that does not
+    wait to run off the end but turns from a beat, so the beat is kept through the turn. A
+    symmetric turn from +v to −v over N beats of real time brings the record back to where it
+    began N beats later — on the beat, backwards — and reaches N·beat/4 past that point, so it
+    begins on the last beat from which that reach stays inside the bounds. `turn` is 0 (at once,
+    whatever acceleration), 1, 2 or 4 beats; beats are the chop's (page or own). The deck's speed
+    follower lags ~130 ms (sofakit T-034, pending), so the turn is asked for that early, measured;
+    that lead goes when T-034 lands. Plain bounce stays as the backstop for a region too short.
 
 ## 7. Open questions
 

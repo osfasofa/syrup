@@ -162,7 +162,7 @@
       .rate button, .origin button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
       .origin button { min-height: 36px; padding: 0.3rem 0.6rem; color: var(--dim); }
       .origin button.on { color: var(--purple); }
-      .rate .label, .origin .label, .chops .label, .loops .label, .trim .label, .slinky .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .origin .label, .chops .label, .loops .label, .turn .label, .trim .label, .slinky .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -360,6 +360,13 @@
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
         </div>
+        <div class="row turn" data-role="turn" hidden>
+          <span class="label">turn — beats a beat bounce takes, from a beat; 0 is at once</span>
+          <button class="turn-n on" data-turn="0">0</button>
+          <button class="turn-n" data-turn="1">1</button>
+          <button class="turn-n" data-turn="2">2</button>
+          <button class="turn-n" data-turn="4">4</button>
+        </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
           <button data-rpm="33">33</button>
@@ -475,6 +482,13 @@
           <button class="lslot" data-slot="2" title="empty — tap to keep the loop that is on here">3</button>
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
+        </div>
+        <div class="row turn" data-role="turn" hidden>
+          <span class="label">turn — beats a beat bounce takes, from a beat; 0 is at once</span>
+          <button class="turn-n on" data-turn="0">0</button>
+          <button class="turn-n" data-turn="1">1</button>
+          <button class="turn-n" data-turn="2">2</button>
+          <button class="turn-n" data-turn="4">4</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>

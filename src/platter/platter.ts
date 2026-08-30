@@ -149,6 +149,8 @@ export class Platter {
   private lastPointerAngle = 0;
   private lastMoveMs = 0;
   private lastFrameMs = 0;
+  /** A turn on a schedule: omega runs from `from` to `to` over `dur` seconds. */
+  private script: { t: number; dur: number; from: number; to: number } | null = null;
   private lastSent = NaN;
   private engaged = false;
   enabled = true;
@@ -210,6 +212,7 @@ export class Platter {
   }
 
   private down(e: PointerEvent): void {
+    this.script = null;
     if (!this.enabled) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.state.held = true;
@@ -246,6 +249,28 @@ export class Platter {
     // From here the motor (on) or the brake (off) owns omega — see tick().
   }
 
+  /** Is a scheduled turn under way? */
+  get turning(): boolean {
+    return this.script !== null;
+  }
+
+  /**
+   * Turn the record round on a schedule — the beat bounce's hand. Omega runs
+   * from `from` to `to` at a constant rate over `dur` seconds (0 = at once,
+   * whatever the motor could do), `elapsed` of them already gone; then the
+   * motor owns it again. A hand on the record cancels it.
+   */
+  turn(from: number, to: number, dur: number, elapsed = 0): void {
+    this.state.held = false;
+    if (dur <= 0) {
+      this.script = null;
+      this.state.omega = to;
+      this.emit();
+      return;
+    }
+    this.script = { t: Math.max(0, Math.min(dur, elapsed)), dur, from, to };
+  }
+
   /** Programmatic fling — the acceptance harness's hand. */
   fling(rate: number): void {
     this.state.held = false;
@@ -272,6 +297,13 @@ export class Platter {
         this.state.omega *= Math.exp(-dt / GRAB_TAU);
         if (Math.abs(this.state.omega) < 0.01) this.state.omega = 0;
       }
+    } else if (this.script) {
+      const sc = this.script;
+      sc.t += dt;
+      const k = Math.min(1, sc.t / sc.dur);
+      this.state.omega = sc.from + (sc.to - sc.from) * k;
+      this.angle += this.state.omega * NOMINAL_RPS * 2 * Math.PI * dt;
+      if (k >= 1) this.script = null;
     } else {
       this.state.omega = step(this.state, dt, this.spec);
       this.angle += this.state.omega * NOMINAL_RPS * 2 * Math.PI * dt;
