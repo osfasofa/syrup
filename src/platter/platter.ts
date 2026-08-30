@@ -249,6 +249,34 @@ export class Platter {
     // From here the motor (on) or the brake (off) owns omega — see tick().
   }
 
+  /**
+   * A hand from another surface — the strip. The same grab as on the disc:
+   * the record is the hand's, at the hand's speed, and a still hand holds
+   * it; letting go while moving is a fling.
+   */
+  handOn(): void {
+    this.script = null;
+    if (!this.enabled) return;
+    this.state.held = true;
+    this.state.omega = 0;
+    this.lastMoveMs = performance.now();
+    this.engage();
+    this.emit();
+  }
+
+  handRate(rate: number): void {
+    if (!this.state.held) return;
+    this.state.omega = rate;
+    if (rate !== 0) this.lastMoveMs = performance.now();
+    this.emit();
+  }
+
+  handOff(): void {
+    if (!this.state.held) return;
+    this.state.held = false;
+    if (!isFling(performance.now() - this.lastMoveMs)) this.state.omega = 0;
+  }
+
   /** Is a scheduled turn under way? */
   get turning(): boolean {
     return this.script !== null;

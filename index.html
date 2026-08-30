@@ -171,6 +171,16 @@
          past its edge, so a thumb can take it anywhere. The record's name is
          one line beneath it, and that line is the drop target. */
       .table { display: grid; justify-items: center; gap: 0.35rem; }
+      /* The strip view: a small platter beside the record laid out flat. */
+      .table.strip { grid-template-columns: 7.5rem 1fr; align-items: center; column-gap: 0.6rem; }
+      .table.strip .disc { width: 7.5rem; max-width: 7.5rem; margin: 0; }
+      .table.strip .rstrip { width: 100%; height: 7.5rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: grab; }
+      .table.strip .rstrip:active { cursor: grabbing; }
+      .table.strip .drop { grid-column: 1 / -1; }
+      .rstrip[hidden] { display: none; }
+      .transport .view, .transport .zoom-in, .transport .zoom-out { color: var(--dim); font-size: 0.72rem; }
+      .transport .view.on { color: var(--purple); border-color: var(--purple); }
+      .transport .zoom-in[hidden], .transport .zoom-out[hidden] { display: none; }
       .disc {
         width: calc(100% + 1.5rem);
         max-width: 28rem;
@@ -328,6 +338,7 @@
         <header><h2>DECK A</h2><span class="counter">0:00.0</span></header>
         <div class="table">
           <canvas class="disc" aria-label="platter A — grab it"></canvas>
+          <canvas class="rstrip" aria-label="the record as a strip — drag it, double-tap to put the head, drag the lit loop's brackets" hidden></canvas>
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
@@ -337,6 +348,9 @@
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
+          <button class="view" data-role="view" title="the record as a strip beside a small platter — or the disc alone">strip</button>
+          <button class="zoom-out" data-role="zoom-out" title="see more of the record" hidden>−</button>
+          <button class="zoom-in" data-role="zoom-in" title="see less of the record, closer" hidden>+</button>
           <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
         <div class="row chops" data-role="chops">
@@ -465,6 +479,7 @@
         <header><h2>DECK B</h2><span class="counter">0:00.0</span></header>
         <div class="table">
           <canvas class="disc" aria-label="platter B — grab it"></canvas>
+          <canvas class="rstrip" aria-label="the record as a strip — drag it, double-tap to put the head, drag the lit loop's brackets" hidden></canvas>
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
@@ -474,6 +489,9 @@
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
+          <button class="view" data-role="view" title="the record as a strip beside a small platter — or the disc alone">strip</button>
+          <button class="zoom-out" data-role="zoom-out" title="see more of the record" hidden>−</button>
+          <button class="zoom-in" data-role="zoom-in" title="see less of the record, closer" hidden>+</button>
           <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
         <div class="row chops" data-role="chops">

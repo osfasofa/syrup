@@ -29,6 +29,7 @@ import type { TakeGroup } from './cassette/takes';
 import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
 import { type GrooveMark, Platter } from './platter/platter';
+import { RecordStrip, type StripMark } from './platter/rstrip';
 import { waveformOf } from './platter/waveform';
 import { SPEED_MAX } from '@sk/audio/tape-fmt.gen';
 
@@ -108,6 +109,7 @@ const STYLUS_KEY = 'syrup.stylus';
 const HAND_KEY = 'syrup.groove-hand';
 const SLINKY_KEY = 'syrup.slinky';
 const RECORD_KEY = 'syrup.record';
+const VIEW_KEY = 'syrup.view';
 
 class DeckUI {
   deck: DeckController | null = null;
@@ -128,6 +130,11 @@ class DeckUI {
   /** The record's identity, so its loops come back with it. */
   private recordKey: string | null = null;
   private readonly slotBtns: HTMLButtonElement[];
+  /** The record as a strip — the deck's other view. */
+  private readonly rstrip: RecordStrip;
+  private stripView = false;
+  private readonly tableEl: HTMLElement;
+  private readonly rstripEl: HTMLCanvasElement;
   private readonly linBtn: HTMLButtonElement;
   private readonly loutBtn: HTMLButtonElement;
   private readonly slinkyV: HTMLButtonElement;
@@ -335,6 +342,56 @@ class DeckUI {
     }
     // Trim: the pitch fader's job, on top of the detent. Multiplicative, so
     // 45→33 with −5 % is 0.7407 × 0.95. Tap the readout to zero it.
+    // The strip view: the record flat beside a small platter. A hand on the
+    // strip is the platter's hand; the lit loop's brackets drag; a double
+    // tap puts the head. Zoom with −/+ or the wheel.
+    this.tableEl = q('.table');
+    this.rstripEl = q<HTMLCanvasElement>('.rstrip');
+    const viewBtn = q<HTMLButtonElement>('.view');
+    const zin = q<HTMLButtonElement>('.zoom-in');
+    const zout = q<HTMLButtonElement>('.zoom-out');
+    this.rstrip = new RecordStrip(this.rstripEl, {
+      onGrab: () => this.platter.handOn(),
+      onScrub: (rate) => this.platter.handRate(rate),
+      onRelease: () => this.platter.handOff(),
+      onSeek: (f) => {
+        if (this.deck && !this.printing) this.deck.seek(f);
+      },
+      onLoop: (inF, outF) => {
+        if (this.loopOn >= 0) {
+          this.loops[this.loopOn] = { in: inF, out: outF };
+          this.saveLoops();
+          this.latch({ in: inF, out: outF }, this.slotBtns[this.loopOn] ?? null);
+        } else this.latch({ in: inF, out: outF }, this.loutBtn);
+        this.paintLoops();
+      },
+    });
+    const paintView = (): void => {
+      this.tableEl.classList.toggle('strip', this.stripView);
+      this.rstripEl.hidden = !this.stripView;
+      viewBtn.classList.toggle('on', this.stripView);
+      viewBtn.textContent = this.stripView ? 'disc' : 'strip';
+      zin.hidden = !this.stripView;
+      zout.hidden = !this.stripView;
+    };
+    try {
+      this.stripView = localStorage.getItem(`${VIEW_KEY}.${id}`) === 'strip';
+    } catch {
+      /* fine */
+    }
+    viewBtn.addEventListener('click', () => {
+      this.stripView = !this.stripView;
+      try {
+        localStorage.setItem(`${VIEW_KEY}.${id}`, this.stripView ? 'strip' : 'disc');
+      } catch {
+        /* fine */
+      }
+      paintView();
+    });
+    zin.addEventListener('click', () => this.rstrip.zoomBy(0.5));
+    zout.addEventListener('click', () => this.rstrip.zoomBy(2));
+    paintView();
+
     // Loops: in and out at the head make one and it is on; a slot keeps it
     // on the record (four per record, per browser); a kept slot toggles its
     // loop; `forget` empties the lit slot. Points show on the record.
@@ -582,9 +639,12 @@ class DeckUI {
       const r = await d.exportWav(clip.start, clip.stop);
       const secs = (clip.stop - clip.start) / d.tape.sampleRate;
       const turns = Math.max(2, Math.min(16, Math.round(secs / 1.8)));
-      this.platter.setWave(await waveformOf(ctx, r.wav as ArrayBuffer, turns * 720));
+      const wave = await waveformOf(ctx, r.wav as ArrayBuffer, turns * 720);
+      this.platter.setWave(wave);
+      this.rstrip.setWave(wave);
     } catch {
       this.platter.setWave(null);
+      this.rstrip.setWave(null);
     }
   }
 
@@ -936,6 +996,20 @@ class DeckUI {
         level: s.outPeak,
         marks: this.marks(frac),
       });
+      if (this.stripView) {
+        const toFrames = (m: GrooveMark): StripMark => ({ ...m, at: clip.start + m.at * len });
+        this.rstrip.frame(
+          {
+            pos: s.pos,
+            sr: s.sampleRate,
+            clip: { start: clip.start, stop: clip.stop },
+            lit: this.region,
+            marks: this.marks(frac).map(toFrames),
+            beatF: this.chopFrames(1, s.sampleRate),
+          },
+          nowMs,
+        );
+      }
     } else {
       this.platter.setGroove(null);
     }

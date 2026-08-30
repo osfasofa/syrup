@@ -238,6 +238,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     chop beats, turn, aggro, slinky and the look fold into a menu behind one button; the deck
     itself shows motor, reverse, the end mode, chops, loops and the two speeds. A new number to
     play with goes in the menu, not on the deck.
+30. **The record as a strip** (owner, 2026-08-30). A deck has two views, kept per browser per
+    deck: the disc, and the record laid flat beside a small platter — the cassette's strip for
+    one record, with the beat grid behind, the kept loops' in and out as brackets in their tints,
+    the lit loop as a band and the head. Fit shows the whole record still, the head moving;
+    zoomed (−/+, the wheel) the head sits at centre and the record flows. A hand on the strip is
+    the platter's hand — the same physics, by way of `Platter.handOn/handRate/handOff` — so the
+    small platter and the strip are one instrument; a double tap puts the head; the lit loop's
+    brackets drag and the slot keeps the change. The strip draws; it decides nothing about sound.
 
 ## 7. Open questions
 
