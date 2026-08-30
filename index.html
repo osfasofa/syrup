@@ -44,7 +44,7 @@
         display: grid;
         gap: 0.75rem;
         grid-template-columns: 1fr;
-        grid-template-areas: 'head' 'err' 'a' 'x' 'b' 'c' 'l' 'foot';
+        grid-template-areas: 'head' 'err' 'a' 'x' 'b' 'c' 'k' 'l' 'foot';
         align-content: start;
       }
       main > header { grid-area: head; }
@@ -54,6 +54,7 @@
       #deck-b { grid-area: b; }
       #cassette { grid-area: c; }
       #listener { grid-area: l; }
+      #crate { grid-area: k; }
       main > footer { grid-area: foot; }
       @media (min-width: 62rem) {
         main {
@@ -64,6 +65,7 @@
             'head head head'
             'err  err  err'
             'a    c    b'
+            'a    k    b'
             'a    l    b'
             'a    x    b'
             'foot foot foot';
@@ -210,11 +212,18 @@
       .takes .verbs { display: flex; gap: 0.3rem; }
       .takes .verbs button { min-height: 32px; padding: 0.2rem 0.55rem; font-size: 0.72rem; color: var(--dim); }
       .empty { color: var(--dim); font-size: 0.72rem; text-align: center; }
-      .link { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.5rem; align-items: center; margin-top: 0.4rem; border-top: 1px solid var(--edge); padding-top: 0.5rem; }
-      .link .label { grid-column: 1 / -1; color: var(--dim); font-size: 0.7rem; text-align: center; }
-      .link .note { color: var(--dim); font-size: 0.72rem; }
-      .link input { grid-column: 1 / -1; font: inherit; font-size: 0.8rem; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.45rem 0.6rem; min-height: 40px; }
-      .link button { font-size: 0.78rem; min-height: 36px; padding: 0.3rem 0.7rem; }
+      .crate-box { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.5rem; }
+      .crate-box header { align-items: center; }
+      .crate-box h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
+      .crate-box .note { color: var(--dim); font-size: 0.72rem; }
+      .crate-box .pick { cursor: grab; padding: 0.3rem 0.5rem; border: 1px dashed transparent; border-radius: 8px; }
+      .crate-box .pick.dragging { opacity: 0.5; }
+      .crate-box .pick:hover { border-color: var(--edge); }
+      footer .link { display: flex; justify-content: center; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+      footer .link .note { color: var(--dim); font-size: 0.72rem; }
+      footer .link input { font: inherit; font-size: 0.78rem; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.35rem 0.6rem; min-height: 36px; width: min(22rem, 100%); }
+      footer .link button { font-size: 0.74rem; min-height: 36px; padding: 0.3rem 0.7rem; color: var(--dim); }
+      footer .notes { max-width: 40rem; margin: 0 auto 0.3rem; }
       .incoming, .notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
       .incoming li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; background: #15101a; border: 1px dashed var(--edge); border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.8rem; }
       .incoming li.full { border-style: solid; }
@@ -261,14 +270,6 @@
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
-        <div class="crate picker" data-role="bank">
-          <span class="label">the crate — records, plates cut here, plates from the link</span>
-          <button class="prev" aria-label="previous">◀</button>
-          <span class="pick" aria-live="polite">crate</span>
-          <button class="next" aria-label="next">▶</button>
-          <span class="pick-details"></span>
-          <span class="pick-verbs"></span>
-        </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="row">
@@ -301,6 +302,18 @@
           <span class="label">trim — a few percent either way, on top of the rate</span>
           <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
           <button class="trim-v" title="tap to zero">0.0%</button>
+        </div>
+      </section>
+
+      <section class="crate-box" id="crate" data-role="crate">
+        <header><h2>CRATE</h2><span class="note" id="crate-count"></span></header>
+        <div class="picker">
+          <span class="label">records · plates cut here · plates from the link — drag one to a deck, or put it on</span>
+          <button class="prev" aria-label="previous">◀</button>
+          <span class="pick" aria-live="polite" draggable="true" title="drag me onto a deck"></span>
+          <button class="next" aria-label="next">▶</button>
+          <span class="pick-details"></span>
+          <span class="pick-verbs"></span>
         </div>
       </section>
 
@@ -342,14 +355,6 @@
           <canvas class="disc" aria-label="platter B — grab it"></canvas>
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
-        </div>
-        <div class="crate picker" data-role="bank">
-          <span class="label">the crate — records, plates cut here, plates from the link</span>
-          <button class="prev" aria-label="previous">◀</button>
-          <span class="pick" aria-live="polite">crate</span>
-          <button class="next" aria-label="next">▶</button>
-          <span class="pick-details"></span>
-          <span class="pick-verbs"></span>
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
@@ -425,17 +430,16 @@
           <span class="pick-details"></span>
           <span class="pick-verbs"></span>
         </div>
+      </section>
+
+      <footer>
         <div class="link" data-role="link">
-          <span class="label">the link — takes go to whoever holds it</span>
           <button id="share" title="copy the session link">copy the link</button>
           <span id="link-status" class="note"></span>
           <input id="note" type="text" placeholder="shout-out" maxlength="120" aria-label="shout-out" />
         </div>
         <ol class="notes" id="notes"></ol>
-        <p class="fine">a shared take is a public file at an unguessable address. the relay sees sizes and timing, never sound.</p>
-      </section>
-
-      <footer>
+        <p class="fine">a shared plate is a public file at an unguessable address. the relay sees sizes and timing, never sound.</p>
         two turntables and a cassette in your browser. tapes live on this device.
         <div id="dev">
           <label>slinky <input id="dev-slinky" type="range" min="0" max="100" value="100" /> <span id="dev-slinky-v">1.00</span></label>

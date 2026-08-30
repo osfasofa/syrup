@@ -19,6 +19,9 @@ import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate } from './plates/store';
 import type { BankRecord } from './plates/bank';
 import { Picker } from './ui/picker';
+
+/** The drag type the crate's chosen item carries to a deck. */
+const PLATE_DRAG = 'application/x-syrup-plate';
 import type { TakeGroup } from './cassette/takes';
 import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
@@ -202,6 +205,27 @@ class DeckUI {
       const f = e.dataTransfer?.files[0];
       if (f) void this.load(f);
     });
+    // A plate dragged from the crate lands anywhere on the card.
+    const isPlate = (e: DragEvent): boolean => e.dataTransfer?.types.includes(PLATE_DRAG) === true;
+    for (const ev of ['dragenter', 'dragover'] as const) {
+      this.root.addEventListener(ev, (e) => {
+        if (!isPlate(e)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        this.root.classList.add('plate-over');
+      });
+    }
+    this.root.addEventListener('dragleave', (e) => {
+      if (!this.root.contains(e.relatedTarget as Node | null)) this.root.classList.remove('plate-over');
+    });
+    this.root.addEventListener('drop', (e) => {
+      if (!isPlate(e)) return;
+      e.preventDefault();
+      this.root.classList.remove('plate-over');
+      const key = e.dataTransfer?.getData(PLATE_DRAG);
+      if (key) this.onShelfDrop?.(key);
+    });
+
     this.motorBtn.addEventListener('click', () => {
       if (!this.deck || this.printing) return;
       resume();
@@ -326,106 +350,8 @@ class DeckUI {
     this.applyRecordLoop();
   }
 
-  /** The crate: one picker over the whole shelf — records, plates cut here, plates from the link. */
-  crate(shelf: Crate, shareLabel: (sha: string) => string): void {
-    const box = this.root.querySelector<HTMLElement>('.crate');
-    if (!box) return;
-    const picker = new Picker<CrateItem>(box, crateKey, 'the crate is empty');
-    const render = (): void => {
-      picker.set(
-        shelf.list().map((it) => {
-          const putOn = {
-            label: 'put on',
-            enabled: it.kind !== 'ghost',
-            run: (b: HTMLButtonElement) => {
-              b.disabled = true;
-              void shelf
-                .fileOf(it)
-                .then(async (f) => {
-                  if (!f) return;
-                  await this.load(f);
-                  this.bpm = it.kind === 'record' ? it.record.bpm : 90;
-                  this.setOrigin(it.kind === 'plate' ? it.plate.origin : 45);
-                })
-                .catch((err: unknown) => {
-                  errEl.textContent = err instanceof Error ? err.message : String(err);
-                })
-                .finally(render);
-            },
-          };
-          if (it.kind === 'record') {
-            return {
-              value: it,
-              name: it.record.name,
-              details: `record · ${it.record.seconds.toFixed(1)} s · ${String(it.record.bpm)} bpm`,
-              verbs: [putOn],
-            };
-          }
-          if (it.kind === 'plate') {
-            const p = it.plate;
-            const share = shareLabel(p.sha256);
-            return {
-              value: it,
-              name: p.name,
-              details: `${p.source === 'mine' ? 'cut here' : `from ${p.device}`} · ${fmtTime(p.frames, p.rate)} · ${String(p.origin)}${share ? ` · ${share}` : ''}`,
-              verbs: [
-                putOn,
-                {
-                  label: 'export',
-                  run: () => {
-                    void shelf.fileOf(it).then((f) => {
-                      if (!f) return;
-                      const a = document.createElement('a');
-                      a.href = URL.createObjectURL(f);
-                      a.download = `prometheizz ${p.name}.wav`;
-                      a.click();
-                      setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-                    });
-                  },
-                },
-                {
-                  label: 'forget',
-                  run: () => {
-                    void deletePlate(p.sha256).then(() => shelf.refresh());
-                  },
-                },
-              ],
-            };
-          }
-          const r = it.incoming;
-          const details =
-            r.state === 'ghost'
-              ? `from ${r.data.device} · on its way…`
-              : r.state === 'fetching'
-                ? `from ${r.data.device} · fetching the preview…`
-                : r.state === 'preview'
-                  ? `from ${r.data.device} · ${fmtTime(r.data.frames, r.data.rate)} · preview · plate on its way…`
-                  : r.state === 'corrupt'
-                    ? 'the file did not match its fingerprint'
-                    : 'could not be fetched';
-          return {
-            value: it,
-            name: r.data.name,
-            details,
-            verbs: [
-              putOn,
-              {
-                label: incoming.isPlaying ? 'stop' : 'preview',
-                enabled: r.previewBuffer !== null,
-                run: () => {
-                  resume();
-                  incoming.playPreview(r);
-                  render();
-                },
-              },
-            ],
-          };
-        }),
-      );
-    };
-    shelf.onChange(render);
-    render();
-  }
+  /** A shelf item dropped on the card (set by the page). */
+  onShelfDrop: ((key: string) => void) | null = null;
 
   /** Read the record's waveform for the groove: one render, once per record. */
   private async refreshWave(): Promise<void> {
@@ -486,9 +412,11 @@ class DeckUI {
     this.applyRecordLoop();
   }
 
-  /** Put a file on the deck as its record (the print path). */
-  put(file: File): Promise<void> {
-    return this.load(file);
+  /** Put a file on the deck as its record (the print path), with its tempo and cut speed. */
+  async put(file: File, bpm = 90, origin = 45): Promise<void> {
+    await this.load(file);
+    this.bpm = bpm;
+    this.setOrigin(origin);
   }
 
   private async load(file: File): Promise<void> {
@@ -745,10 +673,127 @@ tabBtn.addEventListener('click', () => {
     });
 });
 
-// The shelf: the factory records (optional — a build without the bank still
-// runs), then whatever plates are stored here, then what the link brings.
-uiA.crate(crate, shareLabel);
-uiB.crate(crate, shareLabel);
+// ------------------------------------------------------------------ the crate card
+//
+// One shelf, one picker: the factory records (optional — a build without the
+// bank still runs), the plates cut here, and what the link brings. The chosen
+// item goes on a deck by its verb or by being dragged onto the deck.
+
+/** Put a shelf item on a deck: the record's tempo and the plate's cut speed travel with it. */
+function putOn(it: CrateItem, which: 'a' | 'b'): void {
+  const ui = which === 'a' ? uiA : uiB;
+  void crate
+    .fileOf(it)
+    .then(async (f) => {
+      if (!f) return;
+      await ui.put(f, it.kind === 'record' ? it.record.bpm : 90, it.kind === 'plate' ? it.plate.origin : 45);
+    })
+    .catch((err: unknown) => {
+      errEl.textContent = err instanceof Error ? err.message : String(err);
+    });
+}
+
+const cratePicker = new Picker<CrateItem>(el('crate'), crateKey, 'the crate is empty');
+const crateCount = el('crate-count');
+const cratePick = el('crate').querySelector<HTMLElement>('.pick');
+cratePick?.addEventListener('dragstart', (e) => {
+  const it = cratePicker.chosen;
+  if (!it || it.kind === 'ghost') {
+    e.preventDefault();
+    return;
+  }
+  e.dataTransfer?.setData(PLATE_DRAG, crateKey(it));
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
+  cratePick.classList.add('dragging');
+});
+cratePick?.addEventListener('dragend', () => cratePick.classList.remove('dragging'));
+for (const [ui, which] of [
+  [uiA, 'a'],
+  [uiB, 'b'],
+] as const) {
+  ui.onShelfDrop = (key) => {
+    const it = crate.list().find((i) => crateKey(i) === key);
+    if (it) putOn(it, which);
+  };
+}
+
+function renderCrate(): void {
+  const items = crate.list();
+  const plates = items.filter((i) => i.kind === 'plate').length;
+  const ghosts = items.filter((i) => i.kind === 'ghost').length;
+  crateCount.textContent = `${String(plates)} plate${plates === 1 ? '' : 's'}${ghosts ? ` · ${String(ghosts)} on the way` : ''}`;
+  cratePicker.set(
+    items.map((it) => {
+      const puts = [
+        { label: 'put on A', enabled: it.kind !== 'ghost', run: () => putOn(it, 'a') },
+        { label: 'put on B', enabled: it.kind !== 'ghost', run: () => putOn(it, 'b') },
+      ];
+      if (it.kind === 'record') {
+        return {
+          value: it,
+          name: it.record.name,
+          details: `record · ${it.record.seconds.toFixed(1)} s · ${String(it.record.bpm)} bpm`,
+          verbs: puts,
+        };
+      }
+      if (it.kind === 'plate') {
+        const p = it.plate;
+        const share = shareLabel(p.sha256);
+        return {
+          value: it,
+          name: p.name,
+          details: `${p.source === 'mine' ? 'cut here' : `from ${p.device}`} · ${fmtTime(p.frames, p.rate)} · ${String(p.origin)}${share ? ` · ${share}` : ''}`,
+          verbs: [
+            ...puts,
+            {
+              label: 'export',
+              run: () => {
+                void crate.fileOf(it).then((f) => {
+                  if (!f) return;
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(f);
+                  a.download = `prometheizz ${p.name}.wav`;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+                });
+              },
+            },
+            { label: 'forget', run: () => void deletePlate(p.sha256).then(() => crate.refresh()) },
+          ],
+        };
+      }
+      const r = it.incoming;
+      const details =
+        r.state === 'ghost'
+          ? `from ${r.data.device} · on its way…`
+          : r.state === 'fetching'
+            ? `from ${r.data.device} · fetching the preview…`
+            : r.state === 'preview'
+              ? `from ${r.data.device} · ${fmtTime(r.data.frames, r.data.rate)} · preview · plate on its way…`
+              : r.state === 'corrupt'
+                ? 'the file did not match its fingerprint'
+                : 'could not be fetched';
+      return {
+        value: it,
+        name: r.data.name,
+        details,
+        verbs: [
+          ...puts,
+          {
+            label: incoming.isPlaying ? 'stop' : 'preview',
+            enabled: r.previewBuffer !== null,
+            run: () => {
+              resume();
+              incoming.playPreview(r);
+              renderCrate();
+            },
+          },
+        ],
+      };
+    }),
+  );
+}
+crate.onChange(renderCrate);
 void crate.refresh();
 void fetch('/bank/bank.json')
   .then((r) => (r.ok ? (r.json() as Promise<{ records: BankRecord[] }>) : null))
