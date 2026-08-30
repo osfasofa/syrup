@@ -11,3 +11,5 @@ export const DECK_A: DbProfile = { name: 'syrup-a' };
 export const DECK_B: DbProfile = { name: 'syrup-b' };
 /** The cassette: the third transport, the only one that records. */
 export const DECK_C: DbProfile = { name: 'syrup-c' };
+/** The listener: always recording the master and the inputs. */
+export const DECK_L: DbProfile = { name: 'syrup-listen' };

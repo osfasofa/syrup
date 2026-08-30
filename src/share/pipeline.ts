@@ -22,6 +22,7 @@ export interface ShareJob {
   key: string;
   group: TakeGroup;
   name: string;
+  deck: DeckController;
   state: ShareState;
 }
 
@@ -33,7 +34,6 @@ export class SharePipeline {
   constructor(
     private readonly ctx: BaseAudioContext,
     private readonly session: () => Session | null,
-    private readonly deck: () => DeckController | null,
     private readonly onState: (job: ShareJob) => void,
   ) {}
 
@@ -42,10 +42,10 @@ export class SharePipeline {
   }
 
   /** Queue a take. Idempotent by key: a take already shared is not re-sent. */
-  share(key: string, group: TakeGroup, name: string): void {
+  share(key: string, group: TakeGroup, name: string, deck: DeckController): void {
     const had = this.jobs.get(key);
     if (had && had.state.s !== 'failed' && had.state.s !== 'local') return;
-    const job: ShareJob = { key, group, name, state: { s: 'local' } };
+    const job: ShareJob = { key, group, name, deck, state: { s: 'local' } };
     this.jobs.set(key, job);
     this.queue.push(key);
     void this.pump();
@@ -72,8 +72,8 @@ export class SharePipeline {
 
   private async run(job: ShareJob): Promise<void> {
     const session = this.session();
-    const deck = this.deck();
-    if (!session || !deck) {
+    const deck = job.deck;
+    if (!session) {
       this.set(job, { s: 'failed', why: 'no session' });
       return;
     }

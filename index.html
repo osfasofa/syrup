@@ -44,7 +44,7 @@
         display: grid;
         gap: 0.75rem;
         grid-template-columns: 1fr;
-        grid-template-areas: 'head' 'err' 'a' 'x' 'b' 'c' 'foot';
+        grid-template-areas: 'head' 'err' 'a' 'x' 'b' 'c' 'l' 'foot';
         align-content: start;
       }
       main > header { grid-area: head; }
@@ -53,6 +53,7 @@
       #xfade { grid-area: x; }
       #deck-b { grid-area: b; }
       #cassette { grid-area: c; }
+      #listener { grid-area: l; }
       main > footer { grid-area: foot; }
       @media (min-width: 62rem) {
         main {
@@ -63,6 +64,7 @@
             'head head head'
             'err  err  err'
             'a    c    b'
+            'a    l    b'
             'a    x    b'
             'foot foot foot';
           align-items: start;
@@ -220,6 +222,23 @@
       .incoming .verbs button { min-height: 32px; padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--dim); }
       .notes li { color: var(--dim); font-size: 0.76rem; padding: 0.1rem 0.4rem; }
       .notes li b { color: var(--ink); font-weight: 400; }
+      .listener { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.5rem; }
+      .listener header { align-items: center; }
+      .listener h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
+      .listener .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+      .listener .strip { width: 100%; height: 3.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; }
+      .listener .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
+      .keeps .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .keeps .keep { min-width: 3.6rem; }
+      .keeps .side { color: var(--warn); border-color: var(--warn); }
+      .keeps .side[hidden] { display: none; }
+      .kept { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+      .kept li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.8rem; }
+      .kept .meta { color: var(--dim); font-size: 0.72rem; }
+      .kept .verbs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+      .kept .verbs button { min-height: 32px; padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--dim); }
+      .kept-empty { color: var(--dim); font-size: 0.72rem; text-align: center; }
+      .kept-empty[hidden] { display: none; }
       .fine { color: var(--dim); font-size: 0.66rem; text-align: center; margin: 0.3rem 0 0; line-height: 1.4; }
       .empty[hidden] { display: none; }
       footer { color: var(--dim); font-size: 0.7rem; text-align: center; line-height: 1.5; }
@@ -280,6 +299,21 @@
           <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
           <button class="trim-v" title="tap to zero">0.0%</button>
         </div>
+      </section>
+
+      <section class="listener" id="listener" data-role="listener">
+        <header><h2>LISTENER</h2><span class="counter">0:00.0</span></header>
+        <canvas class="strip" aria-label="the last half minute"></canvas>
+        <div class="status"></div>
+        <div class="row keeps">
+          <span class="label">keep the last…</span>
+          <button class="keep" data-secs="10">10 s</button>
+          <button class="keep" data-secs="30">30 s</button>
+          <button class="keep" data-secs="60">60 s</button>
+          <button class="side" hidden>new side</button>
+        </div>
+        <ol class="kept"></ol>
+        <div class="kept-empty">always recording the mix and the inputs. nothing is lost — keep what was good, after the fact.</div>
       </section>
 
       <section class="fader" id="xfade" data-role="crossfader">

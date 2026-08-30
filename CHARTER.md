@@ -128,6 +128,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 12. **The groove is flat** (owner's call after seeing the tunnel). The depth hook stays as one
     function returning 1.
 
+13. **The listener is its own deck** (2026-08-29). An always-recording cassette cannot share a
+    transport with tracks you wind back over — overdub sums, so it would record itself onto
+    itself. The listener rolls from the first gesture, never seeks while rolling, and a kept take
+    is a *mark* over material already on tape (instant, then rendered on demand). One side at v1
+    (the deck's 6-minute tape); a full side is said, and "new side" wipes it — sides as separate
+    tapes wait on the platform's tape switching, which is newer than the pin.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.

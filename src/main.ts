@@ -8,7 +8,8 @@ import type { DeckController } from '@sk/audio/deck';
 import { XPORT } from '@sk/audio/tape-fmt.gen';
 import { bootDeck, claimPage, makeContext, releaseDeck } from './decks/boot';
 import { printFile } from './decks/print';
-import { DECK_A, DECK_B, DECK_C } from './decks/profiles';
+import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
+import { Listener } from './listener/listener';
 import { Cassette, TAKE_DRAG } from './cassette/cassette';
 import { Session } from './spool/session';
 import { SharePipeline } from './share/pipeline';
@@ -547,16 +548,14 @@ function cutPlate(i: number, which: 'a' | 'b'): void {
 
 let session: Session | null = null;
 const keyOf = (g: TakeGroup): string => `${String(g.start)}-${String(g.stop)}`;
-const pipeline = new SharePipeline(
-  ctx,
-  () => session,
-  () => cassette.deck,
-  () => cassette.repaint(),
-);
+const pipeline = new SharePipeline(ctx, () => session, () => {
+  cassette.repaint();
+  listener.repaint();
+});
 const incoming = new Incoming(ctx, () => renderIncoming());
 
-function shareLabel(g: TakeGroup): string {
-  const st = pipeline.stateOf(keyOf(g));
+function shareLabel(g: TakeGroup, prefix = ''): string {
+  const st = pipeline.stateOf(prefix + keyOf(g));
   switch (st.s) {
     case 'local':
       return '';
@@ -580,9 +579,32 @@ const cassette = new Cassette(el('cassette'), {
     errEl.textContent = m;
   },
   cut: cutPlate,
-  onTake: (i, g) => pipeline.share(keyOf(g), g, `take ${String(i + 1)} from ${session?.device ?? 'here'}`),
+  onTake: (i, g) => {
+    if (cassette.deck) pipeline.share(keyOf(g), g, `take ${String(i + 1)} from ${session?.device ?? 'here'}`, cassette.deck);
+  },
   shareLabel,
 });
+
+// The listener hears what the cassette hears: the mix and the inputs, on
+// its own bus, with an analyser for its strip.
+const listenBus = ctx.createGain();
+fader.out.connect(listenBus);
+sources.bus.connect(listenBus);
+const analyser = ctx.createAnalyser();
+analyser.fftSize = 2048;
+listenBus.connect(analyser);
+const listener = new Listener(el('listener'), ctx, analyser, {
+  resume,
+  fmtTime,
+  error: (m) => {
+    errEl.textContent = m;
+  },
+  onKeep: (g, name, deck) => pipeline.share(`listen-${keyOf(g)}`, g, `${name} from ${session?.device ?? 'here'}`, deck),
+  shareLabel: (g) => shareLabel(g, 'listen-'),
+  cut: (file, which) => void (which === 'a' ? uiA : uiB).put(file),
+});
+// The listener rolls from the first touch — the gesture that starts audio.
+document.addEventListener('pointerdown', () => listener.roll(), { passive: true });
 
 const linkStatus = el('link-status');
 const notesEl = el<HTMLOListElement>('notes');
@@ -768,6 +790,10 @@ const bootAll = (async () => {
   fader.out.connect(c.engine.node);
   sources.bus.connect(c.engine.node);
   cassette.attach(c);
+  const l = await bootDeck(ctx, DECK_L, ctx.destination);
+  listenBus.connect(l.engine.node);
+  listener.attach(l);
+  if (ctx.state === 'running') listener.roll();
 })().catch((err: unknown) => {
   errEl.textContent = err instanceof Error ? err.message : String(err);
 });
@@ -795,7 +821,7 @@ el<HTMLInputElement>('dev-slinky').addEventListener('input', (e) => {
 
 // Leaving the page releases both tapes (see `releaseDeck`).
 addEventListener('pagehide', () => {
-  for (const d of [uiA.deck, uiB.deck, cassette.deck]) if (d) releaseDeck(d);
+  for (const d of [uiA.deck, uiB.deck, cassette.deck, listener.deck]) if (d) releaseDeck(d);
 });
 
 // ------------------------------------------------------------------ frame loop
@@ -804,13 +830,14 @@ function frame(nowMs: number): void {
   uiA.frame(nowMs);
   uiB.frame(nowMs);
   cassette.frame();
+  listener.frame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // rAF stops in a hidden tab, and the decks' take tracking rides on tick():
 // a take that ends while the tab is hidden must still close and commit.
 setInterval(() => {
-  for (const d of [uiA.deck, uiB.deck, cassette.deck]) d?.tick();
+  for (const d of [uiA.deck, uiB.deck, cassette.deck, listener.deck]) d?.tick();
 }, 250);
 
 // The acceptance harness's hand (tests/browser): the live objects, read-only by
@@ -823,6 +850,7 @@ declare global {
       platters: { a: Platter; b: Platter };
       fader: Crossfader;
       cassette: Cassette;
+      listener: Listener;
       sources: Sources;
       slinky: (v: number) => void;
       session: () => Session | null;
@@ -838,6 +866,7 @@ window.__syrup = {
   platters: { a: uiA.platter, b: uiB.platter },
   fader,
   cassette,
+  listener,
   sources,
   slinky: setSlinky,
   session: () => session,
