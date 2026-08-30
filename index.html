@@ -39,8 +39,8 @@
          is side by side, a column is stacked. On a phone every split is a
          column, so the page is a stack. */
       main {
-        width: min(78rem, 100vw);
-        padding: 0.75rem 1rem 2rem;
+        width: 100vw;
+        padding: 0.75rem 1.25rem 2rem;
         display: grid;
         gap: 0.75rem;
         grid-template-columns: 1fr;
@@ -57,6 +57,22 @@
         .split.row { flex-direction: column; }
         .split.row > * { flex: none; width: 100%; }
       }
+      /* Pages on a phone: one card per page, the stage a strip of cards slid
+         by the bar or a swipe on a card's header — never on an instrument. */
+      #pager { display: none; }
+      /* body.paged is only set at phone width (main.ts), so no media guard here. */
+        body.paged main { padding-bottom: 4.5rem; }
+        body.paged #stage { overflow: hidden; }
+        body.paged #stage .pages { display: flex; transition: transform 0.22s ease-out; }
+        body.paged #stage .pages > .card { flex: 0 0 100%; width: 100%; box-sizing: border-box; }
+        body.paged #pager {
+          display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 8;
+          background: var(--panel); border-top: 1px solid var(--edge);
+          padding: 0.35rem calc(0.35rem + env(safe-area-inset-right)) calc(0.35rem + env(safe-area-inset-bottom)) calc(0.35rem + env(safe-area-inset-left));
+          gap: 0.25rem; justify-content: space-between;
+        }
+        body.paged #pager button { flex: 1 1 0; min-height: 40px; padding: 0.2rem 0.1rem; font-size: 0.7rem; color: var(--dim); border-radius: 8px; }
+        body.paged #pager button.on { color: var(--purple); border-color: var(--purple); }
       .card { position: relative; }
       .card > header .grip { display: none; cursor: grab; color: var(--dim); margin-right: 0.5rem; user-select: none; }
       .card > header .cardctl { display: none; gap: 0.2rem; margin-left: 0.5rem; }
@@ -72,7 +88,7 @@
       footer .arrange button.on { color: var(--purple); border-color: var(--purple); }
       footer .arrange .hiddenlist { display: flex; gap: 0.3rem; }
       @media (min-width: 62rem) {
-        .disc { width: calc(100% + 1rem); max-width: 24rem; margin: 0 -0.5rem; }
+        .disc { width: calc(100% + 1rem); max-width: 34rem; margin: 0 -0.5rem; }
       }
       header { display: flex; align-items: baseline; justify-content: space-between; }
       header h1 { font-size: 1rem; margin: 0; letter-spacing: 0.25em; font-weight: 700; color: var(--purple); }
@@ -221,6 +237,8 @@
       .crate-box header { align-items: center; }
       .crate-box h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
       .crate-box .note { color: var(--dim); font-size: 0.72rem; }
+      .crate-box .pstrip { width: 100%; height: 4.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; }
+      .crate-box .transport button { min-width: 4.4rem; }
       .crate-box .pick { cursor: grab; padding: 0.3rem 0.5rem; border: 1px dashed transparent; border-radius: 8px; }
       .crate-box .pick.dragging { opacity: 0.5; }
       .crate-box .pick:hover { border-color: var(--edge); }
@@ -314,6 +332,11 @@
 
       <section class="crate-box card" id="crate" data-role="crate">
         <header><h2>CRATE</h2><span class="note" id="crate-count"></span></header>
+        <canvas class="pstrip" aria-label="the chosen plate's waveform"></canvas>
+        <div class="row transport">
+          <button class="pplay" data-role="crate-play">play</button>
+          <button class="pstop" data-role="crate-stop">stop</button>
+        </div>
         <div class="picker">
           <span class="label">records · plates cut here · plates from the link — drag one to a deck, or put it on</span>
           <button class="prev" aria-label="previous">◀</button>
@@ -452,6 +475,7 @@
       </section>
 
       </div>
+      <nav id="pager" aria-label="pages"></nav>
       <div id="drop-hint"></div>
       <div id="ghost"></div>
 

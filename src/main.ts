@@ -19,6 +19,7 @@ import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate } from './plates/store';
 import type { BankRecord } from './plates/bank';
 import { Picker } from './ui/picker';
+import { PlatePlayer } from './plates/player';
 import { leaves, loadLayout, move, render as renderLayout, resetLayout, saveLayout, zoneAt, type LayoutState, type Zone } from './ui/layout';
 
 /** The drag type the crate's chosen item carries to a deck. */
@@ -796,6 +797,33 @@ function renderCrate(): void {
 }
 crate.onChange(renderCrate);
 void crate.refresh();
+
+// The crate's player follows the picker's choice.
+const player = new PlatePlayer(
+  ctx,
+  el('crate').querySelector<HTMLCanvasElement>('.pstrip') as HTMLCanvasElement,
+  el('crate').querySelector<HTMLButtonElement>('.pplay') as HTMLButtonElement,
+  el('crate').querySelector<HTMLButtonElement>('.pstop') as HTMLButtonElement,
+  () => undefined,
+);
+function followChoice(): void {
+  const it = cratePicker.chosen;
+  if (!it) {
+    void player.load(null);
+    return;
+  }
+  void player.load({
+    key: crateKey(it),
+    name: it.kind === 'record' ? it.record.name : it.kind === 'plate' ? it.plate.name : it.incoming.data.name,
+    audio: async () => {
+      if (it.kind === 'ghost') return it.incoming.previewBuffer;
+      const f = await crate.fileOf(it);
+      return f ? ctx.decodeAudioData(await f.arrayBuffer()) : null;
+    },
+  });
+}
+cratePicker.onChoice = followChoice;
+crate.onChange(followChoice);
 void fetch('/bank/bank.json')
   .then((r) => (r.ok ? (r.json() as Promise<{ records: BankRecord[] }>) : null))
   .then((bank) => {
@@ -834,6 +862,7 @@ const bootAll = (async () => {
 // reacts to a hand.
 
 const CARD_IDS = ['deck-a', 'cassette', 'crate', 'listener', 'xfade', 'deck-b'];
+let arranging = false;
 const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
 const stage = el('stage');
 let layout: LayoutState = loadLayout(CARD_IDS);
@@ -846,6 +875,12 @@ const CARD_NAMES: Record<string, string> = {
   xfade: 'crossfader',
 };
 
+const narrowQuery = matchMedia('(max-width: 61.99rem)');
+/** The harness can force the phone layout on a desk (tests/browser). */
+let forcePaged: boolean | null = null;
+const narrow = { get matches(): boolean { return forcePaged ?? narrowQuery.matches; } };
+let page = 0;
+
 function paintStage(): void {
   const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id));
   // Hidden cards leave the tree; a tree with nothing in it shows nothing.
@@ -854,7 +889,29 @@ function paintStage(): void {
     const t = removeFromTree(tree, id);
     if (t) tree = t;
   }
-  if (shown.length > 0) renderLayout(stage, tree, cards);
+  document.body.classList.toggle('paged', narrow.matches);
+  if (narrow.matches) {
+    // Pages: the cards in the tree's order, one per page, a bar to move.
+    stage.textContent = '';
+    const strip = document.createElement('div');
+    strip.className = 'pages';
+    for (const id of shown) {
+      const c = cards.get(id);
+      if (c) strip.appendChild(c);
+    }
+    stage.appendChild(strip);
+    const bar = el('pager');
+    bar.textContent = '';
+    page = Math.min(page, Math.max(0, shown.length - 1));
+    shown.forEach((id, i) => {
+      const b = document.createElement('button');
+      b.textContent = CARD_NAMES[id] ?? id;
+      b.classList.toggle('on', i === page);
+      b.addEventListener('click', () => goPage(i));
+      bar.appendChild(b);
+    });
+    strip.style.transform = `translateX(${String(-page * 100)}%)`;
+  } else if (shown.length > 0) renderLayout(stage, tree, cards);
   else stage.textContent = '';
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
@@ -886,6 +943,34 @@ function removeFromTree(tree: LayoutState['tree'], id: string): LayoutState['tre
     return { kind: 'split', dir: n.dir, children };
   };
   return strip(tree);
+}
+
+function goPage(i: number): void {
+  const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id));
+  page = Math.max(0, Math.min(shown.length - 1, i));
+  const strip = stage.querySelector<HTMLElement>('.pages');
+  if (strip) strip.style.transform = `translateX(${String(-page * 100)}%)`;
+  el('pager')
+    .querySelectorAll('button')
+    .forEach((b, k) => b.classList.toggle('on', k === page));
+}
+narrowQuery.addEventListener('change', paintStage);
+
+// A swipe on a card's header turns the page (on a phone, when not arranging).
+for (const card of cards.values()) {
+  const header = card.querySelector<HTMLElement>(':scope > header');
+  if (!header) continue;
+  let x0: number | null = null;
+  header.addEventListener('pointerdown', (e) => {
+    if (!narrow.matches || arranging) return;
+    x0 = e.clientX;
+  });
+  header.addEventListener('pointerup', (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 60) goPage(page + (dx < 0 ? 1 : -1));
+  });
 }
 
 // Each card's header grows a grip and its controls.
@@ -921,7 +1006,6 @@ for (const [id, card] of cards) {
   header.appendChild(ctl);
 }
 
-let arranging = false;
 const arrangeBtn = el<HTMLButtonElement>('arrange');
 arrangeBtn.addEventListener('click', () => {
   arranging = !arranging;
@@ -1060,6 +1144,7 @@ function frame(nowMs: number): void {
   uiB.frame(nowMs);
   cassette.frame();
   listener.frame();
+  player.frame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1083,6 +1168,8 @@ declare global {
       sources: Sources;
       slinky: (v: number) => void;
       session: () => Session | null;
+      player: PlatePlayer;
+      stage: { paged: (force: boolean | null) => void; page: () => number; go: (i: number) => void };
       pipeline: SharePipeline;
       incoming: Incoming;
       crate: Crate;
@@ -1100,6 +1187,15 @@ window.__syrup = {
   sources,
   slinky: setSlinky,
   session: () => session,
+  player,
+  stage: {
+    paged: (force) => {
+      forcePaged = force;
+      paintStage();
+    },
+    page: () => page,
+    go: goPage,
+  },
   pipeline,
   incoming,
   crate,

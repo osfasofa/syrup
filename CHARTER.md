@@ -165,6 +165,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     are shown as you go, minimised to their header, hidden and brought back from the footer, saved
     per browser, one reset back to the desk. Only with the footer's `arrange` on — off, no card
     reacts to a hand, so a platter is always a platter. Moving a card never changes what it is.
+18. **A phone shows one card at a time** (owner, 2026-08-29). Below 62rem the stage is a strip of
+    pages, one card each, with a bottom bar naming them; a swipe on a card's header turns the page
+    (never a swipe on an instrument — a platter under a finger is a platter). The tiling above is
+    the desk's; a phone has no room to arrange, so `arrange` does nothing there. On a desk the
+    surface takes the whole width, the discs growing with it.
+19. **The crate has a player, not a deck** (owner, 2026-08-29). The chosen plate's waveform on a
+    strip, a head across it, play and stop, stereo out to the speakers. No record button, no
+    speed, no loop, no scratch: it is where you audition; a deck is where you play. It decodes a
+    plate once and keeps it, and it follows the picker — whatever is chosen is what would play.
 
 ## 7. Open questions
 

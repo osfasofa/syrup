@@ -22,6 +22,8 @@ export class Picker<T> {
   /** A stable key per item, so the choice survives a refresh. */
   private readonly keyOf: (v: T) => string;
   private chosenKey: string | null = null;
+  /** Called whenever the chosen item changes (a step, a choose, a refresh that moved it). */
+  onChoice: (() => void) | null = null;
 
   constructor(root: HTMLElement, keyOf: (v: T) => string, private readonly empty: string) {
     this.keyOf = keyOf;
@@ -66,8 +68,15 @@ export class Picker<T> {
     this.render();
   }
 
+  private lastKey: string | null | undefined = undefined;
+
   private render(): void {
     const it = this.items[this.index];
+    const key = it ? this.keyOf(it.value) : null;
+    if (key !== this.lastKey) {
+      this.lastKey = key;
+      this.onChoice?.();
+    }
     this.prevBtn.disabled = this.items.length < 2;
     this.nextBtn.disabled = this.items.length < 2;
     this.verbsEl.textContent = '';
