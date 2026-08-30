@@ -107,7 +107,7 @@ export class Platter {
    * its true size on the spiral; 1 pulls it out to REGION_SPAN. Set from the
    * page's dev controls; the product ships at 1.
    */
-  slinky = 1;
+  slinky = 0;
   /** The record's waveform along the groove, or null. */
   private wave: Wave | null = null;
   /** The waveform painted along the spiral, in the record's frame; rebuilt

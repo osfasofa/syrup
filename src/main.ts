@@ -106,6 +106,7 @@ for (const which of ['a', 'b'] as const) {
 
 const STYLUS_KEY = 'syrup.stylus';
 const HAND_KEY = 'syrup.groove-hand';
+const SLINKY_KEY = 'syrup.slinky';
 
 class DeckUI {
   deck: DeckController | null = null;
@@ -116,6 +117,8 @@ class DeckUI {
    *  the platter's rate) or the record's own (in the record's time). */
   private chopSource: 'page' | 'own' = 'page';
   private readonly ownBpm: HTMLInputElement;
+  private readonly slinkyIn: HTMLInputElement;
+  private readonly slinkyV: HTMLButtonElement;
   private readonly chopSrcBtn: HTMLButtonElement;
   /** The platter's speed, rpm. */
   private rpm = 45;
@@ -278,6 +281,20 @@ class DeckUI {
     }
     // Trim: the pitch fader's job, on top of the detent. Multiplicative, so
     // 45→33 with −5 % is 0.7407 × 0.95. Tap the readout to zero it.
+    // The slinky: how far a held loop is pulled out on the groove. A look,
+    // never a sound; each deck's own, 0 by default, kept per browser.
+    this.slinkyIn = q<HTMLInputElement>('.slinky-in');
+    this.slinkyV = q<HTMLButtonElement>('.slinky-v');
+    try {
+      const v = Number(localStorage.getItem(`${SLINKY_KEY}.${id}`));
+      if (Number.isFinite(v) && v > 0) this.platter.slinky = Math.min(1, v);
+    } catch {
+      /* fine */
+    }
+    this.slinkyIn.addEventListener('input', () => this.setSlinky(Number(this.slinkyIn.value) / 100));
+    this.slinkyV.addEventListener('click', () => this.setSlinky(0));
+    this.paintSlinky();
+
     const trimIn = q<HTMLInputElement>('.trim-in');
     const trimV = q<HTMLButtonElement>('.trim-v');
     const showTrim = (): void => {
@@ -474,6 +491,23 @@ class DeckUI {
     const clip = this.deck?.tape.clips[0]?.[0];
     if (!clip) return null;
     return this.region ?? { in: clip.start, out: clip.stop };
+  }
+
+  setSlinky(v: number): void {
+    this.platter.slinky = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+    try {
+      localStorage.setItem(`${SLINKY_KEY}.${this.root.id}`, String(this.platter.slinky));
+    } catch {
+      /* fine */
+    }
+    this.paintSlinky();
+  }
+
+  private paintSlinky(): void {
+    const x = this.platter.slinky;
+    this.slinkyIn.value = String(Math.round(x * 100));
+    this.slinkyV.textContent = x.toFixed(2);
+    this.slinkyV.classList.toggle('on', x > 0);
   }
 
   /** The platter's nominal rate against the record's own speed, unsigned. */
@@ -1205,26 +1239,14 @@ for (const [id, card] of cards) {
 
 paintStage();
 
-// ------------------------------------------------------------------ dev knobs
-//
-// Test-only controls, never product surface: shown with `?dev` in the URL,
-// and each also settable from the URL (`?slinky=0.5`) or the console.
-
+// The slinky is each deck's own (owner, 2026-08-30): a look, per deck, off
+// by default — see DeckUI. `?slinky=0.5` still sets both, for a quick look.
 const params = new URLSearchParams(location.search);
 function setSlinky(v: number): void {
-  const x = Math.max(0, Math.min(1, v));
-  uiA.platter.slinky = x;
-  uiB.platter.slinky = x;
-  el<HTMLInputElement>('dev-slinky').value = String(Math.round(x * 100));
-  el('dev-slinky-v').textContent = x.toFixed(2);
+  uiA.setSlinky(v);
+  uiB.setSlinky(v);
 }
 if (params.has('slinky')) setSlinky(Number(params.get('slinky')));
-// The slinky slider stays on the page for now (owner, 2026-08-29) while the
-// feel is being decided; it goes back behind `?dev` when a number is chosen.
-el('dev').hidden = false;
-el<HTMLInputElement>('dev-slinky').addEventListener('input', (e) => {
-  setSlinky(Number((e.target as HTMLInputElement).value) / 100);
-});
 
 // The platform's deck guards the page with a "leave site?" prompt while a
 // take is open — right for a cassette take, wrong for the listener, which is

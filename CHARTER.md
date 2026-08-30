@@ -204,6 +204,9 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     stylus rode the groove, and the reason the arm turned the record backwards. The sound was
     always forward. `groove as cut` / `groove mirrored` is a per-deck switch, kept per browser,
     because the owner likes the mirror's feel; the default stays the mirror until they choose.
+25. **The slinky is each deck's own, and off** (owner, 2026-08-30). How far a held loop is pulled
+    out on the groove is a look, never a sound, so it is a slider on the deck — 0 by default, kept
+    per browser per deck — not a page rule. The footer's test knob is gone.
 
 ## 7. Open questions
 
