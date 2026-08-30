@@ -11,6 +11,7 @@ import { printFile } from './decks/print';
 import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
 import { Cassette } from './cassette/cassette';
+import { TempoStore } from './tempo/tempo';
 import { Session } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
@@ -545,6 +546,7 @@ async function cutMark(g: TakeGroup, name: string, deck: DeckController, trackMa
   pipeline.share(plate);
 }
 
+const tempo = new TempoStore();
 const cassette = new Cassette(el('cassette'), {
   resume,
   fmtTime,
@@ -552,7 +554,7 @@ const cassette = new Cassette(el('cassette'), {
     errEl.textContent = m;
   },
   cut: cutMark,
-});
+}, tempo);
 
 // The listener hears what the cassette hears: the mix and the inputs, on
 // its own bus, with an analyser for its strip.

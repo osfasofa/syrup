@@ -175,6 +175,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     strip, a head across it, play and stop, stereo out to the speakers. No record button, no
     speed, no loop, no scratch: it is where you audition; a deck is where you play. It decodes a
     plate once and keeps it, and it follows the picker — whatever is chosen is what would play.
+20. **The tape has a beat** (owner, 2026-08-30). One tempo per page (`src/tempo/`): bpm, a meter
+    (4/4 today; a field, not a constant) and an origin — bar 1 beat 1 at a tape frame, set by
+    `bar 1 here`. The cassette records at 1×, so a beat is a fixed count of tape frames and the
+    strip draws the grid over all four tracks with bar numbers; the header reads bar.beat. With
+    `snap` on (the default) the brackets, in, out and a double-tap land on the nearest beat. A
+    deck's chops keep using the record's own tempo — a record has its bpm, the page has its own.
 
 ## 7. Open questions
 

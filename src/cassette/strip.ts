@@ -7,6 +7,7 @@
 // the cached middle, when anything edits the tape, and on a clock while a
 // record is running.
 import type { DeckController } from '@sk/audio/deck';
+import { beatFrame, beatFrames, snapFrame, type Tempo } from '../tempo/tempo';
 
 /** Seconds of tape across the strip at 1×. */
 const WINDOW_SECS = 16;
@@ -58,6 +59,9 @@ export class Strip {
   private sr = 48000;
   private length = 0;
   private recording = false;
+  /** The grid to draw, and to snap to when `snap` is on. */
+  private tempo: Tempo | null = null;
+  snap = true;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -71,6 +75,16 @@ export class Strip {
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
     canvas.addEventListener('pointercancel', (e) => this.up(e));
+  }
+
+  setTempo(t: Tempo | null): void {
+    this.tempo = t;
+  }
+
+  /** A hand-set point, on the beat when snapping. */
+  private snapped(frame: number): number {
+    if (!this.snap || !this.tempo) return frame;
+    return snapFrame(this.tempo, frame, this.sr);
   }
 
   /** Frames across the strip. */
@@ -101,7 +115,7 @@ export class Strip {
     else if (now - this.lastDownMs < DOUBLE_MS) {
       // A double tap: put the head there.
       this.lastDownMs = 0;
-      this.ev.onSeek(Math.max(0, Math.min(this.length, this.frameAt(e.clientX))));
+      this.ev.onSeek(Math.max(0, Math.min(this.length, this.snapped(this.frameAt(e.clientX)))));
       return;
     } else {
       // A hand on the tape: it follows the finger, like the record.
@@ -139,7 +153,7 @@ export class Strip {
       this.sendScrub();
       return;
     }
-    const f = Math.max(0, Math.min(this.length, this.frameAt(e.clientX)));
+    const f = Math.max(0, Math.min(this.length, this.snapped(this.frameAt(e.clientX))));
     const minLen = Math.round(this.sr * 0.05);
     if (this.drag === 'in') this.ev.onLoop(Math.min(f, this.loop.out - minLen), this.loop.out);
     else this.ev.onLoop(this.loop.in, Math.max(f, this.loop.in + minLen));
@@ -227,6 +241,38 @@ export class Strip {
     if (this.loop.out > this.loop.in) {
       g.fillStyle = this.loop.on ? 'rgba(160, 90, 214, 0.16)' : 'rgba(160, 90, 214, 0.06)';
       g.fillRect(Math.max(0, xin), 0, Math.min(w, xout) - Math.max(0, xin), h);
+    }
+    // The grid: beats faint, bars brighter with their number. Bounded: when
+    // beats are closer than a few pixels only bars draw, and when bars are,
+    // nothing does.
+    const t = this.tempo;
+    if (t) {
+      const bf = beatFrames(t, this.sr);
+      const pxPerBeat = (bf / win) * w;
+      const perBar = t.meter.beats;
+      const beatsVisible = pxPerBeat >= 4;
+      const barsVisible = pxPerBeat * perBar >= 4;
+      if (barsVisible) {
+        const k0 = Math.floor((this.pos - win / 2 - t.origin) / bf) - 1;
+        const k1 = Math.ceil((this.pos + win / 2 - t.origin) / bf) + 1;
+        g.font = `${String(Math.round(laneH * 0.42))}px ui-monospace, monospace`;
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        for (let k = k0; k <= k1; k += 1) {
+          const isBar = ((k % perBar) + perBar) % perBar === 0;
+          if (!isBar && !beatsVisible) continue;
+          const f = beatFrame(t, k, this.sr);
+          if (f < 0) continue;
+          const x = this.xOf(f, w);
+          if (x < -1 || x > w + 1) continue;
+          g.fillStyle = isBar ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)';
+          g.fillRect(Math.round(x), 0, 1, h);
+          if (isBar && pxPerBeat * perBar >= 24) {
+            g.fillStyle = 'rgba(255,255,255,0.3)';
+            g.fillText(String(k / perBar + 1), Math.round(x) + 3, 2);
+          }
+        }
+      }
     }
     // The lanes.
     const c = this.cache;

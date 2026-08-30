@@ -121,6 +121,13 @@
       .drop.over { border-color: var(--purple); color: var(--ink); }
       .drop.busy { border-style: solid; color: var(--rec); }
       .row { display: flex; gap: 0.45rem; justify-content: center; flex-wrap: wrap; }
+      .row.tempo { align-items: center; }
+      .tempo .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .row.tempo .bpm { font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.4rem; width: 4.2rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
+      .row.tempo .bpm::-webkit-inner-spin-button, .row.tempo .bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      .row.tempo .unit, .row.tempo .meter-sig { color: var(--dim); font-size: 0.78rem; }
+      .row.tempo .meter-sig { border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.5rem; }
+      header .bars { margin-left: auto; margin-right: 0.8rem; color: var(--dim); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
       button {
         font: inherit;
         color: var(--ink);
@@ -434,7 +441,7 @@
       </section>
 
       <section class="cassette card" id="cassette" data-role="cassette">
-        <header><h2>CASSETTE</h2><span class="counter">0:00.0</span></header>
+        <header><h2>CASSETTE</h2><span class="bars" title="bar.beat">1.1</span><span class="counter">0:00.0</span></header>
         <canvas class="cstrip" aria-label="the tape under the head — drag the brackets to set the loop; tap to seek"></canvas>
         <div class="meter"><div></div></div>
         <div class="status"></div>
@@ -453,6 +460,17 @@
             <option value="2">shell</option>
             <option value="255">raw</option>
           </select>
+        </div>
+        <div class="row tempo" data-role="tempo">
+          <span class="label">tempo — the grid on the tape; brackets, in and out land on a beat</span>
+          <button class="bpm-down" aria-label="slower">−</button>
+          <input class="bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="beats per minute" />
+          <span class="unit">bpm</span>
+          <button class="bpm-up" aria-label="faster">+</button>
+          <button class="bpm-tap" title="tap the beat">tap</button>
+          <span class="meter-sig" title="four beats to the bar — other meters later">4/4</span>
+          <button class="bar-one" title="bar 1 starts at the head">bar 1 here</button>
+          <button class="snap" title="points land on the nearest beat">snap</button>
         </div>
         <div class="row tracks" data-role="tracks">
           <span class="label">track — where ● records; all four play</span>

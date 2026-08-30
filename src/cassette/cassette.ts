@@ -13,6 +13,7 @@ import { deleteTakes } from '@sk/storage/db';
 import { groupTakes, nextFreeFrame, STOCK_NAMES, type TakeGroup } from './takes';
 import { Picker } from '../ui/picker';
 import { Strip } from './strip';
+import { formatPosition, positionAt, snapFrame, TapTempo, type TempoStore } from '../tempo/tempo';
 
 export interface CassetteHost {
   resume(): void;
@@ -41,13 +42,19 @@ export class Cassette {
   private readonly playBtn: HTMLButtonElement;
   private readonly statusEl: HTMLElement;
   private readonly counterEl: HTMLElement;
+  private readonly barsEl: HTMLElement;
+  private readonly bpmInput: HTMLInputElement;
   private readonly meterEl: HTMLElement;
   private readonly picker: Picker<TakeGroup>;
   private readonly strip: Strip;
   private readonly stockSel: HTMLSelectElement;
   private readonly rateBtns: HTMLButtonElement[];
 
-  constructor(root: HTMLElement, private readonly host: CassetteHost) {
+  constructor(
+    root: HTMLElement,
+    private readonly host: CassetteHost,
+    private readonly tempo: TempoStore,
+  ) {
     const q = <T extends HTMLElement>(sel: string): T => {
       const e = root.querySelector<T>(sel);
       if (e === null) throw new Error(`cassette is missing ${sel}`);
@@ -57,6 +64,7 @@ export class Cassette {
     this.playBtn = q<HTMLButtonElement>('.play');
     this.statusEl = q('.status');
     this.counterEl = q('.counter');
+    this.barsEl = q('.bars');
     this.meterEl = q('.meter');
     // The strip: brackets set the loop; the loop button lights it.
     this.strip = new Strip(q<HTMLCanvasElement>('.cstrip'), {
@@ -128,13 +136,45 @@ export class Cassette {
         if (this.isRecording()) this.deck?.arm(1 << this.track); // a moving punch: the next block lands here
       });
     }
+    // Tempo: bpm by −/+, typed, or tapped; bar 1 at the head; snap on or
+    // off. The strip draws the grid and snaps its brackets to it.
+    this.strip.setTempo(tempo.get());
+    tempo.onChange((t) => {
+      this.strip.setTempo(t);
+      this.bpmInput.value = String(t.bpm);
+    });
+    this.bpmInput = q<HTMLInputElement>('.bpm');
+    this.bpmInput.value = String(tempo.get().bpm);
+    this.bpmInput.addEventListener('change', () => tempo.set({ bpm: Number(this.bpmInput.value) }));
+    q<HTMLButtonElement>('.bpm-down').addEventListener('click', () => tempo.set({ bpm: tempo.get().bpm - 1 }));
+    q<HTMLButtonElement>('.bpm-up').addEventListener('click', () => tempo.set({ bpm: tempo.get().bpm + 1 }));
+    const tapper = new TapTempo();
+    q<HTMLButtonElement>('.bpm-tap').addEventListener('click', () => {
+      const bpm = tapper.tap();
+      if (bpm !== null) tempo.set({ bpm });
+    });
+    q<HTMLButtonElement>('.bar-one').addEventListener('click', () => {
+      const d = this.deck;
+      if (d) tempo.set({ origin: d.status().pos });
+    });
+    const snapBtn = q<HTMLButtonElement>('.snap');
+    snapBtn.classList.toggle('on', this.strip.snap);
+    snapBtn.addEventListener('click', () => {
+      this.strip.snap = !this.strip.snap;
+      snapBtn.classList.toggle('on', this.strip.snap);
+    });
+    /** The head, on the beat when snapping. */
+    const headAt = (d: DeckController): number => {
+      const at = d.status().pos;
+      return this.strip.snap ? Math.max(0, Math.min(d.tape.lengthFrames, snapFrame(tempo.get(), at, d.tape.sampleRate))) : at;
+    };
     const loopBtn = q<HTMLButtonElement>('.cloop');
     // In / out: the loop's points, set at the head — the strip's brackets by
     // button. `out` engages the loop. `cut loop` makes a plate of the region.
     q<HTMLButtonElement>('.mark-in').addEventListener('click', () => {
       const d = this.deck;
       if (!d) return;
-      const at = d.status().pos;
+      const at = headAt(d);
       const out = d.tape.loop.out > at + d.tape.sampleRate * 0.05 ? d.tape.loop.out : d.tape.lengthFrames;
       this.playingGroup = null;
       d.setLoop(at, out, this.looping);
@@ -142,7 +182,7 @@ export class Cassette {
     q<HTMLButtonElement>('.mark-out').addEventListener('click', () => {
       const d = this.deck;
       if (!d) return;
-      const at = d.status().pos;
+      const at = headAt(d);
       const inF = d.tape.loop.in < at - d.tape.sampleRate * 0.05 ? d.tape.loop.in : 0;
       this.playingGroup = null;
       this.looping = true;
@@ -361,6 +401,7 @@ export class Cassette {
     this.strip.frame(d, nowMs);
     const s = d.status();
     this.counterEl.textContent = this.host.fmtTime(s.pos, s.sampleRate);
+    this.barsEl.textContent = formatPosition(positionAt(this.tempo.get(), s.pos, s.sampleRate));
     const rolling = s.state === XPORT.ROLLING || s.state === XPORT.SPINUP;
     this.playBtn.classList.toggle('on', rolling);
     this.recBtn.classList.toggle('on', s.recording);
