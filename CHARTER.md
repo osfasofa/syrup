@@ -186,6 +186,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 21. **The stylus is a ring** (owner, 2026-08-30). The phosphor stays the trace of the sound; the
     head itself is a superficial ring over everything, never painted into the wake, so it can be
     found at a glance.
+22. **The listener is a switch, off by default** (owner, 2026-08-30). Nothing is written to disk
+    until `listen` is thrown; the choice is kept per browser. Sides are tapes in the browser's
+    origin-private file system — the hard disk, about 52 MB per six-minute side, never sent
+    anywhere — and the card says how many are there and what the site holds. `forget old sides`
+    is the listener's own housekeeping (the platform has no tape deletion): every side but the
+    open one goes, files, rows, journal and marks; keeps were cut to the crate when each side
+    turned, so nothing kept is lost.
 
 ## 7. Open questions
 

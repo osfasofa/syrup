@@ -124,6 +124,8 @@
       .row.tempo { align-items: center; }
       .tempo .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .row.tempo .bpm { font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.4rem; width: 4.2rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
+      .listener .listen.on { color: var(--warn); border-color: var(--warn); }
+      .listener .disk-note { display: block; text-align: center; color: var(--dim); font-size: 0.68rem; }
       .chops .chop-src { color: var(--dim); font-size: 0.72rem; }
       .chops .chop-src.on { color: var(--purple); border-color: var(--purple); }
       .chops .own-bpm { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.3rem; width: 3.6rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
@@ -375,12 +377,17 @@
         <header><h2>LISTENER</h2><span class="side-note note"></span><span class="counter">0:00.0</span></header>
         <canvas class="strip" aria-label="the last half minute"></canvas>
         <div class="status"></div>
+        <div class="row listen-row">
+          <button class="listen" data-role="listen">listen</button>
+          <button class="side" title="turn the side: keeps are cut to the crate, a fresh tape rolls">new side</button>
+          <button class="forget-sides" title="every side but this one goes from this device — keeps were cut to the crate when each side turned" hidden>forget old sides</button>
+        </div>
+        <span class="disk-note note"></span>
         <div class="row keeps">
           <span class="label">keep the last…</span>
           <button class="keep" data-secs="10">10 s</button>
           <button class="keep" data-secs="30">30 s</button>
           <button class="keep" data-secs="60">60 s</button>
-          <button class="side" title="turn the side: keeps are cut to the crate, a fresh tape rolls">new side</button>
         </div>
         <div class="kept picker">
           <span class="label">kept — cut one to make a plate</span>

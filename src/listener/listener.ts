@@ -17,6 +17,7 @@ import { BLOCK_FRAMES, XPORT } from '@sk/audio/tape-fmt.gen';
 import { deleteTakes, putTake, type TakeDoc } from '@sk/storage/db';
 import type { TakeGroup } from '../cassette/takes';
 import { Picker } from '../ui/picker';
+import { fmtBytes, forgetOldSides, sidesReport } from './sides';
 
 export interface ListenerHost {
   resume(): void;
@@ -25,6 +26,8 @@ export interface ListenerHost {
   /** Cut a kept take: it becomes a plate in the crate. */
   cut(g: TakeGroup, name: string, deck: DeckController, trackMask: number): Promise<void>;
 }
+
+const LISTEN_KEY = 'syrup.listener.on';
 
 /** Below this much tape left, the side is full. */
 const SIDE_MARGIN_SECS = 5;
@@ -55,6 +58,11 @@ export class Listener {
   private sides = 1;
   private sideNo = 1;
   private turning = false;
+  /** Off by default: nothing is written until the switch is thrown. */
+  private enabled = false;
+  private readonly listenBtn: HTMLButtonElement;
+  private readonly forgetBtn: HTMLButtonElement;
+  private readonly diskNote: HTMLElement;
 
   constructor(
     root: HTMLElement,
@@ -82,6 +90,65 @@ export class Listener {
       b.addEventListener('click', () => void this.keep(Number(b.dataset['secs'])));
     }
     this.sideBtn.addEventListener('click', () => void this.newSide());
+    this.listenBtn = q<HTMLButtonElement>('.listen');
+    this.forgetBtn = q<HTMLButtonElement>('.forget-sides');
+    this.diskNote = q('.disk-note');
+    try {
+      this.enabled = localStorage.getItem(LISTEN_KEY) === '1';
+    } catch {
+      this.enabled = false;
+    }
+    this.listenBtn.addEventListener('click', () => {
+      this.enabled = !this.enabled;
+      try {
+        localStorage.setItem(LISTEN_KEY, this.enabled ? '1' : '0');
+      } catch {
+        /* fine */
+      }
+      this.paintSwitch();
+      if (this.enabled) {
+        this.host.resume();
+        this.roll();
+      } else {
+        // Punch out first and let the take close; a STOP under an open take
+        // parks the transport with the take still open (the cassette's side
+        // turn waits the same way).
+        const d = this.deck;
+        this.rolling = false;
+        if (d) {
+          d.recordStop();
+          setTimeout(() => {
+            if (!this.enabled) d.stop();
+          }, 400);
+        }
+      }
+    });
+    this.forgetBtn.addEventListener('click', () => void this.forgetSides());
+    this.paintSwitch();
+  }
+
+  private paintSwitch(): void {
+    this.listenBtn.classList.toggle('on', this.enabled);
+    this.listenBtn.textContent = this.enabled ? 'listening' : 'listen';
+    this.listenBtn.title = this.enabled
+      ? 'stop listening — the tape holds what it has'
+      : 'roll: keep the last minutes on tape, on this device';
+  }
+
+  /** Every side but this one goes: files, rows, journal, marks. */
+  private async forgetSides(): Promise<void> {
+    const d = this.deck;
+    if (!d || this.turning) return;
+    this.forgetBtn.disabled = true;
+    try {
+      const gone = await forgetOldSides(d);
+      await this.countSides();
+      this.statusEl.textContent = gone === 0 ? 'only this side is here' : `${String(gone)} side${gone === 1 ? '' : 's'} forgotten`;
+    } catch (err) {
+      this.host.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      this.forgetBtn.disabled = false;
+    }
   }
 
   attach(deck: DeckController): void {
@@ -98,6 +165,12 @@ export class Listener {
     this.sides = tapes.length;
     this.sideNo = Math.max(1, tapes.findIndex((t) => t.id === d.tape.id) + 1);
     this.sideNote.textContent = `side ${String(this.sideNo)} of ${String(this.sides)}`;
+    const rep = await sidesReport(d);
+    this.forgetBtn.hidden = rep.count < 2;
+    this.diskNote.textContent =
+      rep.count < 2
+        ? 'a side is six minutes, about 52 MB, on this device'
+        : `${String(rep.count)} sides on this device, about 52 MB each${rep.bytes !== null ? ` — the site holds ${fmtBytes(rep.bytes)}` : ''}`;
   }
 
   private keptKey(): string {
@@ -125,7 +198,7 @@ export class Listener {
   /** Start rolling. Called from a gesture, once the context runs. */
   roll(): void {
     const d = this.deck;
-    if (!d || this.rolling || this.full) return;
+    if (!d || !this.enabled || this.rolling || this.full) return;
     const s = d.status();
     if (s.recording) {
       this.rolling = true;
@@ -260,8 +333,8 @@ export class Listener {
    * Turn the side: a fresh tape (the platform's newTape, pinned 7c5eea4) and
    * roll on. Nothing is wiped. Keeps are marks on the side being left, so
    * every keep not yet cut is cut to the crate first — nothing kept is lost.
-   * Sides stay on this device: the platform has no tape deletion yet, so a
-   * long session's sides add up (about 50 MB each), and the note says so.
+   * Sides stay on this device (about 52 MB each) until `forget old sides`,
+   * which is the listener's own housekeeping (./sides.ts).
    */
   private async newSide(): Promise<void> {
     const d = this.deck;
@@ -320,14 +393,16 @@ export class Listener {
       this.full = left < s.sampleRate * 5;
     }
     // A full side turns itself: keeps are cut to the crate on the way.
-    if (this.full && !this.turning) void this.newSide();
+    if (this.full && this.enabled && !this.turning) void this.newSide();
     this.sideBtn.hidden = this.full || this.turning;
     if (!this.turning) {
       this.statusEl.textContent = s.dead
         ? 'the audio engine died — reload'
         : s.recording
           ? `● listening · ${this.host.fmtTime(left, s.sampleRate)} left on this side`
-          : 'touch anything to start listening';
+          : this.enabled
+            ? 'touch anything to start listening'
+            : 'off — tap listen to keep the last minutes on tape';
     }
     this.drawStrip(s.pos, s.sampleRate);
   }
