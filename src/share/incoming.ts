@@ -117,7 +117,7 @@ export class Incoming {
       name: row.data.name,
       origin: row.data.origin ?? 45,
       source: 'link',
-      device: row.data.device,
+      device: row.data.who ?? row.data.device,
       frames: row.data.frames,
       rate: row.data.rate,
       bytes: got.byteLength,

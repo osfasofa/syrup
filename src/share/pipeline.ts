@@ -32,6 +32,14 @@ export class SharePipeline {
     private readonly onState: (job: ShareJob) => void,
   ) {}
 
+  /** Is anything still on its way up? The page should not be left yet. */
+  get busy(): boolean {
+    for (const j of this.jobs.values()) {
+      if (j.state.s === 'rendering' || j.state.s === 'uploading' || j.state.s === 'preview') return true;
+    }
+    return false;
+  }
+
   stateOf(sha256: string): ShareState {
     const j = this.jobs.get(sha256);
     return j ? j.state : { s: 'local' };

@@ -1117,7 +1117,10 @@ const uiB = new DeckUI('deck-b');
 
 let session: Session | null = null;
 const crate = new Crate();
-const pipeline = new SharePipeline(ctx, () => session, () => crate.refresh());
+const pipeline = new SharePipeline(ctx, () => session, () => {
+  void crate.refresh();
+  renderLink();
+});
 const incoming = new Incoming(
   ctx,
   (sha) => crate.has(sha),
@@ -1220,6 +1223,7 @@ function renderLink(): void {
     session.status,
     here.length ? `here now: ${here.map((p) => p.who).join(', ')}` : null,
     takes ? `${String(takes)} from friends` : null,
+    pipeline.busy ? 'sending…' : null,
   ]
     .filter((x) => x !== null)
     .join(' · ');
@@ -1384,7 +1388,7 @@ function renderCrate(): void {
       }
       if (it.kind === 'plate') {
         const p = it.plate;
-        const share = shareLabel(p.sha256);
+        const share = shareLabel(p.sha256) || (p.url ? 'on the link' : '');
         return {
           value: it,
           name: p.name,
@@ -1411,11 +1415,11 @@ function renderCrate(): void {
       const r = it.incoming;
       const details =
         r.state === 'ghost'
-          ? `from ${r.data.device} · on its way…`
+          ? `from ${r.data.who ?? r.data.device} · on its way…`
           : r.state === 'fetching'
-            ? `from ${r.data.device} · fetching the preview…`
+            ? `from ${r.data.who ?? r.data.device} · fetching the preview…`
             : r.state === 'preview'
-              ? `from ${r.data.device} · ${fmtTime(r.data.frames, r.data.rate)} · preview · plate on its way…`
+              ? `from ${r.data.who ?? r.data.device} · ${fmtTime(r.data.frames, r.data.rate)} · preview · plate on its way…`
               : r.state === 'corrupt'
                 ? 'the file did not match its fingerprint'
                 : 'could not be fetched';
@@ -1758,6 +1762,12 @@ function setSlinky(v: number): void {
 }
 if (params.has('slinky')) setSlinky(Number(params.get('slinky')));
 
+// A plate still going up dies with the page: ask before leaving, the same
+// way a recording take does.
+window.addEventListener('beforeunload', (e) => {
+  if (pipeline.busy) e.preventDefault();
+});
+
 // The platform's deck guards the page with a "leave site?" prompt while a
 // take is open — right for a cassette take, wrong for the listener, which is
 // always recording: every navigation would prompt. The listener's material
@@ -1768,7 +1778,7 @@ if (params.has('slinky')) setSlinky(Number(params.get('slinky')));
 addEventListener(
   'beforeunload',
   (e) => {
-    if (!cassette.deck?.status().recording) e.stopImmediatePropagation();
+    if (!cassette.deck?.status().recording && !pipeline.busy) e.stopImmediatePropagation();
   },
   { capture: true },
 );
