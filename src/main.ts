@@ -487,6 +487,26 @@ class DeckUI {
         this.paintLoops();
       });
     }
+    // Cut: a new plate in the crate from what is on the deck — the lit loop
+    // (a slot's or the custom one), or the whole record. A copy: the deck
+    // keeps playing what it has, and the crate has the plate to put on any
+    // deck later, its own loops kept under its own key.
+    const cutBtn = q<HTMLButtonElement>('.lcut');
+    cutBtn.addEventListener('click', () => {
+      const d = this.deck;
+      const clip = d?.tape.clips[0]?.[0];
+      if (!d || !clip || this.printing || !this.onCut) return;
+      const r = this.region ?? { in: clip.start, out: clip.stop };
+      const what = this.region ? (this.loopOn >= 0 ? `loop ${String(this.loopOn + 1)}` : 'loop') : 'whole';
+      cutBtn.disabled = true;
+      void this.onCut(d, { start: r.in, stop: r.out }, `${this.recordName} · ${what}`, this.origin)
+        .catch((err: unknown) => {
+          errEl.textContent = err instanceof Error ? err.message : String(err);
+        })
+        .finally(() => {
+          cutBtn.disabled = false;
+        });
+    });
     q<HTMLButtonElement>('.lforget').addEventListener('click', () => {
       if (this.loopOn < 0) {
         errEl.textContent = 'light a slot to forget it';
@@ -667,6 +687,10 @@ class DeckUI {
 
   /** A shelf item dropped on the card (set by the page). */
   onShelfDrop: ((key: string) => void) | null = null;
+  /** Cut a plate from this deck (set by the page): the region, a name, the record's cut speed. */
+  onCut: ((deck: DeckController, region: { start: number; stop: number }, name: string, origin: number) => Promise<void>) | null = null;
+  /** The record's name, for a cut's. */
+  private recordName = 'record';
 
   /** Read the record's waveform for the groove: one render, once per record. */
   private async refreshWave(): Promise<void> {
@@ -958,6 +982,7 @@ class DeckUI {
   private async load(file: File, key?: string): Promise<void> {
     if (!this.deck || this.printing) return;
     this.recordKey = key ?? `file:${file.name}:${String(file.size)}`;
+    this.recordName = file.name.replace(/\.wav$/i, '');
     try {
       localStorage.setItem(`${RECORD_KEY}.${this.root.id}`, this.recordKey);
     } catch {
@@ -1113,6 +1138,17 @@ function shareLabel(sha: string): string {
 }
 
 /** A mark on a tape becomes a plate: cut, shelved, and sent to the link. */
+/** A cut from a deck: the record is on track 1, at the record's own speed. */
+async function cutDeck(deck: DeckController, region: { start: number; stop: number }, name: string, origin: number): Promise<void> {
+  const device = session?.device ?? 'here';
+  const plate: Plate = await cutPlate(deck, region, `${name} · ${device}`, device, origin, 0b0001);
+  await crate.refresh();
+  cratePicker.choose(`p:${plate.sha256}`);
+  pipeline.share(plate);
+}
+uiA.onCut = cutDeck;
+uiB.onCut = cutDeck;
+
 async function cutMark(g: TakeGroup, name: string, deck: DeckController, trackMask: number): Promise<void> {
   const device = session?.device ?? 'here';
   const plate: Plate = await cutPlate(deck, g, `${name} · ${device}`, device, 45, trackMask);

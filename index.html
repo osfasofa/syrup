@@ -135,6 +135,7 @@
       .loops .lslot[data-slot="3"].kept { border-color: #ff7ad9; }
       .loops .lslot.on { background: #2a1f33; }
       .loops .lforget { color: var(--dim); font-size: 0.72rem; }
+      .loops .lcut { font-size: 0.78rem; }
       .look .stylus, .look .hand, .transport .tune { color: var(--dim); font-size: 0.72rem; }
       .look .stylus.on, .look .hand.on, .transport .tune.on { color: var(--purple); border-color: var(--purple); }
       .tuning { display: grid; gap: 0.55rem; border-top: 1px dashed var(--edge); padding-top: 0.55rem; }
@@ -416,6 +417,7 @@
           <button class="lslot" data-slot="2" title="empty — tap to keep the loop that is on here">3</button>
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
+          <button class="lcut" data-role="cut-plate" title="cut a new plate to the crate — the lit loop, or the whole record">cut</button>
         </div>
         <div class="g-speed" data-group="speed">
         <div class="row rate" data-role="rate">
@@ -574,6 +576,7 @@
           <button class="lslot" data-slot="2" title="empty — tap to keep the loop that is on here">3</button>
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
+          <button class="lcut" data-role="cut-plate" title="cut a new plate to the crate — the lit loop, or the whole record">cut</button>
         </div>
         <div class="g-speed" data-group="speed">
         <div class="row rate" data-role="rate">

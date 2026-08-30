@@ -252,6 +252,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     transport, the phone's), `panel` (play, chop, loop and speed as four labelled boxes two by
     two, the desk's), `rack` (the platter left and the controls right, on a desk; the stack on a
     phone). A layout never adds or removes a control; it only decides where it sits.
+32. **A deck cuts plates too** (owner, 2026-08-30: "the plates we cut should be in the crate").
+    `cut` on the deck makes a new plate in the crate from what is on the deck — the lit loop, or
+    the whole record — at the record's own cut speed, on the deck's track. It is a copy: the deck
+    keeps playing what it has, and the crate holds the plate to put on any deck later, where its
+    own loops are kept under its own key. Putting a plate on a deck (`put on A/B`, a drag) never
+    cuts; cutting never changes what is on the deck. Edit on the deck, cut when it is good.
 
 ## 7. Open questions
 
