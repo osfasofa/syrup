@@ -40,6 +40,11 @@ export async function printFile(
   // A clean surface to print on: whatever was on the deck is gone. One
   // journal commit, so undo can bring it back.
   if (deck.tape.clips[0]?.length) await deck.erase(0, 0, deck.tape.lengthFrames);
+  // And no loop: a loop left on from the record before (a lit slot, the
+  // record's own wrap) would wrap the print at the old out point and stack
+  // the new record on itself. The deck's loop is set again once the print
+  // is down and the new record's bounds are known.
+  deck.setLoop(0, 0, false);
 
   const src = ctx.createBufferSource();
   src.buffer = buffer;
