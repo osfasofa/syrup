@@ -139,6 +139,42 @@
       .look .stylus.on, .look .hand.on, .transport .tune.on { color: var(--purple); border-color: var(--purple); }
       .tuning { display: grid; gap: 0.55rem; border-top: 1px dashed var(--edge); padding-top: 0.55rem; }
       .tuning[hidden] { display: none; }
+      .controls { display: grid; gap: 0.55rem; }
+      .g-speed { display: grid; gap: 0.55rem; }
+      .layout .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .layout .lay { color: var(--dim); font-size: 0.72rem; }
+      .layout .lay.on { color: var(--purple); border-color: var(--purple); }
+      /* modes: a row of four keys and one context row under it. */
+      .row.modes[hidden] { display: none; }
+      .row.modes .mkey { min-width: 4.4rem; color: var(--dim); }
+      .row.modes .mkey.on { color: var(--purple); border-color: var(--purple); background: #2a1f33; }
+      .deck[data-layout="modes"] .g-chop, .deck[data-layout="modes"] .g-loop, .deck[data-layout="modes"] .g-speed { display: none; }
+      .deck[data-layout="modes"].m-chop .g-chop { display: flex; }
+      .deck[data-layout="modes"].m-loop .g-loop { display: flex; }
+      .deck[data-layout="modes"].m-speed .g-speed { display: grid; }
+      .deck[data-layout="modes"] .transport .tune { display: none; }
+      /* panel: four labelled boxes, two by two, the tuning below. */
+      .deck[data-layout="panel"] .controls { grid-template-columns: 1fr 1fr; align-items: start; }
+      .deck[data-layout="panel"] .g-play, .deck[data-layout="panel"] .g-chop, .deck[data-layout="panel"] .g-loop, .deck[data-layout="panel"] .g-speed {
+        border: 1px solid var(--edge); border-radius: 10px; padding: 1.4rem 0.5rem 0.6rem; position: relative; align-content: start;
+      }
+      .deck[data-layout="panel"] .g-play::before, .deck[data-layout="panel"] .g-chop::before, .deck[data-layout="panel"] .g-loop::before, .deck[data-layout="panel"] .g-speed::before {
+        position: absolute; top: 0.3rem; left: 0.6rem; color: var(--dim); font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase;
+      }
+      .deck[data-layout="panel"] .g-play::before { content: 'play'; }
+      .deck[data-layout="panel"] .g-chop::before { content: 'chop'; }
+      .deck[data-layout="panel"] .g-loop::before { content: 'loop'; }
+      .deck[data-layout="panel"] .g-speed::before { content: 'speed'; }
+      .deck[data-layout="panel"] .tuning { grid-column: 1 / -1; }
+      /* rack: the platter left, the controls right, on a desk. */
+      @media (min-width: 62rem) {
+        .deck[data-layout="rack"] { grid-template-columns: minmax(14rem, 1fr) 1fr; column-gap: 0.75rem; align-items: start; }
+        .deck[data-layout="rack"] > header { grid-column: 1 / -1; }
+        .deck[data-layout="rack"] > .table { grid-column: 1; grid-row: 2 / span 3; align-self: start; }
+        .deck[data-layout="rack"] > .meter, .deck[data-layout="rack"] > .status { grid-column: 2; }
+        .deck[data-layout="rack"] > .controls { grid-column: 2; }
+        .deck[data-layout="rack"] > .table .disc { max-width: 100%; }
+      }
       .chopsrc .chop-src { color: var(--dim); font-size: 0.72rem; }
       .chopsrc .chop-src.on { color: var(--purple); border-color: var(--purple); }
       .chopsrc .own-bpm { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.3rem; width: 3.6rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
@@ -344,7 +380,8 @@
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
-        <div class="row">
+        <div class="controls">
+        <div class="row transport g-play" data-group="play">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
@@ -353,7 +390,13 @@
           <button class="zoom-in" data-role="zoom-in" title="see less of the record, closer" hidden>+</button>
           <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
-        <div class="row chops" data-role="chops">
+        <div class="row modes" data-role="modes" hidden>
+          <button class="mkey on" data-mode="chop">chop</button>
+          <button class="mkey" data-mode="loop">loop</button>
+          <button class="mkey" data-mode="speed">speed</button>
+          <button class="mkey" data-mode="tune">tune</button>
+        </div>
+        <div class="row chops g-chop" data-role="chops">
           <span class="label">chop — press to loop the last beats; with hold, it stays</span>
           <button class="chop" data-beats="0.25" data-role="chop">¼</button>
           <button class="chop" data-beats="0.5" data-role="chop">½</button>
@@ -364,7 +407,7 @@
           <button class="chop" data-beats="16" data-role="chop">16</button>
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
         </div>
-        <div class="row loops" data-role="loops">
+        <div class="row loops g-loop" data-role="loops">
           <span class="label">loops — in and out at the head make one; a slot keeps it on the record</span>
           <button class="lin" data-role="loop-in" title="loop in, at the head">in</button>
           <button class="lout" data-role="loop-out" title="loop out, at the head — the loop is on">out</button>
@@ -374,6 +417,7 @@
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
         </div>
+        <div class="g-speed" data-group="speed">
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
           <button data-rpm="33">33</button>
@@ -384,7 +428,8 @@
           <button data-origin="33">33</button>
           <button data-origin="45" class="on">45</button>
         </div>
-        <div class="tuning" data-role="tuning" hidden>
+        </div>
+        <div class="tuning g-tune" data-role="tuning" hidden>
           <div class="row trim" data-role="trim">
             <span class="label">trim — a few percent either way, on top of the rate</span>
             <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
@@ -417,6 +462,14 @@
             <button class="stylus" data-role="stylus">stylus rides</button>
             <button class="hand" data-role="groove-hand">groove mirrored</button>
           </div>
+          <div class="row layout" data-role="layout">
+            <span class="label">layout — how the deck's controls sit</span>
+            <button class="lay on" data-layout="rows">rows</button>
+            <button class="lay" data-layout="modes">modes</button>
+            <button class="lay" data-layout="panel">panel</button>
+            <button class="lay" data-layout="rack">rack</button>
+          </div>
+        </div>
         </div>
       </section>
 
@@ -485,7 +538,8 @@
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
-        <div class="row">
+        <div class="controls">
+        <div class="row transport g-play" data-group="play">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
@@ -494,7 +548,13 @@
           <button class="zoom-in" data-role="zoom-in" title="see less of the record, closer" hidden>+</button>
           <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
-        <div class="row chops" data-role="chops">
+        <div class="row modes" data-role="modes" hidden>
+          <button class="mkey on" data-mode="chop">chop</button>
+          <button class="mkey" data-mode="loop">loop</button>
+          <button class="mkey" data-mode="speed">speed</button>
+          <button class="mkey" data-mode="tune">tune</button>
+        </div>
+        <div class="row chops g-chop" data-role="chops">
           <span class="label">chop — press to loop the last beats; with hold, it stays</span>
           <button class="chop" data-beats="0.25" data-role="chop">¼</button>
           <button class="chop" data-beats="0.5" data-role="chop">½</button>
@@ -505,7 +565,7 @@
           <button class="chop" data-beats="16" data-role="chop">16</button>
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
         </div>
-        <div class="row loops" data-role="loops">
+        <div class="row loops g-loop" data-role="loops">
           <span class="label">loops — in and out at the head make one; a slot keeps it on the record</span>
           <button class="lin" data-role="loop-in" title="loop in, at the head">in</button>
           <button class="lout" data-role="loop-out" title="loop out, at the head — the loop is on">out</button>
@@ -515,6 +575,7 @@
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
         </div>
+        <div class="g-speed" data-group="speed">
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
           <button data-rpm="33">33</button>
@@ -525,7 +586,8 @@
           <button data-origin="33">33</button>
           <button data-origin="45" class="on">45</button>
         </div>
-        <div class="tuning" data-role="tuning" hidden>
+        </div>
+        <div class="tuning g-tune" data-role="tuning" hidden>
           <div class="row trim" data-role="trim">
             <span class="label">trim — a few percent either way, on top of the rate</span>
             <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
@@ -558,6 +620,14 @@
             <button class="stylus" data-role="stylus">stylus rides</button>
             <button class="hand" data-role="groove-hand">groove mirrored</button>
           </div>
+          <div class="row layout" data-role="layout">
+            <span class="label">layout — how the deck's controls sit</span>
+            <button class="lay on" data-layout="rows">rows</button>
+            <button class="lay" data-layout="modes">modes</button>
+            <button class="lay" data-layout="panel">panel</button>
+            <button class="lay" data-layout="rack">rack</button>
+          </div>
+        </div>
         </div>
       </section>
 

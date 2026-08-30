@@ -110,6 +110,7 @@ const HAND_KEY = 'syrup.groove-hand';
 const SLINKY_KEY = 'syrup.slinky';
 const RECORD_KEY = 'syrup.record';
 const VIEW_KEY = 'syrup.view';
+const LAYOUT_KEY = 'syrup.decklayout';
 
 class DeckUI {
   deck: DeckController | null = null;
@@ -391,6 +392,46 @@ class DeckUI {
     zin.addEventListener('click', () => this.rstrip.zoomBy(0.5));
     zout.addEventListener('click', () => this.rstrip.zoomBy(2));
     paintView();
+
+    // Layouts: rows (a stack), modes (four keys, one context row), panel
+    // (four boxes two by two), rack (platter left, controls right, on a
+    // desk). Kept per browser per deck; chosen in the tune menu.
+    const modesRow = q('.modes');
+    const setMode = (m: string): void => {
+      for (const k of ['chop', 'loop', 'speed', 'tune']) this.root.classList.toggle(`m-${k}`, k === m);
+      for (const b of this.root.querySelectorAll<HTMLButtonElement>('.mkey')) b.classList.toggle('on', b.dataset['mode'] === m);
+      if (this.root.dataset['layout'] === 'modes') {
+        tuning.hidden = m !== 'tune';
+        tuneBtn.classList.toggle('on', m === 'tune');
+      }
+    };
+    const setLayout = (l: string): void => {
+      this.root.dataset['layout'] = l;
+      modesRow.hidden = l !== 'modes';
+      for (const b of this.root.querySelectorAll<HTMLButtonElement>('.lay')) b.classList.toggle('on', b.dataset['layout'] === l);
+      if (l === 'modes') setMode(this.root.classList.contains('m-tune') ? 'tune' : this.root.classList.contains('m-loop') ? 'loop' : this.root.classList.contains('m-speed') ? 'speed' : 'chop');
+      try {
+        localStorage.setItem(`${LAYOUT_KEY}.${id}`, l);
+      } catch {
+        /* fine */
+      }
+    };
+    for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>('.mkey'))) {
+      b.addEventListener('click', () => setMode(b.dataset['mode'] ?? 'chop'));
+    }
+    for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>('.lay'))) {
+      b.addEventListener('click', () => setLayout(b.dataset['layout'] ?? 'rows'));
+    }
+    {
+      let l = 'rows';
+      try {
+        l = localStorage.getItem(`${LAYOUT_KEY}.${id}`) ?? 'rows';
+      } catch {
+        /* fine */
+      }
+      if (!['rows', 'modes', 'panel', 'rack'].includes(l)) l = 'rows';
+      setLayout(l);
+    }
 
     // Loops: in and out at the head make one and it is on; a slot keeps it
     // on the record (four per record, per browser); a kept slot toggles its

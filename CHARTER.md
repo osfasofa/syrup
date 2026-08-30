@@ -246,6 +246,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     the platter's hand — the same physics, by way of `Platter.handOn/handRate/handOff` — so the
     small platter and the strip are one instrument; a double tap puts the head; the lit loop's
     brackets drag and the slot keeps the change. The strip draws; it decides nothing about sound.
+31. **A deck has four layouts** (owner, 2026-08-30: "I like all of these — modes"). The same
+    controls, arranged four ways, chosen in the tune menu and kept per browser per deck: `rows`
+    (the stack), `modes` (four keys — chop, loop, speed, tune — and one context row under a fixed
+    transport, the phone's), `panel` (play, chop, loop and speed as four labelled boxes two by
+    two, the desk's), `rack` (the platter left and the controls right, on a desk; the stack on a
+    phone). A layout never adds or removes a control; it only decides where it sits.
 
 ## 7. Open questions
 
