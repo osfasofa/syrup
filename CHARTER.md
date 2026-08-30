@@ -34,8 +34,13 @@ workstation.
    are baked, never applied on playback. The cassette is the third transport and can itself be
    slowed, which is the second generation of the historical chain. The one record button is the only
    way sound enters a take. A refusal to record is never silent — the product names the reason.
-4. **A takes list.** Each take is a cassette region; rows carry play, share, export, delete, and the
-   take's sharing state: local · uploading · ghost · preview · full.
+4. **Marks and plates.** A *take* (on the cassette) or a *keep* (on the listener) is a mark: two
+   frames on a tape, free, undoable, still whatever the tape holds. A **plate** is a cut: the mark
+   rendered through the limiter, hashed, stored, immutable, with the speed it was cut at. Cutting
+   is the one transition. Marks live on their tape's card (play · cut · forget); plates live in
+   **the crate** — the one shelf: records, plates cut here, plates from the link — and only plates
+   go on a deck or to the link. A plate on its way from the link sits on the shelf as a ghost that
+   fills in: preview, then plate.
 5. **Sources:** the microphone (raw — voice processing requested off and the granted settings read
    back), browser-tab audio where the platform offers it, and a dropped file onto a platter.
 6. **Reverb**, off by default, labelled as the modern variant, applied to the monitor and the export
@@ -134,6 +139,10 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     is a *mark* over material already on tape (instant, then rendered on demand). One side at v1
     (the deck's 6-minute tape); a full side is said, and "new side" wipes it — sides as separate
     tapes wait on the platform's tape switching, which is newer than the pin.
+
+14. **One picker, everywhere** (2026-08-29). Lists of rows that each carried five buttons ate
+    the page (the owner's screenshot); the crate, the takes and the keeps are each a one-line
+    ◀ name ▶ with the chosen item's details and verbs beneath.
 
 ## 7. Open questions
 

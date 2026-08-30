@@ -17,16 +17,14 @@ import type { DeckController } from '@sk/audio/deck';
 import { BLOCK_FRAMES, XPORT } from '@sk/audio/tape-fmt.gen';
 import { deleteTakes, putTake, type TakeDoc } from '@sk/storage/db';
 import type { TakeGroup } from '../cassette/takes';
+import { Picker } from '../ui/picker';
 
 export interface ListenerHost {
   resume(): void;
   error(msg: string): void;
   fmtTime(frames: number, sr: number): string;
-  /** A kept take: hand it to the share pipeline. */
-  onKeep(g: TakeGroup, name: string, deck: DeckController): void;
-  shareLabel(g: TakeGroup): string;
-  /** Cut a kept take to a deck as a dub plate. */
-  cut(file: File, deck: 'a' | 'b'): void;
+  /** Cut a kept take: it becomes a plate in the crate. */
+  cut(g: TakeGroup, name: string, deck: DeckController): Promise<void>;
 }
 
 /** Seconds of history the strip shows. */
@@ -49,8 +47,7 @@ export class Listener {
   private readonly stripCx: CanvasRenderingContext2D;
   private readonly statusEl: HTMLElement;
   private readonly counterEl: HTMLElement;
-  private readonly keptEl: HTMLOListElement;
-  private readonly emptyEl: HTMLElement;
+  private readonly picker: Picker<TakeDoc>;
   private readonly sideBtn: HTMLButtonElement;
 
   constructor(
@@ -70,8 +67,7 @@ export class Listener {
     this.stripCx = cx;
     this.statusEl = q('.status');
     this.counterEl = q('.counter');
-    this.keptEl = q<HTMLOListElement>('.kept');
-    this.emptyEl = q('.kept-empty');
+    this.picker = new Picker<TakeDoc>(q('.kept'), (t) => t.id, 'nothing kept yet — it is all on tape; keep what was good, after the fact');
     this.sideBtn = q<HTMLButtonElement>('.side');
     this.peaks = new Float32Array(STRIP_RATE * 6 * 60);
     this.peakPos = new Float64Array(this.peaks.length);
@@ -159,9 +155,7 @@ export class Listener {
     this.keptIds.add(doc.id);
     this.saveKept();
     await this.refresh();
-    const i = this.kept.findIndex((k) => k.id === doc.id);
-    const g: TakeGroup = { track: 0, start, stop, layers: 1, tsMs: doc.tsMs, stock: doc.stock, ids: [doc.id] };
-    this.host.onKeep(g, `keep ${String(i + 1)}`, d);
+    this.picker.choose(doc.id);
   }
 
   async refresh(): Promise<void> {
@@ -183,42 +177,29 @@ export class Listener {
   private render(): void {
     const d = this.deck;
     if (!d) return;
-    this.keptEl.textContent = '';
-    this.emptyEl.hidden = this.kept.length > 0;
     const sr = d.tape.sampleRate;
-    this.kept.forEach((t, i) => {
-      const g = this.groupOf(t);
-      const li = document.createElement('li');
-      const name = document.createElement('span');
-      name.textContent = `keep ${String(i + 1)}`;
-      const meta = document.createElement('span');
-      meta.className = 'meta';
-      const share = this.host.shareLabel(g);
-      meta.textContent = `${this.host.fmtTime(t.stop - t.start, sr)}${share ? ` · ${share}` : ''}`;
-      const verbs = document.createElement('span');
-      verbs.className = 'verbs';
-      const mk = (label: string, fn: (b: HTMLButtonElement) => void): void => {
-        const b = document.createElement('button');
-        b.textContent = label;
-        b.addEventListener('click', () => fn(b));
-        verbs.appendChild(b);
-      };
-      mk(this.playing ? 'stop' : 'play', () => void this.play(t));
-      mk('export', (b) => void this.exportKeep(t, i, b));
-      mk('→ A', () => void this.toDeck(t, i, 'a'));
-      mk('→ B', () => void this.toDeck(t, i, 'b'));
-      mk('forget', () => void this.forget(t));
-      li.append(name, meta, verbs);
-      this.keptEl.appendChild(li);
-    });
-  }
-
-  /** Render a kept region through the limiter — the listener never seeks. */
-  private async fileOf(t: TakeDoc, i: number): Promise<File | null> {
-    const d = this.deck;
-    if (!d) return null;
-    const r = await d.exportWav(t.start, t.stop);
-    return new File([r.wav], `keep ${String(i + 1)}.wav`, { type: 'audio/wav' });
+    this.picker.set(
+      this.kept.map((t, i) => ({
+        value: t,
+        name: `keep ${String(i + 1)}`,
+        details: this.host.fmtTime(t.stop - t.start, sr),
+        verbs: [
+          { label: this.playing ? 'stop' : 'play', run: () => void this.play(t) },
+          {
+            label: 'cut',
+            run: (b) => {
+              b.disabled = true;
+              b.textContent = 'cutting…';
+              void this.host
+                .cut(this.groupOf(t), `keep ${String(i + 1)}`, d)
+                .catch((err: unknown) => this.host.error(err instanceof Error ? err.message : String(err)))
+                .finally(() => this.render());
+            },
+          },
+          { label: 'forget', run: () => void this.forget(t) },
+        ],
+      })),
+    );
   }
 
   private async play(t: TakeDoc): Promise<void> {
@@ -247,26 +228,6 @@ export class Listener {
     } catch (err) {
       this.host.error(err instanceof Error ? err.message : String(err));
     }
-  }
-
-  private async exportKeep(t: TakeDoc, i: number, btn: HTMLButtonElement): Promise<void> {
-    btn.disabled = true;
-    try {
-      const f = await this.fileOf(t, i);
-      if (!f) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(f);
-      a.download = `prometheizz ${f.name}`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  private async toDeck(t: TakeDoc, i: number, which: 'a' | 'b'): Promise<void> {
-    const f = await this.fileOf(t, i);
-    if (f) this.host.cut(f, which);
   }
 
   private async forget(t: TakeDoc): Promise<void> {

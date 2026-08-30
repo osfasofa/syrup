@@ -20,7 +20,10 @@ export interface TakeData {
   name: string;
   frames: number;
   rate: number;
-  stock: number;
+  /** rpm the plate was cut at. */
+  origin?: number;
+  /** The plate's identity: sha256 of the full file, known from the first entry. */
+  sha256?: string;
   preview: Pointer;
   previewRate: number;
 }

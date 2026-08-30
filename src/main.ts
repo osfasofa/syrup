@@ -10,10 +10,15 @@ import { bootDeck, claimPage, makeContext, releaseDeck } from './decks/boot';
 import { printFile } from './decks/print';
 import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
-import { Cassette, TAKE_DRAG } from './cassette/cassette';
+import { Cassette } from './cassette/cassette';
 import { Session } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
+import { Crate, crateKey, type CrateItem } from './plates/crate';
+import { cutPlate } from './plates/cut';
+import { deletePlate, type Plate } from './plates/store';
+import type { BankRecord } from './plates/bank';
+import { Picker } from './ui/picker';
 import type { TakeGroup } from './cassette/takes';
 import { Sources } from './input/sources';
 import { Crossfader } from './mixer/crossfader';
@@ -96,8 +101,6 @@ for (const which of ['a', 'b'] as const) {
 class DeckUI {
   deck: DeckController | null = null;
   readonly platter: Platter;
-  /** Set by the page: a take index dropped on this deck. */
-  onPlate: ((i: number) => void) | null = null;
   /** The record's own tempo, for chop lengths. The crate's records say; a drop is assumed 90. */
   bpm = 90;
   /** The platter's speed, rpm. */
@@ -199,28 +202,6 @@ class DeckUI {
       const f = e.dataTransfer?.files[0];
       if (f) void this.load(f);
     });
-    // A take dragged from the cassette lands anywhere on the card and becomes
-    // the record — a dub plate.
-    const isTake = (e: DragEvent): boolean => e.dataTransfer?.types.includes(TAKE_DRAG) === true;
-    for (const ev of ['dragenter', 'dragover'] as const) {
-      this.root.addEventListener(ev, (e) => {
-        if (!isTake(e)) return;
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-        this.root.classList.add('plate-over');
-      });
-    }
-    this.root.addEventListener('dragleave', (e) => {
-      if (!this.root.contains(e.relatedTarget as Node | null)) this.root.classList.remove('plate-over');
-    });
-    this.root.addEventListener('drop', (e) => {
-      if (!isTake(e)) return;
-      e.preventDefault();
-      this.root.classList.remove('plate-over');
-      const i = Number(e.dataTransfer?.getData(TAKE_DRAG));
-      if (Number.isFinite(i)) this.onPlate?.(i);
-    });
-
     this.motorBtn.addEventListener('click', () => {
       if (!this.deck || this.printing) return;
       resume();
@@ -345,44 +326,105 @@ class DeckUI {
     this.applyRecordLoop();
   }
 
-  /** The crate: a one-line picker — ◀ name ▶ and "put on". One record at a time. */
-  crate(records: BankRecord[]): void {
+  /** The crate: one picker over the whole shelf — records, plates cut here, plates from the link. */
+  crate(shelf: Crate, shareLabel: (sha: string) => string): void {
     const box = this.root.querySelector<HTMLElement>('.crate');
-    if (!box || records.length === 0) return;
-    const pick = box.querySelector<HTMLElement>('.pick');
-    const q = (sel: string): HTMLButtonElement => {
-      const e = box.querySelector<HTMLButtonElement>(sel);
-      if (!e || !pick) throw new Error(`crate is missing ${sel}`);
-      return e;
+    if (!box) return;
+    const picker = new Picker<CrateItem>(box, crateKey, 'the crate is empty');
+    const render = (): void => {
+      picker.set(
+        shelf.list().map((it) => {
+          const putOn = {
+            label: 'put on',
+            enabled: it.kind !== 'ghost',
+            run: (b: HTMLButtonElement) => {
+              b.disabled = true;
+              void shelf
+                .fileOf(it)
+                .then(async (f) => {
+                  if (!f) return;
+                  await this.load(f);
+                  this.bpm = it.kind === 'record' ? it.record.bpm : 90;
+                  this.setOrigin(it.kind === 'plate' ? it.plate.origin : 45);
+                })
+                .catch((err: unknown) => {
+                  errEl.textContent = err instanceof Error ? err.message : String(err);
+                })
+                .finally(render);
+            },
+          };
+          if (it.kind === 'record') {
+            return {
+              value: it,
+              name: it.record.name,
+              details: `record · ${it.record.seconds.toFixed(1)} s · ${String(it.record.bpm)} bpm`,
+              verbs: [putOn],
+            };
+          }
+          if (it.kind === 'plate') {
+            const p = it.plate;
+            const share = shareLabel(p.sha256);
+            return {
+              value: it,
+              name: p.name,
+              details: `${p.source === 'mine' ? 'cut here' : `from ${p.device}`} · ${fmtTime(p.frames, p.rate)} · ${String(p.origin)}${share ? ` · ${share}` : ''}`,
+              verbs: [
+                putOn,
+                {
+                  label: 'export',
+                  run: () => {
+                    void shelf.fileOf(it).then((f) => {
+                      if (!f) return;
+                      const a = document.createElement('a');
+                      a.href = URL.createObjectURL(f);
+                      a.download = `prometheizz ${p.name}.wav`;
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+                    });
+                  },
+                },
+                {
+                  label: 'forget',
+                  run: () => {
+                    void deletePlate(p.sha256).then(() => shelf.refresh());
+                  },
+                },
+              ],
+            };
+          }
+          const r = it.incoming;
+          const details =
+            r.state === 'ghost'
+              ? `from ${r.data.device} · on its way…`
+              : r.state === 'fetching'
+                ? `from ${r.data.device} · fetching the preview…`
+                : r.state === 'preview'
+                  ? `from ${r.data.device} · ${fmtTime(r.data.frames, r.data.rate)} · preview · plate on its way…`
+                  : r.state === 'corrupt'
+                    ? 'the file did not match its fingerprint'
+                    : 'could not be fetched';
+          return {
+            value: it,
+            name: r.data.name,
+            details,
+            verbs: [
+              putOn,
+              {
+                label: incoming.isPlaying ? 'stop' : 'preview',
+                enabled: r.previewBuffer !== null,
+                run: () => {
+                  resume();
+                  incoming.playPreview(r);
+                  render();
+                },
+              },
+            ],
+          };
+        }),
+      );
     };
-    let i = 0;
-    const show = (): void => {
-      const r = records[i];
-      if (!r || !pick) return;
-      pick.textContent = r.name;
-      pick.title = `${String(r.bpm)} bpm · ${String(r.bars)} bars · ${String(i + 1)}/${String(records.length)}`;
-    };
-    q('.prev').addEventListener('click', () => {
-      i = (i + records.length - 1) % records.length;
-      show();
-    });
-    q('.next').addEventListener('click', () => {
-      i = (i + 1) % records.length;
-      show();
-    });
-    q('.put').addEventListener('click', () => {
-      const r = records[i];
-      if (!r) return;
-      void (async () => {
-        const res = await fetch(r.file);
-        if (!res.ok) throw new Error(`${r.name}: HTTP ${String(res.status)}`);
-        await this.load(new File([await res.blob()], `${r.id}.wav`, { type: 'audio/wav' }));
-        this.bpm = r.bpm;
-      })().catch((err: unknown) => {
-        errEl.textContent = err instanceof Error ? err.message : String(err);
-      });
-    });
-    show();
+    shelf.onChange(render);
+    render();
   }
 
   /** Read the record's waveform for the groove: one render, once per record. */
@@ -528,34 +570,27 @@ class DeckUI {
 
 const uiA = new DeckUI('deck-a');
 const uiB = new DeckUI('deck-b');
-/** Cut take `i` from the cassette onto a deck — the dub plate. */
-function cutPlate(i: number, which: 'a' | 'b'): void {
-  const ui = which === 'a' ? uiA : uiB;
-  void cassette
-    .plate(i)
-    .then((f) => (f ? ui.put(f) : undefined))
-    .catch((err: unknown) => {
-      errEl.textContent = err instanceof Error ? err.message : String(err);
-    });
-}
-
-// ------------------------------------------------------------------ the link
+// ------------------------------------------------------------------ the crate and the link
 //
-// One spool per session; the link is the key. Takes go up as they land:
-// preview first, the plate behind it. Whoever holds the link sees them fill
-// in. Nothing here blocks the instrument — a failed upload is a label on the
-// row, never a stall.
+// One spool per session; the link is the key. Plates go up as they are
+// cut: preview first, the plate behind it. Whoever holds the link sees
+// them fill in on their own crate. Nothing here blocks the instrument — a
+// failed upload is a label on the plate, never a stall.
 
 let session: Session | null = null;
-const keyOf = (g: TakeGroup): string => `${String(g.start)}-${String(g.stop)}`;
-const pipeline = new SharePipeline(ctx, () => session, () => {
-  cassette.repaint();
-  listener.repaint();
-});
-const incoming = new Incoming(ctx, () => renderIncoming());
+const crate = new Crate();
+const pipeline = new SharePipeline(ctx, () => session, () => crate.refresh());
+const incoming = new Incoming(
+  ctx,
+  (sha) => crate.has(sha),
+  () => {
+    crate.setGhosts(incoming.list());
+    if (incoming.list().some((r) => r.state === 'full' && r.plate)) void crate.refresh();
+  },
+);
 
-function shareLabel(g: TakeGroup, prefix = ''): string {
-  const st = pipeline.stateOf(prefix + keyOf(g));
+function shareLabel(sha: string): string {
+  const st = pipeline.stateOf(sha);
   switch (st.s) {
     case 'local':
       return '';
@@ -572,17 +607,21 @@ function shareLabel(g: TakeGroup, prefix = ''): string {
   }
 }
 
+/** A mark on a tape becomes a plate: cut, shelved, and sent to the link. */
+async function cutMark(g: TakeGroup, name: string, deck: DeckController): Promise<void> {
+  const device = session?.device ?? 'here';
+  const plate: Plate = await cutPlate(deck, g, `${name} · ${device}`, device);
+  await crate.refresh();
+  pipeline.share(plate);
+}
+
 const cassette = new Cassette(el('cassette'), {
   resume,
   fmtTime,
   error: (m) => {
     errEl.textContent = m;
   },
-  cut: cutPlate,
-  onTake: (i, g) => {
-    if (cassette.deck) pipeline.share(keyOf(g), g, `take ${String(i + 1)} from ${session?.device ?? 'here'}`, cassette.deck);
-  },
-  shareLabel,
+  cut: cutMark,
 });
 
 // The listener hears what the cassette hears: the mix and the inputs, on
@@ -599,61 +638,13 @@ const listener = new Listener(el('listener'), ctx, analyser, {
   error: (m) => {
     errEl.textContent = m;
   },
-  onKeep: (g, name, deck) => pipeline.share(`listen-${keyOf(g)}`, g, `${name} from ${session?.device ?? 'here'}`, deck),
-  shareLabel: (g) => shareLabel(g, 'listen-'),
-  cut: (file, which) => void (which === 'a' ? uiA : uiB).put(file),
+  cut: cutMark,
 });
 // The listener rolls from the first touch — the gesture that starts audio.
 document.addEventListener('pointerdown', () => listener.roll(), { passive: true });
 
 const linkStatus = el('link-status');
 const notesEl = el<HTMLOListElement>('notes');
-const incomingEl = el<HTMLOListElement>('incoming');
-
-function renderIncoming(): void {
-  incomingEl.textContent = '';
-  for (const row of incoming.list()) {
-    const li = document.createElement('li');
-    li.className = row.state === 'full' ? 'full' : row.state === 'ghost' || row.state === 'fetching' ? 'ghost' : '';
-    const name = document.createElement('span');
-    name.textContent = row.data.name;
-    const meta = document.createElement('span');
-    meta.className = 'meta';
-    meta.textContent =
-      row.state === 'ghost'
-        ? 'on its way…'
-        : row.state === 'fetching'
-          ? 'fetching the preview…'
-          : row.state === 'preview'
-            ? `${fmtTime(row.data.frames, row.data.rate)} · preview · plate on its way…`
-            : row.state === 'full'
-              ? `${fmtTime(row.data.frames, row.data.rate)} · plate`
-              : row.state === 'corrupt'
-                ? 'the file did not match its fingerprint'
-                : 'could not be fetched';
-    const verbs = document.createElement('span');
-    verbs.className = 'verbs';
-    const mk = (label: string, fn: () => void, enabled = true): void => {
-      const b = document.createElement('button');
-      b.textContent = label;
-      b.disabled = !enabled;
-      b.addEventListener('click', fn);
-      verbs.appendChild(b);
-    };
-    mk(incoming.isPlaying ? 'stop' : 'preview', () => {
-      resume();
-      incoming.playPreview(row);
-      renderIncoming();
-    }, row.previewBuffer !== null);
-    for (const which of ['a', 'b'] as const) {
-      mk(`→ ${which.toUpperCase()}`, () => {
-        if (row.plate) void (which === 'a' ? uiA : uiB).put(row.plate);
-      }, row.plate !== null);
-    }
-    li.append(name, meta, verbs);
-    incomingEl.appendChild(li);
-  }
-}
 
 function renderNotes(): void {
   if (!session) return;
@@ -714,8 +705,6 @@ Session.start()
   .catch((err: unknown) => {
     linkStatus.textContent = `no link: ${err instanceof Error ? err.message : String(err)}`;
   });
-uiA.onPlate = (i) => cutPlate(i, 'a');
-uiB.onPlate = (i) => cutPlate(i, 'b');
 
 // ------------------------------------------------------------------ sources
 
@@ -756,22 +745,15 @@ tabBtn.addEventListener('click', () => {
     });
 });
 
-interface BankRecord {
-  id: string;
-  name: string;
-  file: string;
-  bpm: number;
-  bars: number;
-  seconds: number;
-}
-
-// The crate is optional: a build without the bank still runs, with drops only.
+// The shelf: the factory records (optional — a build without the bank still
+// runs), then whatever plates are stored here, then what the link brings.
+uiA.crate(crate, shareLabel);
+uiB.crate(crate, shareLabel);
+void crate.refresh();
 void fetch('/bank/bank.json')
   .then((r) => (r.ok ? (r.json() as Promise<{ records: BankRecord[] }>) : null))
   .then((bank) => {
-    if (!bank) return;
-    uiA.crate(bank.records);
-    uiB.crate(bank.records);
+    if (bank) crate.setRecords(bank.records);
   })
   .catch(() => undefined);
 
@@ -856,6 +838,7 @@ declare global {
       session: () => Session | null;
       pipeline: SharePipeline;
       incoming: Incoming;
+      crate: Crate;
       booted: Promise<void>;
     };
   }
@@ -872,5 +855,6 @@ window.__syrup = {
   session: () => session,
   pipeline,
   incoming,
+  crate,
   booted: bootAll,
 };

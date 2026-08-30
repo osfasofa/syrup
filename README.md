@@ -49,7 +49,7 @@ same spool should degrade sanely on them:
 
 | kind | data | meaning |
 |---|---|---|
-| `take` | `{device, name, frames, rate, stock, preview:{url, sha256, bytes}, previewRate}` | a take, with its low-fidelity preview |
+| `take` | `{device, name, frames, rate, origin, sha256, preview:{url, sha256, bytes}, previewRate}` | a plate, with its low-fidelity preview; `sha256` is the plate's identity |
 | `take:wav` | `{device, wav:{url, sha256, bytes}}`, `parent` = the take | the full-fidelity file, arriving later |
 | `note` | body text, `{device}` | shout-outs |
 

@@ -11,27 +11,22 @@ import type { DeckController } from '@sk/audio/deck';
 import { BLOCK_FRAMES, XPORT } from '@sk/audio/tape-fmt.gen';
 import { deleteTakes } from '@sk/storage/db';
 import { groupTakes, nextFreeFrame, STOCK_NAMES, type TakeGroup } from './takes';
+import { Picker } from '../ui/picker';
 
 export interface CassetteHost {
   resume(): void;
   error(msg: string): void;
   fmtTime(frames: number, sr: number): string;
-  /** Cut take `i` to a deck as a dub plate. */
-  cut(i: number, deck: 'a' | 'b'): void;
-  /** A new take has landed on the tape (its group index). */
-  onTake?(i: number, g: TakeGroup): void;
-  /** The share state of take group `g`, as a short label, or '' for none. */
-  shareLabel?(g: TakeGroup): string;
+  /** Cut a take: it becomes a plate in the crate. */
+  cut(g: TakeGroup, name: string, deck: DeckController): Promise<void>;
 }
-
-/** The drag type a take row carries to a deck. */
-export const TAKE_DRAG = 'application/x-syrup-take';
 
 export class Cassette {
   deck: DeckController | null = null;
   private groups: TakeGroup[] = [];
   private rate = 1;
   private wasRecording = false;
+  private wasRolling = false;
   private announced = false;
   private playingTo = -1; // frame at which a take's playback stops
   /** Loop the take that is playing — the dub-tape mode. */
@@ -42,8 +37,7 @@ export class Cassette {
   private readonly statusEl: HTMLElement;
   private readonly counterEl: HTMLElement;
   private readonly meterEl: HTMLElement;
-  private readonly takesEl: HTMLOListElement;
-  private readonly emptyEl: HTMLElement;
+  private readonly picker: Picker<TakeGroup>;
   private readonly stockSel: HTMLSelectElement;
   private readonly rateBtns: HTMLButtonElement[];
 
@@ -58,8 +52,7 @@ export class Cassette {
     this.statusEl = q('.status');
     this.counterEl = q('.counter');
     this.meterEl = q('.meter');
-    this.takesEl = q<HTMLOListElement>('.takes');
-    this.emptyEl = q('.empty');
+    this.picker = new Picker<TakeGroup>(q('.takes'), (g) => `${String(g.start)}-${String(g.stop)}`, 'no takes yet — the mix is recorded here, grime and all');
     this.stockSel = q<HTMLSelectElement>('.stock');
     this.rateBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-rate]'));
 
@@ -159,12 +152,12 @@ export class Cassette {
     const before = new Set(this.groups.map((g) => `${String(g.start)}-${String(g.stop)}`));
     this.groups = groupTakes(await d.listTakes());
     this.render();
-    // New groups (not seen before this refresh) are announced once.
+    // A take that just landed is the one you want under your thumb.
     if (this.announced) {
-      this.groups.forEach((g, i) => {
+      for (const g of this.groups) {
         const k = `${String(g.start)}-${String(g.stop)}`;
-        if (!before.has(k)) this.host.onTake?.(i, g);
-      });
+        if (!before.has(k)) this.picker.choose(k);
+      }
     }
     this.announced = true;
   }
@@ -181,50 +174,34 @@ export class Cassette {
   private render(): void {
     const d = this.deck;
     if (!d) return;
-    this.takesEl.textContent = '';
-    this.emptyEl.hidden = this.groups.length > 0;
     const sr = d.tape.sampleRate;
-    this.groups.forEach((g, i) => {
-      const li = document.createElement('li');
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = `take ${String(i + 1)}`;
-      const meta = document.createElement('span');
-      meta.className = 'meta';
-      const share = this.host.shareLabel?.(g) ?? '';
-      meta.textContent = `${this.host.fmtTime(g.stop - g.start, sr)} · ${STOCK_NAMES[g.stock] ?? '?'}${g.layers > 1 ? ` · ${String(g.layers)} layers` : ''}${share ? ` · ${share}` : ''}`;
-      const verbs = document.createElement('span');
-      verbs.className = 'verbs';
-      const mk = (label: string, fn: (btn: HTMLButtonElement) => void): HTMLButtonElement => {
-        const b = document.createElement('button');
-        b.textContent = label;
-        b.addEventListener('click', () => fn(b));
-        verbs.appendChild(b);
-        return b;
-      };
-      mk('play', () => this.playTake(g));
-      mk('export', (b) => void this.exportTake(g, i, b));
-      mk('delete', () => void this.deleteTake(g));
-      // Cut to a deck: the buttons for a thumb, the drag for a mouse.
-      const cut = document.createElement('span');
-      cut.className = 'cut-to';
-      cut.title = 'cut this take to a deck as a dub plate — or drag the row onto one';
-      for (const which of ['a', 'b'] as const) {
-        const b = document.createElement('button');
-        b.textContent = `→ ${which.toUpperCase()}`;
-        b.addEventListener('click', () => this.host.cut(i, which));
-        cut.appendChild(b);
-      }
-      li.draggable = true;
-      li.addEventListener('dragstart', (e) => {
-        e.dataTransfer?.setData(TAKE_DRAG, String(i));
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy';
-        li.classList.add('dragging');
-      });
-      li.addEventListener('dragend', () => li.classList.remove('dragging'));
-      li.append(name, meta, verbs, cut);
-      this.takesEl.appendChild(li);
-    });
+    this.picker.set(
+      this.groups.map((g, i) => ({
+        value: g,
+        name: `take ${String(i + 1)}`,
+        details: `${this.host.fmtTime(g.stop - g.start, sr)} · ${STOCK_NAMES[g.stock] ?? '?'}${g.layers > 1 ? ` · ${String(g.layers)} layers` : ''}`,
+        verbs: [
+          { label: this.playingGroup === g && this.isRolling() ? 'stop' : 'play', run: () => this.playTake(g) },
+          {
+            label: 'cut',
+            run: (b) => {
+              b.disabled = true;
+              b.textContent = 'cutting…';
+              void this.host
+                .cut(g, `take ${String(i + 1)}`, d)
+                .catch((err: unknown) => this.host.error(err instanceof Error ? err.message : String(err)))
+                .finally(() => this.render());
+            },
+          },
+          { label: 'forget', run: () => void this.deleteTake(g) },
+        ],
+      })),
+    );
+  }
+
+  private isRolling(): boolean {
+    const st = this.deck?.status().state;
+    return st === XPORT.ROLLING || st === XPORT.SPINUP;
   }
 
   /** The take that is playing cycles when loop is lit; runs to its end otherwise. */
@@ -245,46 +222,17 @@ export class Cassette {
     const d = this.deck;
     if (!d || this.isRecording()) return;
     this.host.resume();
+    if (this.playingGroup === g && this.isRolling()) {
+      d.stop();
+      this.render();
+      return;
+    }
     d.stop();
     d.seek(g.start);
     d.speed(this.rate);
     this.playingGroup = g;
     this.applyLoop();
     d.play();
-  }
-
-  private async exportTake(g: TakeGroup, i: number, btn: HTMLButtonElement): Promise<void> {
-    const d = this.deck;
-    if (!d) return;
-    btn.disabled = true;
-    btn.textContent = 'rendering…';
-    try {
-      const r = await d.exportWav(g.start, g.stop);
-      const blob = new Blob([r.wav], { type: 'audio/wav' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `prometheizz take ${String(i + 1)}.wav`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
-      this.statusEl.textContent = r.reduced ? 'exported — the limiter touched it' : 'exported — bit-clean';
-    } catch (err) {
-      this.host.error(err instanceof Error ? err.message : String(err));
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'export';
-    }
-  }
-
-  /**
-   * Render take `i` through the limiter as a file — the acetate. The name is
-   * what the deck will show.
-   */
-  async plate(i: number): Promise<File | null> {
-    const d = this.deck;
-    const g = this.groups[i];
-    if (!d || !g) return null;
-    const r = await d.exportWav(g.start, g.stop);
-    return new File([r.wav], `dub plate ${String(i + 1)}.wav`, { type: 'audio/wav' });
   }
 
   private async deleteTake(g: TakeGroup): Promise<void> {
@@ -326,6 +274,10 @@ export class Cassette {
     if (this.wasRecording && !s.recording) {
       setTimeout(() => void this.refresh(), 300);
       setTimeout(() => void this.refresh(), 1500);
+    }
+    if (rolling !== this.wasRolling) {
+      this.wasRolling = rolling;
+      this.render();
     }
     this.wasRecording = s.recording;
   }

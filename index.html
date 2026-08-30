@@ -136,12 +136,14 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .crate { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 0.35rem; align-items: center; }
-      .crate .label { color: var(--dim); font-size: 0.7rem; }
-      .crate button { min-height: 34px; padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--dim); }
-      .crate .put { color: var(--ink); }
-      .crate .pick { text-align: center; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .crate[hidden] { display: none; }
+      .picker { display: grid; grid-template-columns: auto 1fr auto; gap: 0.3rem 0.4rem; align-items: center; }
+      .picker .label { grid-column: 1 / -1; color: var(--dim); font-size: 0.7rem; text-align: center; }
+      .picker .prev, .picker .next { min-height: 34px; padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--dim); }
+      .picker .pick { text-align: center; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .picker .pick-details { grid-column: 1 / -1; text-align: center; color: var(--dim); font-size: 0.7rem; min-height: 1em; }
+      .picker .pick-verbs { grid-column: 1 / -1; display: flex; justify-content: center; gap: 0.3rem; flex-wrap: wrap; }
+      .picker .pick-verbs button { min-height: 32px; padding: 0.2rem 0.6rem; font-size: 0.74rem; }
+      .picker .pick-verbs button:first-child { color: var(--ink); }
       .chops { gap: 0.3rem; }
       .trim { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
       .trim .label { grid-column: 1 / -1; }
@@ -259,12 +261,13 @@
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
-        <div class="crate" data-role="bank">
-          <span class="label">the crate</span>
-          <button class="prev" aria-label="previous record">◀</button>
+        <div class="crate picker" data-role="bank">
+          <span class="label">the crate — records, plates cut here, plates from the link</span>
+          <button class="prev" aria-label="previous">◀</button>
           <span class="pick" aria-live="polite">crate</span>
-          <button class="next" aria-label="next record">▶</button>
-          <button class="put" title="put this record on the deck">put on</button>
+          <button class="next" aria-label="next">▶</button>
+          <span class="pick-details"></span>
+          <span class="pick-verbs"></span>
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
@@ -312,8 +315,14 @@
           <button class="keep" data-secs="60">60 s</button>
           <button class="side" hidden>new side</button>
         </div>
-        <ol class="kept"></ol>
-        <div class="kept-empty">always recording the mix and the inputs. nothing is lost — keep what was good, after the fact.</div>
+        <div class="kept picker">
+          <span class="label">kept — cut one to make a plate</span>
+          <button class="prev" aria-label="previous">◀</button>
+          <span class="pick" aria-live="polite"></span>
+          <button class="next" aria-label="next">▶</button>
+          <span class="pick-details"></span>
+          <span class="pick-verbs"></span>
+        </div>
       </section>
 
       <section class="fader" id="xfade" data-role="crossfader">
@@ -334,12 +343,13 @@
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
-        <div class="crate" data-role="bank">
-          <span class="label">the crate</span>
-          <button class="prev" aria-label="previous record">◀</button>
+        <div class="crate picker" data-role="bank">
+          <span class="label">the crate — records, plates cut here, plates from the link</span>
+          <button class="prev" aria-label="previous">◀</button>
           <span class="pick" aria-live="polite">crate</span>
-          <button class="next" aria-label="next record">▶</button>
-          <button class="put" title="put this record on the deck">put on</button>
+          <button class="next" aria-label="next">▶</button>
+          <span class="pick-details"></span>
+          <span class="pick-verbs"></span>
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
@@ -407,15 +417,20 @@
           <button id="hear" data-role="monitor" title="hear the mic and tab audio through the speakers — they record either way">hear</button>
           <span class="note" id="source-note"></span>
         </div>
-        <ol class="takes"></ol>
-        <div class="empty">no takes yet — the mix is recorded here, cassette grime and all</div>
+        <div class="takes picker">
+          <span class="label">takes on this side — cut one to make a plate</span>
+          <button class="prev" aria-label="previous">◀</button>
+          <span class="pick" aria-live="polite"></span>
+          <button class="next" aria-label="next">▶</button>
+          <span class="pick-details"></span>
+          <span class="pick-verbs"></span>
+        </div>
         <div class="link" data-role="link">
           <span class="label">the link — takes go to whoever holds it</span>
           <button id="share" title="copy the session link">copy the link</button>
           <span id="link-status" class="note"></span>
           <input id="note" type="text" placeholder="shout-out" maxlength="120" aria-label="shout-out" />
         </div>
-        <ol class="incoming" id="incoming"></ol>
         <ol class="notes" id="notes"></ol>
         <p class="fine">a shared take is a public file at an unguessable address. the relay sees sizes and timing, never sound.</p>
       </section>
