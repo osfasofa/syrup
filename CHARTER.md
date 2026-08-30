@@ -168,7 +168,8 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 18. **A phone shows one card at a time** (owner, 2026-08-29). Below 62rem the stage is a strip of
     pages, one card each, with a bottom bar naming them; a swipe on a card's header turns the page
     (never a swipe on an instrument — a platter under a finger is a platter). The tiling above is
-    the desk's; a phone has no room to arrange, so `arrange` does nothing there. On a desk the
+    the desk's; a phone has no room to arrange, so `arrange` is not offered there. The footer
+    (the link, the notes) is the last page, `link`, so nothing sits under the bar. On a desk the
     surface takes the whole width, the discs growing with it.
 19. **The crate has a player, not a deck** (owner, 2026-08-29). The chosen plate's waveform on a
     strip, a head across it, play and stop, stereo out to the speakers. No record button, no

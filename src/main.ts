@@ -880,6 +880,8 @@ const narrowQuery = matchMedia('(max-width: 61.99rem)');
 let forcePaged: boolean | null = null;
 const narrow = { get matches(): boolean { return forcePaged ?? narrowQuery.matches; } };
 let page = 0;
+const main = document.querySelector<HTMLElement>('main') ?? document.body;
+const footer = document.querySelector<HTMLElement>('main > footer') ?? document.createElement('footer');
 
 function paintStage(): void {
   const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id));
@@ -899,20 +901,27 @@ function paintStage(): void {
       const c = cards.get(id);
       if (c) strip.appendChild(c);
     }
+    // The footer (the link, the notes) is the last page on a phone: it
+    // cannot sit under the bar, and it is not a card anyone arranges.
+    strip.appendChild(footer);
     stage.appendChild(strip);
     const bar = el('pager');
     bar.textContent = '';
-    page = Math.min(page, Math.max(0, shown.length - 1));
-    shown.forEach((id, i) => {
+    const names = [...shown.map((id) => CARD_NAMES[id] ?? id), 'link'];
+    page = Math.min(page, names.length - 1);
+    names.forEach((name, i) => {
       const b = document.createElement('button');
-      b.textContent = CARD_NAMES[id] ?? id;
+      b.textContent = name;
       b.classList.toggle('on', i === page);
       b.addEventListener('click', () => goPage(i));
       bar.appendChild(b);
     });
     strip.style.transform = `translateX(${String(-page * 100)}%)`;
-  } else if (shown.length > 0) renderLayout(stage, tree, cards);
-  else stage.textContent = '';
+  } else {
+    if (footer.parentElement !== main) main.appendChild(footer);
+    if (shown.length > 0) renderLayout(stage, tree, cards);
+    else stage.textContent = '';
+  }
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
     if (layout.hidden.includes(id)) card.remove();
@@ -946,8 +955,8 @@ function removeFromTree(tree: LayoutState['tree'], id: string): LayoutState['tre
 }
 
 function goPage(i: number): void {
-  const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id));
-  page = Math.max(0, Math.min(shown.length - 1, i));
+  const pages = stage.querySelector('.pages')?.children.length ?? 1;
+  page = Math.max(0, Math.min(pages - 1, i));
   const strip = stage.querySelector<HTMLElement>('.pages');
   if (strip) strip.style.transform = `translateX(${String(-page * 100)}%)`;
   el('pager')
