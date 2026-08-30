@@ -254,6 +254,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     transport, the phone's), `panel` (play, chop, loop and speed as four labelled boxes two by
     two, the desk's), `rack` (the platter left and the controls right, on a desk; the stack on a
     phone). A layout never adds or removes a control; it only decides where it sits.
+32. **A deck cuts plates too** (owner, 2026-08-30: "the plates we cut should be in the crate").
+    `cut` on the deck makes a new plate in the crate from what is on the deck — the lit loop, or
+    the whole record — at the record's own cut speed, on the deck's track. It is a copy: the deck
+    keeps playing what it has, and the crate holds the plate to put on any deck later, where its
+    own loops are kept under its own key. Putting a plate on a deck (`put on A/B`, a drag) never
+    cuts; cutting never changes what is on the deck. Edit on the deck, cut when it is good.
 33. **The blob store is private, and sharing works with that** (found 2026-08-30). The store was
     attached as a private store, so nothing in it has a public URL — the S4 design's
     "public at an unguessable address" was never true, and the legacy client-token upload flow
@@ -263,12 +269,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     from the session. The link stays the only key; the bytes are still verified against the
     pointer's sha256; the honesty line reads "a private store; the link is the only key".
     A reload no longer loses a share: plates without a URL re-queue when the link comes up.
-32. **A deck cuts plates too** (owner, 2026-08-30: "the plates we cut should be in the crate").
-    `cut` on the deck makes a new plate in the crate from what is on the deck — the lit loop, or
-    the whole record — at the record's own cut speed, on the deck's track. It is a copy: the deck
-    keeps playing what it has, and the crate holds the plate to put on any deck later, where its
-    own loops are kept under its own key. Putting a plate on a deck (`put on A/B`, a drag) never
-    cuts; cutting never changes what is on the deck. Edit on the deck, cut when it is good.
+34. **Names and presence** (owner, 2026-08-30). A device may name itself (the footer's box, kept
+    per browser); the name rides on takes, notes and cut plates in place of the hex id, and
+    presence rides the spool's awareness — ephemeral by the SDK's design (a quiet writer expires
+    in ~30 s, never persisted), encrypted like the rest of the link. No accounts: a name is
+    self-declared, per browser, and only as trustworthy as the person holding the link.
+35. **The tape travels with the plate** (owner, 2026-08-30). A plate that goes out on the link
+    carries its four kept loops (frames from its start), and a cut carries the marks that fit
+    inside its region, re-based. An arriving plate brings the sender's tape — unless this device
+    already taped that record, in which case its own marks stand. Local tape always wins.
 
 ## 7. Open questions
 

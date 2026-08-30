@@ -28,6 +28,8 @@ export interface TakeData {
   sha256?: string;
   preview: Pointer;
   previewRate: number;
+  /** The record's tape: up to four kept loops, frames from the start. */
+  loops?: ({ in: number; out: number } | null)[];
 }
 
 export interface WavData {

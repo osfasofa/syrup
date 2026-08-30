@@ -7,6 +7,7 @@ import type { Entry } from 'spools';
 import { Session, type Pointer, type TakeData } from '../spool/session';
 import { sha256 } from './sha';
 import { putPlate, type Plate } from '../plates/store';
+import { hasMarks, saveMarks } from '../plates/tape-marks';
 
 export type IncomingState = 'ghost' | 'fetching' | 'preview' | 'full' | 'corrupt' | 'unreachable';
 
@@ -126,6 +127,9 @@ export class Incoming {
       preview: { ...row.data.preview, rate: row.data.previewRate },
     };
     await putPlate(plate, new Blob([got], { type: 'audio/wav' }));
+    // The sender's tape comes with the record — unless this device already
+    // taped it, in which case its own marks stand.
+    if (row.data.loops && !hasMarks(`p:${p.sha256}`)) saveMarks(`p:${p.sha256}`, row.data.loops);
     row.plate = plate;
     row.state = 'full';
     this.onChange();

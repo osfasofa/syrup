@@ -3,6 +3,7 @@
 // are confirmed at the URL, so a link never points at nothing. One plate at
 // a time; a failure is a state the crate shows, not a silence.
 import { encodePreview, PREVIEW_DECIMATE } from './preview';
+import { loadMarks } from '../plates/tape-marks';
 import { sha256 } from './sha';
 import { NoStoreError, putBlob } from './upload';
 import type { Session } from '../spool/session';
@@ -106,6 +107,7 @@ export class SharePipeline {
         sha256: plate.sha256,
         preview: { url: up1.url, sha256: previewSha, bytes: up1.bytes },
         previewRate,
+        loops: loadMarks(`p:${plate.sha256}`) ?? undefined,
       });
       await updatePlate(plate.sha256, { preview: { url: up1.url, sha256: previewSha, bytes: up1.bytes, rate: previewRate } });
       this.set(job, { s: 'preview' });

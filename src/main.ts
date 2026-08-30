@@ -16,6 +16,7 @@ import { Session, deviceName, setDeviceName } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
+import { loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
 import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate } from './plates/store';
 import type { BankRecord } from './plates/bank';
@@ -507,7 +508,12 @@ class DeckUI {
       const r = this.region ?? { in: clip.start, out: clip.stop };
       const what = this.region ? (this.loopOn >= 0 ? `loop ${String(this.loopOn + 1)}` : 'loop') : 'whole';
       cutBtn.disabled = true;
-      void this.onCut(d, { start: r.in, stop: r.out }, `${this.recordName} · ${what}`, this.origin)
+      // The tape travels with the cut: marks that fit inside the region,
+      // re-based to its start.
+      const marks: LoopMarks = this.loops.map((l) =>
+        l && l.in >= r.in && l.out <= r.out ? { in: l.in - r.in, out: l.out - r.in } : null,
+      );
+      void this.onCut(d, { start: r.in, stop: r.out }, `${this.recordName} · ${what}`, this.origin, marks)
         .catch((err: unknown) => {
           errEl.textContent = err instanceof Error ? err.message : String(err);
         })
@@ -696,7 +702,9 @@ class DeckUI {
   /** A shelf item dropped on the card (set by the page). */
   onShelfDrop: ((key: string) => void) | null = null;
   /** Cut a plate from this deck (set by the page): the region, a name, the record's cut speed. */
-  onCut: ((deck: DeckController, region: { start: number; stop: number }, name: string, origin: number) => Promise<void>) | null = null;
+  onCut:
+    | ((deck: DeckController, region: { start: number; stop: number }, name: string, origin: number, marks: LoopMarks) => Promise<void>)
+    | null = null;
   /** The record's name, for a cut's. */
   private recordName = 'record';
 
@@ -860,40 +868,22 @@ class DeckUI {
     return this.region ?? { in: clip.start, out: clip.stop };
   }
 
-  private loopsKey(): string | null {
-    return this.recordKey ? `syrup.loops.${this.recordKey}` : null;
-  }
-
   private saveLoops(): void {
-    const k = this.loopsKey();
     const clip = this.deck?.tape.clips[0]?.[0];
-    if (!k || !clip) return;
-    try {
-      localStorage.setItem(k, JSON.stringify(this.loops.map((l) => (l ? { in: l.in - clip.start, out: l.out - clip.start } : null))));
-    } catch {
-      /* fine */
-    }
+    if (!this.recordKey || !clip) return;
+    saveMarks(this.recordKey, this.loops.map((l) => (l ? { in: l.in - clip.start, out: l.out - clip.start } : null)));
   }
 
   private loadLoops(): void {
     this.loops = [null, null, null, null];
     this.loopOn = -1;
     this.pendingIn = null;
-    const k = this.loopsKey();
     const clip = this.deck?.tape.clips[0]?.[0];
-    if (k && clip) {
-      try {
-        const raw = JSON.parse(localStorage.getItem(k) ?? 'null') as ({ in: number; out: number } | null)[] | null;
-        if (Array.isArray(raw)) {
-          for (let i = 0; i < 4; i += 1) {
-            const l = raw[i];
-            if (l && Number.isFinite(l.in) && Number.isFinite(l.out) && l.out > l.in) {
-              this.loops[i] = { in: clip.start + Math.max(0, l.in), out: clip.start + Math.min(clip.stop - clip.start, l.out) };
-            }
-          }
-        }
-      } catch {
-        /* fine */
+    const raw = this.recordKey && clip ? loadMarks(this.recordKey) : null;
+    if (raw && clip) {
+      for (let i = 0; i < 4; i += 1) {
+        const l = raw[i];
+        if (l) this.loops[i] = { in: clip.start + Math.max(0, l.in), out: clip.start + Math.min(clip.stop - clip.start, l.out) };
       }
     }
     this.paintLoops();
@@ -1150,9 +1140,10 @@ function shareLabel(sha: string): string {
 
 /** A mark on a tape becomes a plate: cut, shelved, and sent to the link. */
 /** A cut from a deck: the record is on track 1, at the record's own speed. */
-async function cutDeck(deck: DeckController, region: { start: number; stop: number }, name: string, origin: number): Promise<void> {
+async function cutDeck(deck: DeckController, region: { start: number; stop: number }, name: string, origin: number, marks: LoopMarks): Promise<void> {
   const device = session?.device ?? 'here';
   const plate: Plate = await cutPlate(deck, region, `${name} · ${session?.who ?? 'here'}`, device, origin, 0b0001);
+  if (marks.some((m) => m !== null)) saveMarks(`p:${plate.sha256}`, marks);
   await crate.refresh();
   cratePicker.choose(`p:${plate.sha256}`);
   pipeline.share(plate);

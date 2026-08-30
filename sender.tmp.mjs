@@ -39,6 +39,20 @@ for (let i = 0; i < 40; i += 1) {
   if (!st.busy && st.secs > 1) break;
   await p.waitForTimeout(1000);
 }
+// tape a loop on the record first, so the cut carries marks
+await p.evaluate(async () => {
+  const S = window.__syrup;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const A = document.querySelector('#deck-a');
+  const d = S.decks().a;
+  const sr = d.tape.sampleRate;
+  d.seek(Math.round(sr * 1)); await wait(500); S.frame(performance.now());
+  A.querySelector('.lin').click();
+  d.seek(Math.round(sr * 2.5)); await wait(500); S.frame(performance.now());
+  A.querySelector('.lout').click();
+  await wait(200);
+});
+console.log('loop', await p.evaluate(() => { const d = window.__syrup.decks().a; return JSON.stringify(d.tape.loop); }));
 const cut = await p.evaluate(async () => {
   const S = window.__syrup;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
