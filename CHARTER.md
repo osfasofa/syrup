@@ -222,6 +222,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     whatever acceleration), 1, 2 or 4 beats; beats are the chop's (page or own). The deck's speed
     follower lags ~130 ms (sofakit T-034, pending), so the turn is asked for that early, measured;
     that lead goes when T-034 lands. Plain bounce stays as the backstop for a region too short.
+    The turn's far point keeps a hair inside the bounds either way (owner, 2026-08-30: it froze
+    at the record's start): the deck clamps at the tape's end and brakes, and a brake is not a
+    turn. So the first beat with room is the one turned from, and a record whose first beat has
+    no room loses it, as the last partial beat is lost at the end. And a deck that parked itself
+    at an end while the platter turns is rolled again by the deck's frame, not left stopped.
 
 ## 7. Open questions
 

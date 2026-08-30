@@ -592,6 +592,12 @@ class DeckUI {
     const reach = (this.turnBeats * beatF) / 4;
     const rate = Math.abs(s.speed);
     if (rate < 0.05) return;
+    // Headroom: the turn's far point must stay a hair inside the bounds
+    // either way, or the deck clamps at the tape's end and brakes (and a
+    // brake is not a turn). At the record's start that means the first
+    // beat with room — the record's first beat is skipped if the turn does
+    // not fit before it, just as the last partial beat is at the end.
+    const margin = beatF * 0.03;
     // The platform's deck follows a speed with a ~130 ms lag (T-034 pending
     // upstream), which lands the turn late by about that much; the beat is
     // asked for that much early so the tape turns on it. Measured: 110 ms
@@ -599,11 +605,11 @@ class DeckUI {
     const lead = (this.turnBeats > 0 ? 0.11 : 0.045) * rate * s.sampleRate;
     let p0: number | null = null;
     if (this.dir > 0 && s.speed > 0) {
-      const n = Math.floor((b.out - reach - start) / beatF);
+      const n = Math.floor((b.out - reach - margin - start) / beatF);
       const at = start + n * beatF;
       if (at > b.in && s.pos >= at - lead) p0 = at - lead;
     } else if (this.dir < 0 && s.speed < 0) {
-      const n = Math.ceil((b.in + reach - start) / beatF);
+      const n = Math.ceil((b.in + reach + margin - start) / beatF);
       const at = start + n * beatF;
       if (at < b.out && s.pos <= at + lead) p0 = at + lead;
     }
@@ -806,6 +812,17 @@ class DeckUI {
     // at 33⅓, the head where the tape is.
     const clip = d.tape.clips[0]?.[0];
     const b = this.bounds();
+    // The deck parks itself at the tape's ends (clamp, brake, STOPPED), and
+    // a speed it was already sent does not wake it. If the platter is
+    // turning and the tape can honour it from here, roll again.
+    if (!this.printing && s.state === XPORT.STOPPED) {
+      const w = this.platter.state.omega;
+      const canRoll = (w > 0.02 && s.pos < s.lengthFrames) || (w < -0.02 && s.pos > 0);
+      if (canRoll) {
+        d.play();
+        d.speed(Math.max(-SPEED_MAX, Math.min(SPEED_MAX, w)));
+      }
+    }
     if (b && (this.mode === 'bounce' || this.mode === 'beat') && !this.printing && !this.chop) {
       if (this.mode === 'beat' && clip && !this.platter.turning) this.beatBounce(s, b, clip.start);
       // Off the end going forward, or off the start going back: turn the
@@ -1518,6 +1535,8 @@ declare global {
       session: () => Session | null;
       player: PlatePlayer;
       stage: { paged: (force: boolean | null) => void; page: () => number; go: (i: number) => void };
+      /** One UI frame, for a harness whose rAF is paused. */
+      frame: (nowMs: number) => void;
       pipeline: SharePipeline;
       incoming: Incoming;
       crate: Crate;
@@ -1536,6 +1555,11 @@ window.__syrup = {
   slinky: setSlinky,
   session: () => session,
   player,
+  frame: (nowMs) => {
+    uiA.frame(nowMs);
+    uiB.frame(nowMs);
+    cassette.frame(nowMs);
+  },
   stage: {
     paged: (force) => {
       forcePaged = force;
