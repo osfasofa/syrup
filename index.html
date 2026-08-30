@@ -193,6 +193,7 @@
       .cassette .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
       .cassette .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
       .cassette .transport { align-items: center; }
+      .cassette .cstrip { width: 100%; height: 5.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; cursor: crosshair; }
       .tracks button { min-width: 2.6rem; font-weight: 700; }
       .mark-in, .mark-out { color: var(--dim); font-size: 0.8rem; }
       .mark-in.on { color: var(--purple); border-color: var(--purple); }
@@ -240,6 +241,7 @@
       .listener header { align-items: center; }
       .listener h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
       .listener .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+      .listener .side-note { color: var(--dim); font-size: 0.72rem; margin-left: auto; margin-right: 0.6rem; }
       .listener .strip { width: 100%; height: 3.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; }
       .listener .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
       .keeps .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
@@ -321,7 +323,7 @@
       </section>
 
       <section class="listener" id="listener" data-role="listener">
-        <header><h2>LISTENER</h2><span class="counter">0:00.0</span></header>
+        <header><h2>LISTENER</h2><span class="side-note note"></span><span class="counter">0:00.0</span></header>
         <canvas class="strip" aria-label="the last half minute"></canvas>
         <div class="status"></div>
         <div class="row keeps">
@@ -329,7 +331,7 @@
           <button class="keep" data-secs="10">10 s</button>
           <button class="keep" data-secs="30">30 s</button>
           <button class="keep" data-secs="60">60 s</button>
-          <button class="side" hidden>new side</button>
+          <button class="side" title="turn the side: keeps are cut to the crate, a fresh tape rolls">new side</button>
         </div>
         <div class="kept picker">
           <span class="label">kept — cut one to make a plate</span>
@@ -396,6 +398,7 @@
 
       <section class="cassette" id="cassette" data-role="cassette">
         <header><h2>CASSETTE</h2><span class="counter">0:00.0</span></header>
+        <canvas class="cstrip" aria-label="the tape under the head — drag the brackets to set the loop; tap to seek"></canvas>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="row transport">

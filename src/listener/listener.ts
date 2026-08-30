@@ -5,10 +5,9 @@
 // the same verbs as any take (play, export, cut to a deck) and go to the
 // link like any other.
 //
-// One side at v1: the deck's 6-minute tape. When it fills the listener says
-// so; "new side" wipes it and rolls again. Kept takes are marks on the side,
-// so cut or share what you want before wiping. (Sides as separate tapes need
-// the platform's tape switching, which is newer than the pin.)
+// Sides: the deck's tape is six minutes. When a side fills the listener turns
+// it — every keep not yet cut is cut to the crate, a fresh tape is opened,
+// and it rolls on. "new side" turns it by hand. Sides stay on this device.
 //
 // The strip is a scope of the last half minute: "now" at the right edge,
 // history flowing left, kept regions shaded. Its peaks are read from the
@@ -26,6 +25,9 @@ export interface ListenerHost {
   /** Cut a kept take: it becomes a plate in the crate. */
   cut(g: TakeGroup, name: string, deck: DeckController, trackMask: number): Promise<void>;
 }
+
+/** Below this much tape left, the side is full. */
+const SIDE_MARGIN_SECS = 5;
 
 /** Seconds of history the strip shows. */
 const STRIP_SECS = 30;
@@ -49,6 +51,10 @@ export class Listener {
   private readonly counterEl: HTMLElement;
   private readonly picker: Picker<TakeDoc>;
   private readonly sideBtn: HTMLButtonElement;
+  private readonly sideNote: HTMLElement;
+  private sides = 1;
+  private sideNo = 1;
+  private turning = false;
 
   constructor(
     root: HTMLElement,
@@ -69,6 +75,7 @@ export class Listener {
     this.counterEl = q('.counter');
     this.picker = new Picker<TakeDoc>(q('.kept'), (t) => t.id, 'nothing kept yet — it is all on tape; keep what was good, after the fact');
     this.sideBtn = q<HTMLButtonElement>('.side');
+    this.sideNote = q('.side-note');
     this.peaks = new Float32Array(STRIP_RATE * 6 * 60);
     this.peakPos = new Float64Array(this.peaks.length);
     for (const b of Array.from(root.querySelectorAll<HTMLButtonElement>('.keep'))) {
@@ -81,6 +88,16 @@ export class Listener {
     this.deck = deck;
     deck.monitor(false);
     this.loadKept();
+    void this.countSides();
+  }
+
+  private async countSides(): Promise<void> {
+    const d = this.deck;
+    if (!d) return;
+    const tapes = await d.listTapes();
+    this.sides = tapes.length;
+    this.sideNo = Math.max(1, tapes.findIndex((t) => t.id === d.tape.id) + 1);
+    this.sideNote.textContent = `side ${String(this.sideNo)} of ${String(this.sides)}`;
   }
 
   private keptKey(): string {
@@ -118,7 +135,7 @@ export class Listener {
     let start = 0;
     for (const c of d.tape.clips[0] ?? []) start = Math.max(start, c.stop);
     start = Math.ceil(start / BLOCK_FRAMES) * BLOCK_FRAMES;
-    if (d.tape.lengthFrames - start < d.tape.sampleRate * 5) {
+    if (d.tape.lengthFrames - start < d.tape.sampleRate * SIDE_MARGIN_SECS) {
       this.full = true;
       return;
     }
@@ -239,24 +256,40 @@ export class Listener {
     await this.refresh();
   }
 
-  /** Wipe the side and roll again. Kept takes are marks on this side: gone with it. */
+  /**
+   * Turn the side: a fresh tape (the platform's newTape, pinned 7c5eea4) and
+   * roll on. Nothing is wiped. Keeps are marks on the side being left, so
+   * every keep not yet cut is cut to the crate first — nothing kept is lost.
+   * Sides stay on this device: the platform has no tape deletion yet, so a
+   * long session's sides add up (about 50 MB each), and the note says so.
+   */
   private async newSide(): Promise<void> {
     const d = this.deck;
-    if (!d) return;
-    if (this.kept.length > 0 && !confirm(`wipe this side? ${String(this.kept.length)} kept take(s) go with it — cut or share them first`)) return;
-    d.recordStop();
-    await new Promise((r) => setTimeout(r, 400));
-    d.stop();
-    await d.erase(0, 0, d.tape.lengthFrames);
-    await deleteTakes(d.db, (await d.listTakes()).map((t) => t.id));
-    this.keptIds.clear();
-    this.saveKept();
-    this.peakHead = 0;
-    this.peaks.fill(0);
-    this.full = false;
-    this.rolling = false;
-    await this.refresh();
-    this.roll();
+    if (!d || this.turning) return;
+    this.turning = true;
+    this.statusEl.textContent = 'turning the side…';
+    try {
+      d.recordStop();
+      await new Promise((r) => setTimeout(r, 400));
+      d.stop();
+      for (const [i, t] of this.kept.entries()) {
+        await this.host.cut(this.groupOf(t), `keep ${String(i + 1)} · side ${String(this.sideNo)}`, d, 0xf);
+      }
+      await d.newTape();
+      this.keptIds.clear();
+      this.saveKept();
+      this.loadKept();
+      this.peakHead = 0;
+      this.peaks.fill(0);
+      this.full = false;
+      this.rolling = false;
+      await this.countSides();
+      this.roll();
+    } catch (err) {
+      this.host.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      this.turning = false;
+    }
   }
 
   /** Once per frame: sample the bus, watch the side, draw the strip. */
@@ -286,14 +319,16 @@ export class Listener {
       this.rolling = false;
       this.full = left < s.sampleRate * 5;
     }
-    this.sideBtn.hidden = !this.full;
-    this.statusEl.textContent = s.dead
-      ? 'the audio engine died — reload'
-      : this.full
-        ? 'side full — keep what you want, then start a new side'
+    // A full side turns itself: keeps are cut to the crate on the way.
+    if (this.full && !this.turning) void this.newSide();
+    this.sideBtn.hidden = this.full || this.turning;
+    if (!this.turning) {
+      this.statusEl.textContent = s.dead
+        ? 'the audio engine died — reload'
         : s.recording
           ? `● listening · ${this.host.fmtTime(left, s.sampleRate)} left on this side`
           : 'touch anything to start listening';
+    }
     this.drawStrip(s.pos, s.sampleRate);
   }
 

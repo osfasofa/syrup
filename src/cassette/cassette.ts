@@ -12,6 +12,7 @@ import { BLOCK_FRAMES, XPORT } from '@sk/audio/tape-fmt.gen';
 import { deleteTakes, putTake } from '@sk/storage/db';
 import { groupTakes, nextFreeFrame, STOCK_NAMES, type TakeGroup } from './takes';
 import { Picker } from '../ui/picker';
+import { Strip } from './strip';
 
 export interface CassetteHost {
   resume(): void;
@@ -42,6 +43,7 @@ export class Cassette {
   private readonly counterEl: HTMLElement;
   private readonly meterEl: HTMLElement;
   private readonly picker: Picker<TakeGroup>;
+  private readonly strip: Strip;
   private readonly stockSel: HTMLSelectElement;
   private readonly rateBtns: HTMLButtonElement[];
 
@@ -56,6 +58,20 @@ export class Cassette {
     this.statusEl = q('.status');
     this.counterEl = q('.counter');
     this.meterEl = q('.meter');
+    // The strip: brackets set the loop; the loop button lights it.
+    this.strip = new Strip(q<HTMLCanvasElement>('.cstrip'), {
+      onLoop: (inF, outF) => {
+        const d = this.deck;
+        if (!d) return;
+        d.setLoop(inF, outF, this.looping);
+        this.playingTo = -1; // a hand-set loop is the region now, not the take's end
+      },
+      onSeek: (f) => {
+        const d = this.deck;
+        if (!d || this.isRecording()) return;
+        d.seek(f);
+      },
+    });
     this.picker = new Picker<TakeGroup>(q('.takes'), (g) => `${String(g.start)}-${String(g.stop)}`, 'no takes yet — the mix is recorded here, grime and all');
     this.stockSel = q<HTMLSelectElement>('.stock');
     this.rateBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-rate]'));
@@ -261,11 +277,14 @@ export class Cassette {
     const d = this.deck;
     const g = this.playingGroup;
     if (!d) return;
-    if (g && this.looping) {
-      d.setLoop(g.start, g.stop, true);
+    // The region is the take's when a take was just chosen; otherwise
+    // whatever the brackets say — a loop set by hand on the strip.
+    const region = g ?? (d.tape.loop.out > d.tape.loop.in ? { start: d.tape.loop.in, stop: d.tape.loop.out } : null);
+    if (region && this.looping) {
+      d.setLoop(region.start, region.stop, true);
       this.playingTo = -1;
     } else {
-      d.setLoop(g?.start ?? 0, g?.stop ?? 0, false);
+      d.setLoop(region?.start ?? 0, region?.stop ?? 0, false);
       this.playingTo = g ? g.stop : -1;
     }
   }
@@ -295,10 +314,11 @@ export class Cassette {
     await this.refresh();
   }
 
-  frame(): void {
+  frame(nowMs = performance.now()): void {
     const d = this.deck;
     if (!d) return;
     d.tick();
+    this.strip.frame(d, nowMs);
     const s = d.status();
     this.counterEl.textContent = this.host.fmtTime(s.pos, s.sampleRate);
     const rolling = s.state === XPORT.ROLLING || s.state === XPORT.SPINUP;

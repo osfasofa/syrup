@@ -139,13 +139,20 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 13. **The listener is its own deck** (2026-08-29). An always-recording cassette cannot share a
     transport with tracks you wind back over — overdub sums, so it would record itself onto
     itself. The listener rolls from the first gesture, never seeks while rolling, and a kept take
-    is a *mark* over material already on tape (instant, then rendered on demand). One side at v1
-    (the deck's 6-minute tape); a full side is said, and "new side" wipes it — sides as separate
-    tapes wait on the platform's tape switching, which is newer than the pin.
+    is a *mark* over material already on tape (instant, then rendered on demand). Sides (pin
+    7c5eea4): a full side turns itself — every keep not yet cut is cut to the crate first, a fresh
+    tape opens, the listener rolls on; "new side" turns it by hand. Sides stay on this device
+    (the platform has no tape deletion yet; ~50 MB a side), and the card says which side it is.
 
 14. **One picker, everywhere** (2026-08-29). Lists of rows that each carried five buttons ate
     the page (the owner's screenshot); the crate, the takes and the keeps are each a one-line
     ◀ name ▶ with the chosen item's details and verbs beneath.
+
+15. **The strip is the pyramid** (pin 7c5eea4). The cassette's strip reads the platform's
+    on-disk peaks — four lanes, the head fixed at centre, the tape flowing under it — cached on a
+    window twice the strip, keyed on the deck's generation, refreshed on a clock while recording.
+    The loop's brackets are dragged on it; a tap seeks. A loop set by hand is the region until a
+    take is chosen again.
 
 ## 7. Open questions
 
