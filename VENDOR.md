@@ -36,11 +36,11 @@ bit-identical at defaults. Until each lands, SYRUP does the honest thing and say
    needs ~10 ms. Until then the scratch is smoothed and the UI says "pending".
 2. **A PCM import op** — upstream **T-035** / [#65](https://github.com/osfasofa/sofakit/issues/65) — into a tape. Today the only write path is the record ring, so a dropped
    file is *printed* — played into the deck at 1× and recorded (`src/decks/print.ts`).
-3. **A `shutdown` that releases immediately** — upstream **T-036** / [#66](https://github.com/osfasofa/sofakit/issues/66). `shutdown()` posts `close` and returns; on a
-   same-tab navigation Chrome can bfcache the old document with the worker — and its exclusive
-   OPFS handles and web lock — frozen inside it, and the next page's boot waits for ever. SYRUP
-   terminates the worker on `pagehide` by reaching past a private field (`src/decks/boot.ts`,
-   `releaseDeck`). Found on the first same-tab reload.
+3. **A `shutdown` that releases immediately** — upstream **T-036** / [#66](https://github.com/osfasofa/sofakit/issues/66) — **DELIVERED** at `e5d7f30`:
+   `shutdown({ now: true })` terminates the worker and releases the OPFS handles and web lock
+   synchronously. `releaseDeck` now calls it; the reach past the private worker field is gone,
+   and main.ts reloads on a bfcache restore (`pageshow` with `persisted`), as the platform's
+   own hosts do.
 
 4. **Per-track level and mute** — upstream **T-037** / [#67](https://github.com/osfasofa/sofakit/issues/67).
    The deck's four tracks sum with no gain, pan or mute and no op to set one. Until it lands the
@@ -49,6 +49,13 @@ bit-identical at defaults. Until each lands, SYRUP does the honest thing and say
 Filed together as sofakit PR #62.
 
 ## Log
+
+- **2026-08-30 — pinned at `e5d7f30`** (`origin/main`: "T-036 — shutdown() can release the tape
+  NOW, and pagehide uses it (#68)"), after the owner pushed a new main. Takes ask 3: `releaseDeck`
+  uses the platform's `shutdown({ now: true })` instead of reaching past the private worker, and
+  main.ts reloads on a bfcache restore. Also on this span: the T-034…T-036 ticket files (#62) and
+  LOOM's L0 (#63, a third product's plumbing — nothing SYRUP imports). T-034, T-035 and T-037
+  remain tickets; the beat bounce's measured follower lead and the real-time print stay.
 
 - **2026-08-29 — pinned at `7c5eea4`** (`origin/main`: "M6b — the tape is editable (#59)"), on the
   owner's call. Brings `deck.peaks()` (the on-disk pyramid, readable), `newTape/switchTape/

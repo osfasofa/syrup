@@ -43,27 +43,16 @@ export async function bootDeck(ctx: AudioContext, profile: DbProfile, into: Audi
 }
 
 /**
- * Let go of the tape NOW — for `pagehide`.
- *
- * `shutdown()` posts `close` to the worker and returns; the worker closes its
- * exclusive OPFS sync-access handles when it gets round to the message. On a
- * same-tab navigation Chrome can freeze the old document (bfcache) with the
- * worker inside it before that happens, and the handles — and the
- * `sk-tape-<id>` web lock — stay held by a page nobody can see. The next
- * page's boot then waits for ever on `createSyncAccessHandle`. Observed on
- * the first same-tab reload; a fresh tab never showed it.
- *
- * Terminating the worker releases both synchronously. The checkpoint the
- * `close` would have written was already taken on `visibilitychange`, which
- * fires before `pagehide`; the journal is append-only, so nothing is torn.
- *
- * `worker` is private upstream; this is the one place the fork reaches past
- * that, and it is an ask against the platform (VENDOR.md): a `shutdown` that
- * can be told to release immediately.
+ * Let go of the tape NOW — for `pagehide`. The platform's own since the pin
+ * moved to e5d7f30 (T-036, our ask 3, delivered): `shutdown({ now: true })`
+ * terminates the worker and releases the OPFS handles and the web lock
+ * synchronously — the only release a dying page can rely on. The reach past
+ * the private worker this used to do is gone. A page that releases on
+ * `pagehide` must reload on a bfcache restore (`pageshow` with `persisted`),
+ * which main.ts does.
  */
 export function releaseDeck(deck: DeckController): void {
-  void deck.shutdown();
-  (deck as unknown as { worker?: Worker }).worker?.terminate();
+  void deck.shutdown({ now: true });
 }
 
 /**

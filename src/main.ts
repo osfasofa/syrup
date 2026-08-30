@@ -1952,7 +1952,13 @@ addEventListener(
   { capture: true },
 );
 
-// Leaving the page releases both tapes (see `releaseDeck`).
+// Leaving the page releases both tapes (see `releaseDeck`) — including
+// going INTO the back/forward cache, so a bfcache restore would revive a
+// page whose decks are dead. Reload instead: the boot path puts everything
+// back (the platform's own hosts do the same since T-036).
+addEventListener('pageshow', (e) => {
+  if (e.persisted) location.reload();
+});
 addEventListener('pagehide', () => {
   for (const d of [uiA.deck, uiB.deck, cassette.deck, listener.deck]) if (d) releaseDeck(d);
 });
