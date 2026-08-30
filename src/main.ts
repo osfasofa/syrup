@@ -17,8 +17,10 @@ import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
 import { loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
+import { MemoRecorder, memoToWav } from './spool/memo';
+import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
-import { deletePlate, type Plate } from './plates/store';
+import { deletePlate, type Plate, plateAudio, putPlate } from './plates/store';
 import type { BankRecord } from './plates/bank';
 import { Picker } from './ui/picker';
 import { PlatePlayer } from './plates/player';
@@ -1117,6 +1119,7 @@ const incoming = new Incoming(
   () => {
     crate.setGhosts(incoming.list());
     if (incoming.list().some((r) => r.state === 'full' && r.plate)) void crate.refresh();
+    renderFeed();
   },
 );
 
@@ -1187,19 +1190,162 @@ const listener = new Listener(el('listener'), ctx, analyser, {
 document.addEventListener('pointerdown', () => listener.roll(), { passive: true });
 
 const linkStatus = el('link-status');
-const notesEl = el<HTMLOListElement>('notes');
 
-function renderNotes(): void {
-  if (!session) return;
-  notesEl.textContent = '';
-  for (const n of session.notes().slice(-6)) {
-    const li = document.createElement('li');
-    const who = document.createElement('b');
-    const d = n.data as { device?: string; who?: string } | undefined;
-    who.textContent = `${d?.who ?? d?.device ?? '?'}: `;
-    li.append(who, n.body);
-    notesEl.appendChild(li);
+// ---------------------------------------------------------------- session card
+//
+// The link's back-and-forth in one place: shout-outs and shared audio,
+// oldest first, everything playable in line. Hold to talk and the mic
+// becomes a plate — cut to the crate, sent on the link — so a conversation
+// is listen, talk, let go; the other side hears it, answers, and their
+// answer lands here the same way.
+const feedEl = el('feed');
+const feedCount = el('feed-count');
+let feedPlaying: { src: AudioBufferSourceNode; id: string } | null = null;
+
+function stopFeedAudio(): void {
+  feedPlaying?.src.stop();
+  feedPlaying = null;
+}
+
+async function feedAudioOf(entryId: string, sha: string | null): Promise<AudioBuffer | null> {
+  if (sha) {
+    const b = await plateAudio(sha);
+    if (b) return ctx.decodeAudioData(await b.arrayBuffer());
   }
+  const row = incoming.list().find((r) => r.entry.id === entryId);
+  return row?.previewBuffer ?? null;
+}
+
+function renderFeed(): void {
+  if (!session) return;
+  const items = session.feed().slice(-40);
+  feedEl.textContent = '';
+  feedCount.textContent = items.length ? `${String(items.length)} on the link` : 'nobody has said anything yet';
+  for (const e of items) {
+    const li = document.createElement('li');
+    const d = e.data as { device?: string; who?: string; name?: string; sha256?: string } | undefined;
+    const who = document.createElement('b');
+    who.textContent = `${d?.who ?? d?.device ?? '?'}`;
+    li.appendChild(who);
+    if (e.kind === 'note') {
+      li.append(e.body);
+    } else {
+      const name = document.createElement('span');
+      name.className = 'faint';
+      name.textContent = d?.name ?? 'a take';
+      li.appendChild(name);
+      const chip = document.createElement('button');
+      chip.className = 'chip';
+      chip.textContent = feedPlaying?.id === e.id ? 'stop' : 'play';
+      chip.addEventListener('click', () => {
+        resume();
+        if (feedPlaying?.id === e.id) {
+          stopFeedAudio();
+          renderFeed();
+          return;
+        }
+        stopFeedAudio();
+        void feedAudioOf(e.id, d?.sha256 ?? null).then((buf) => {
+          if (!buf) {
+            chip.textContent = 'on its way…';
+            return;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.onended = () => {
+            if (feedPlaying?.src === src) feedPlaying = null;
+            renderFeed();
+          };
+          src.start();
+          feedPlaying = { src, id: e.id };
+          renderFeed();
+        });
+      });
+      li.appendChild(chip);
+    }
+    feedEl.appendChild(li);
+  }
+  feedEl.scrollTop = feedEl.scrollHeight;
+}
+
+// Say something: a note on the link, from the session card.
+el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !session) return;
+  const inp = e.target as HTMLInputElement;
+  const text = inp.value.trim();
+  if (!text) return;
+  session.note(text);
+  inp.value = '';
+  renderFeed();
+});
+
+// Hold to talk: down starts the mic, up cuts what was said to a plate and
+// sends it. The plate is the crate's newest item, like any other cut.
+{
+  const talk = el<HTMLButtonElement>('talk');
+  const memo = new MemoRecorder();
+  let memoN = 0;
+  const start = (e: PointerEvent): void => {
+    e.preventDefault();
+    if (memo.recording) return;
+    resume();
+    void memo
+      .start()
+      .then(() => {
+        talk.classList.add('rec');
+        talk.textContent = '● talking — let go to send';
+      })
+      .catch(() => {
+        errEl.textContent = 'no mic — allow the microphone to talk';
+      });
+    try {
+      talk.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic */
+    }
+  };
+  const end = (): void => {
+    if (!memo.recording) return;
+    talk.classList.remove('rec');
+    talk.textContent = 'sending…';
+    void memo
+      .stop()
+      .then(async (spoken) => {
+        if (!spoken) return;
+        const got = await memoToWav(ctx, spoken);
+        if (!got) return;
+        const wavBytes = await got.wav.arrayBuffer();
+        const sha = await sha256(wavBytes);
+        memoN += 1;
+        const plate: Plate = {
+          sha256: sha,
+          name: `memo ${String(memoN)} · ${session?.who ?? 'here'}`,
+          origin: 45,
+          source: 'mine',
+          device: session?.device ?? 'here',
+          frames: got.frames,
+          rate: got.rate,
+          bytes: wavBytes.byteLength,
+          createdAt: Date.now(),
+        };
+        await putPlate(plate, got.wav);
+        await crate.refresh();
+        cratePicker.choose(`p:${sha}`);
+        pipeline.share(plate);
+        renderFeed();
+      })
+      .catch((err: unknown) => {
+        errEl.textContent = err instanceof Error ? err.message : String(err);
+      })
+      .finally(() => {
+        talk.textContent = 'hold to talk';
+      });
+  };
+  talk.addEventListener('pointerdown', start);
+  talk.addEventListener('pointerup', end);
+  talk.addEventListener('pointercancel', end);
+  talk.addEventListener('lostpointercapture', end);
 }
 
 function renderLink(): void {
@@ -1239,16 +1385,6 @@ el<HTMLButtonElement>('share').addEventListener('click', () => {
       prompt('the link', link);
     });
 });
-el<HTMLInputElement>('note').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || !session) return;
-  const inp = e.target as HTMLInputElement;
-  const text = inp.value.trim();
-  if (!text) return;
-  session.note(text);
-  inp.value = '';
-  renderNotes();
-});
-
 const onSessionReady: ((s: Session) => void)[] = [];
 Session.start()
   .then((s) => {
@@ -1256,7 +1392,7 @@ Session.start()
     for (const cb of onSessionReady) cb(s);
     s.onChange(() => {
       renderLink();
-      renderNotes();
+      renderFeed();
       incoming.sync(s);
     });
     // Presence: say who this device is, and hear who else is here.
@@ -1264,7 +1400,7 @@ Session.start()
     s.hello();
     s.onPresence(renderLink);
     renderLink();
-    renderNotes();
+    renderFeed();
     incoming.sync(s);
     // Cuts share themselves, but a reload mid-upload used to lose the job
     // (the queue is memory): any plate still without a URL goes back on the
@@ -1541,7 +1677,7 @@ const bootAll = (async () => {
 // another — the zone it would land in is shown as you go. Off, nothing here
 // reacts to a hand.
 
-const CARD_IDS = ['deck-a', 'cassette', 'crate', 'listener', 'xfade', 'deck-b'];
+const CARD_IDS = ['deck-a', 'cassette', 'crate', 'session', 'listener', 'xfade', 'deck-b'];
 let arranging = false;
 const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
 const stage = el('stage');
@@ -1551,6 +1687,7 @@ const CARD_NAMES: Record<string, string> = {
   'deck-b': 'deck B',
   cassette: 'cassette',
   crate: 'crate',
+  session: 'session',
   listener: 'listener',
   xfade: 'crossfader',
 };

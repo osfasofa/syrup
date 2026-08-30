@@ -127,6 +127,44 @@ export class Cassette {
       }
     });
     q<HTMLButtonElement>('.stop').addEventListener('click', () => this.deck?.stop());
+    // Winding: hold rew or ffw and the tape runs at the deck's full 2x that
+    // way; let go and it goes back to what it was doing (owner, 2026-08-30:
+    // dragging the strip across minutes of tape is no way to rewind).
+    const windBtn = (sel: string, dir: 1 | -1): void => {
+      const b = q<HTMLButtonElement>(sel);
+      let was: { rolling: boolean } | null = null;
+      const start = (e: PointerEvent): void => {
+        e.preventDefault();
+        const d = this.deck;
+        if (!d || this.isRecording() || was) return;
+        this.host.resume();
+        const st = d.status();
+        was = { rolling: st.state === XPORT.ROLLING || st.state === XPORT.SPINUP };
+        this.playingTo = -1;
+        if (!was.rolling) d.play();
+        d.speed(dir * 2);
+        b.classList.add('on');
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch {
+          /* synthetic */
+        }
+      };
+      const end = (): void => {
+        const d = this.deck;
+        if (!d || !was) return;
+        if (was.rolling) d.speed(this.rate);
+        else d.stop();
+        was = null;
+        b.classList.remove('on');
+      };
+      b.addEventListener('pointerdown', start);
+      b.addEventListener('pointerup', end);
+      b.addEventListener('pointercancel', end);
+      b.addEventListener('lostpointercapture', end);
+    };
+    windBtn('.rew', -1);
+    windBtn('.ffw', 1);
     // The track ● records onto. Playback is all four at unity — the
     // platform's deck sums them with no per-track level yet (its T-037).
     for (const b of Array.from(root.querySelectorAll<HTMLButtonElement>('[data-track]'))) {

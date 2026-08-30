@@ -189,6 +189,11 @@ export class Session {
     return this.spool.wind({ kind: KIND_WAV, parent: take.id, data: data as unknown as Record<string, unknown> });
   }
 
+  /** The back-and-forth: every note and take on the link, oldest first. */
+  feed(): Entry[] {
+    return this.spool.entries.filter((e) => e.kind === KIND_TAKE || e.kind === KIND_NOTE);
+  }
+
   /** Takes wound by other devices, newest last. */
   incoming(): Entry[] {
     return this.spool.entries.filter((e) => e.kind === KIND_TAKE && (e.data as TakeData | undefined)?.device !== this.device);

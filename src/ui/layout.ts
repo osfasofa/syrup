@@ -25,6 +25,7 @@ export const DEFAULT_LAYOUT: LayoutNode = {
       children: [
         { kind: 'card', id: 'cassette' },
         { kind: 'card', id: 'crate' },
+        { kind: 'card', id: 'session' },
         { kind: 'card', id: 'listener' },
         { kind: 'card', id: 'xfade' },
       ],

@@ -325,6 +325,15 @@
       .crate-box header { align-items: center; }
       .crate-box h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
       .crate-box .note { color: var(--dim); font-size: 0.72rem; }
+      .session-box .feed { list-style: none; margin: 0; padding: 0.1rem 0.2rem; max-height: 15rem; min-height: 4rem; overflow-y: auto; display: grid; gap: 0.35rem; align-content: start; font-size: 0.78rem; text-align: left; }
+      .session-box .feed li { line-height: 1.4; }
+      .session-box .feed b { color: var(--purple); font-weight: 700; margin-right: 0.35rem; }
+      .session-box .feed .chip { font-size: 0.72rem; min-height: 30px; padding: 0.1rem 0.55rem; margin-left: 0.4rem; }
+      .session-box .feed .faint { color: var(--dim); }
+      .session-box .talkrow { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; align-items: center; }
+      #talk { min-height: 42px; font-size: 0.78rem; color: var(--warn); border-color: var(--warn); touch-action: none; }
+      #talk.rec { background: #3a1c22; }
+      #say { font: inherit; font-size: 0.78rem; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.35rem 0.6rem; min-height: 36px; }
       .crate-box .pstrip { width: 100%; height: 4.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; }
       .crate-box .transport button { min-width: 4.4rem; }
       .crate-box .pick { cursor: grab; padding: 0.3rem 0.5rem; border: 1px dashed transparent; border-radius: 8px; }
@@ -495,6 +504,15 @@
         </div>
       </section>
 
+      <section class="session-box card" id="session" data-role="session">
+        <header><h2>SESSION</h2><span class="note" id="feed-count"></span></header>
+        <ol class="feed" id="feed" aria-label="the link's back-and-forth"></ol>
+        <div class="row talkrow">
+          <button id="talk" data-role="talk" title="hold to talk — a memo, cut to the crate and sent on the link">hold to talk</button>
+          <input id="say" type="text" placeholder="say something" maxlength="120" aria-label="say something" />
+        </div>
+      </section>
+
       <section class="listener card" id="listener" data-role="listener">
         <header><h2>LISTENER</h2><span class="side-note note"></span><span class="counter">0:00.0</span></header>
         <canvas class="strip" aria-label="the last half minute"></canvas>
@@ -647,6 +665,8 @@
           <button id="rec" data-role="record" aria-label="record">●</button>
           <button class="play" data-role="play">play</button>
           <button class="stop" data-role="stop">stop</button>
+          <button class="rew" data-role="rewind" title="hold — the tape winds back at full speed">rew</button>
+          <button class="ffw" data-role="wind-on" title="hold — the tape winds on at full speed">ffw</button>
           <button class="cloop" data-role="cassette-loop" title="cycle the take that is playing — a dub tape">loop</button>
           <button class="mark-in" data-role="mark-in" title="loop in, at the head">in</button>
           <button class="mark-out" data-role="mark-out" title="loop out, at the head — engages the loop">out</button>
@@ -716,9 +736,7 @@
           <input id="whoami" type="text" placeholder="your name" maxlength="24" aria-label="what the link calls you" title="what the link calls you — shown to whoever holds it" />
           <button id="share" title="copy the session link">copy the link</button>
           <span id="link-status" class="note"></span>
-          <input id="note" type="text" placeholder="shout-out" maxlength="120" aria-label="shout-out" />
         </div>
-        <ol class="notes" id="notes"></ol>
         <p class="fine">a shared plate lives in a private store; the link is the only key to it. the relay sees sizes and timing, never sound.</p>
         two turntables and a cassette in your browser. tapes live on this device.
       </footer>

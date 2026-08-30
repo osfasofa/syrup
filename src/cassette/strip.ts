@@ -28,6 +28,9 @@ export interface StripEvents {
   onRelease(): void;
 }
 
+/** The hand is geared up: a short drag winds hard. The deck still caps the
+ *  rate at 2x, so the gain buys reach, not speed (owner: dragging felt slow). */
+const SCRUB_GAIN = 3;
 /** Velocity smoothing while the tape is held, seconds. */
 const GRAB_TAU = 0.045;
 /** A finger that has not moved for this long holds the tape still. */
@@ -147,7 +150,7 @@ export class Strip {
       // The tape flows right-to-left under the head, so a drag to the left is
       // the tape going forward. px/s → frames/s → a rate against 1×.
       const framesPerPx = this.windowFrames / Math.max(1, r.width);
-      const raw = (-dx / dt) * framesPerPx / this.sr;
+      const raw = ((-dx / dt) * framesPerPx * SCRUB_GAIN) / this.sr;
       const k = 1 - Math.exp(-dt / GRAB_TAU);
       this.scrubRate += k * (raw - this.scrubRate);
       this.sendScrub();

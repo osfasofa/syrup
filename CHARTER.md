@@ -283,6 +283,17 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     differs, a chip by the tempo row says who and what — tap to match. Adopting is not an
     announcement, so two pages matching each other cannot chase. No auto-follow, ever: the
     cassette is this device's hardware.
+37. **The session card** (owner, 2026-08-30: "listen, talk, cut that, and it goes back").
+    The link's back-and-forth in one place — shout-outs and shared audio, oldest first,
+    playable in line — and `hold to talk`: the mic while the finger is down (60 s at most),
+    written as a plain WAV plate, cut to the crate and sent on the link like anything cut from
+    tape. A memo is a message, not a take: it never touches the cassette, so the one-record-button
+    rule stands. The mic closes the moment the finger lifts. The cassette itself never syncs —
+    it is this device's hardware, gigabytes of local tape; what travels is what is cut.
+38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
+    `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
+    was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still
+    caps the rate, so the gain buys reach, not speed.
 
 ## 7. Open questions
 

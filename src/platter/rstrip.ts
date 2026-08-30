@@ -40,6 +40,8 @@ export interface RecordStripEvents {
 
 const SLOT_TINTS = ['#ffb347', '#5bd1ff', '#8dff7a', '#ff7ad9'];
 const GRAB_TAU = 0.045;
+/** The hand is geared up, like the cassette's strip. */
+const SCRUB_GAIN = 3;
 const STILL_S = 0.06;
 const DOUBLE_MS = 300;
 
@@ -162,7 +164,7 @@ export class RecordStrip {
       // Fitted, the hand moves the head over a still record: right is
       // forward. Zoomed, the record flows under a fixed head: left is forward.
       const sign = this.fitted ? 1 : -1;
-      const raw = ((sign * dx) / dt) * framesPerPx / v.sr;
+      const raw = ((sign * dx) / dt) * framesPerPx * SCRUB_GAIN / v.sr;
       const k = 1 - Math.exp(-dt / GRAB_TAU);
       this.scrubRate += k * (raw - this.scrubRate);
       this.sendScrub();
