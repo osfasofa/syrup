@@ -227,6 +227,17 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     turn. So the first beat with room is the one turned from, and a record whose first beat has
     no room loses it, as the last partial beat is lost at the end. And a deck that parked itself
     at an end while the platter turns is rolled again by the deck's frame, not left stopped.
+28. **Aggro** (owner, 2026-08-30). A beat bounce with `aggro` above 0 does not turn early: it
+    runs past the end by up to half a beat, whips back at once faster than it went (up to 2×,
+    the deck's ceiling), and catches the beat on the way — its phase running backwards faster
+    than the clock runs forwards until the two meet, where the return drops to the platter's own
+    rate, on the beat. The meeting is predicted from the deck's own speed and asked for a
+    follower's lag early. Backwards at the record's start there is no tape to run past, so the
+    gentle turn stands there. Aggro is the deck's, 0 by default.
+29. **A deck's numbers live in `tune`** (owner, 2026-08-30: "they keep growing on the page"). Trim,
+    chop beats, turn, aggro, slinky and the look fold into a menu behind one button; the deck
+    itself shows motor, reverse, the end mode, chops, loops and the two speeds. A new number to
+    play with goes in the menu, not on the deck.
 
 ## 7. Open questions
 

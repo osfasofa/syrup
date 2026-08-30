@@ -135,12 +135,14 @@
       .loops .lslot[data-slot="3"].kept { border-color: #ff7ad9; }
       .loops .lslot.on { background: #2a1f33; }
       .loops .lforget { color: var(--dim); font-size: 0.72rem; }
-      .transport .stylus, .transport .hand { color: var(--dim); font-size: 0.72rem; }
-      .transport .stylus.on, .transport .hand.on { color: var(--purple); border-color: var(--purple); }
-      .chops .chop-src { color: var(--dim); font-size: 0.72rem; }
-      .chops .chop-src.on { color: var(--purple); border-color: var(--purple); }
-      .chops .own-bpm { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.3rem; width: 3.6rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
-      .chops .own-bpm::-webkit-inner-spin-button, .chops .own-bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      .look .stylus, .look .hand, .transport .tune { color: var(--dim); font-size: 0.72rem; }
+      .look .stylus.on, .look .hand.on, .transport .tune.on { color: var(--purple); border-color: var(--purple); }
+      .tuning { display: grid; gap: 0.55rem; border-top: 1px dashed var(--edge); padding-top: 0.55rem; }
+      .tuning[hidden] { display: none; }
+      .chopsrc .chop-src { color: var(--dim); font-size: 0.72rem; }
+      .chopsrc .chop-src.on { color: var(--purple); border-color: var(--purple); }
+      .chopsrc .own-bpm { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.3rem; width: 3.6rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
+      .chopsrc .own-bpm::-webkit-inner-spin-button, .chopsrc .own-bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .row.tempo .bpm::-webkit-inner-spin-button, .row.tempo .bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .row.tempo .unit, .row.tempo .meter-sig { color: var(--dim); font-size: 0.78rem; }
       .row.tempo .meter-sig { border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.5rem; }
@@ -162,7 +164,7 @@
       .rate button, .origin button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
       .origin button { min-height: 36px; padding: 0.3rem 0.6rem; color: var(--dim); }
       .origin button.on { color: var(--purple); }
-      .rate .label, .origin .label, .chops .label, .loops .label, .turn .label, .trim .label, .slinky .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .origin .label, .chops .label, .loops .label, .turn .label, .aggro .label, .chopsrc .label, .look .label, .trim .label, .slinky .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -198,13 +200,14 @@
       .picker .pick-verbs button { min-height: 32px; padding: 0.2rem 0.6rem; font-size: 0.74rem; }
       .picker .pick-verbs button:first-child { color: var(--ink); }
       .chops { gap: 0.3rem; }
-      .trim, .slinky { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
-      .trim .label, .slinky .label { grid-column: 1 / -1; }
+      .trim, .slinky, .aggro { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
+      .trim .label, .slinky .label, .aggro .label { grid-column: 1 / -1; }
       .trim input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; touch-action: none; }
       .trim input[type='range']::-webkit-slider-runnable-track { height: 4px; background: #2b1f33; border-radius: 2px; }
       .trim input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 28px; margin-top: -12px; background: var(--ink); border-radius: 4px; border: 1px solid var(--edge); }
       .trim input[type='range']::-moz-range-track { height: 4px; background: #2b1f33; border-radius: 2px; }
       .trim input[type='range']::-moz-range-thumb { width: 14px; height: 28px; background: var(--ink); border-radius: 4px; border: 1px solid var(--edge); }
+      .aggro-v,
       .slinky-v,
       .trim-v { min-width: 4.4rem; min-height: 36px; padding: 0.2rem 0.5rem; font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--dim); }
       .chop { min-width: 2.5rem; padding: 0.3rem 0.4rem; font-weight: 700; font-size: 0.85rem; }
@@ -334,8 +337,7 @@
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
-          <button class="stylus" data-role="stylus">stylus rides</button>
-          <button class="hand" data-role="groove-hand">groove mirrored</button>
+          <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
         <div class="row chops" data-role="chops">
           <span class="label">chop — press to loop the last beats; with hold, it stays</span>
@@ -347,8 +349,6 @@
           <button class="chop" data-beats="8" data-role="chop">8</button>
           <button class="chop" data-beats="16" data-role="chop">16</button>
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
-          <button class="chop-src" data-role="chop-source">page bpm</button>
-          <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
         </div>
         <div class="row loops" data-role="loops">
           <span class="label">loops — in and out at the head make one; a slot keeps it on the record</span>
@@ -360,13 +360,6 @@
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
         </div>
-        <div class="row turn" data-role="turn" hidden>
-          <span class="label">turn — beats a beat bounce takes, from a beat; 0 is at once</span>
-          <button class="turn-n on" data-turn="0">0</button>
-          <button class="turn-n" data-turn="1">1</button>
-          <button class="turn-n" data-turn="2">2</button>
-          <button class="turn-n" data-turn="4">4</button>
-        </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
           <button data-rpm="33">33</button>
@@ -377,15 +370,39 @@
           <button data-origin="33">33</button>
           <button data-origin="45" class="on">45</button>
         </div>
-        <div class="row trim" data-role="trim">
-          <span class="label">trim — a few percent either way, on top of the rate</span>
-          <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
-          <button class="trim-v" title="tap to zero">0.0%</button>
-        </div>
-        <div class="row slinky" data-role="slinky">
-          <span class="label">slinky — how far a held loop is pulled out on the groove; a look, not a sound</span>
-          <input class="slinky-in" type="range" min="0" max="100" value="0" aria-label="slinky, how far a held loop is pulled out" />
-          <button class="slinky-v" title="tap to zero">0.00</button>
+        <div class="tuning" data-role="tuning" hidden>
+          <div class="row trim" data-role="trim">
+            <span class="label">trim — a few percent either way, on top of the rate</span>
+            <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
+            <button class="trim-v" title="tap to zero">0.0%</button>
+          </div>
+          <div class="row chopsrc" data-role="chop-beats">
+            <span class="label">chop beats — the page's tempo through the platter, or the record's own</span>
+            <button class="chop-src" data-role="chop-source">page bpm</button>
+            <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
+          </div>
+          <div class="row turn" data-role="turn">
+            <span class="label">turn — beats a beat bounce takes, from a beat; 0 is at once</span>
+            <button class="turn-n on" data-turn="0">0</button>
+            <button class="turn-n" data-turn="1">1</button>
+            <button class="turn-n" data-turn="2">2</button>
+            <button class="turn-n" data-turn="4">4</button>
+          </div>
+          <div class="row aggro" data-role="aggro">
+            <span class="label">aggro — a beat bounce runs past the end, whips back fast and catches the beat</span>
+            <input class="aggro-in" type="range" min="0" max="100" value="0" aria-label="aggro, how far past the end and how hard back" />
+            <button class="aggro-v" title="tap to zero">0.00</button>
+          </div>
+          <div class="row slinky" data-role="slinky">
+            <span class="label">slinky — how far a held loop is pulled out on the groove; a look, not a sound</span>
+            <input class="slinky-in" type="range" min="0" max="100" value="0" aria-label="slinky, how far a held loop is pulled out" />
+            <button class="slinky-v" title="tap to zero">0.00</button>
+          </div>
+          <div class="row look" data-role="look">
+            <span class="label">the look — where the stylus sits, which way the groove winds</span>
+            <button class="stylus" data-role="stylus">stylus rides</button>
+            <button class="hand" data-role="groove-hand">groove mirrored</button>
+          </div>
         </div>
       </section>
 
@@ -457,8 +474,7 @@
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
-          <button class="stylus" data-role="stylus">stylus rides</button>
-          <button class="hand" data-role="groove-hand">groove mirrored</button>
+          <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
         <div class="row chops" data-role="chops">
           <span class="label">chop — press to loop the last beats; with hold, it stays</span>
@@ -470,8 +486,6 @@
           <button class="chop" data-beats="8" data-role="chop">8</button>
           <button class="chop" data-beats="16" data-role="chop">16</button>
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
-          <button class="chop-src" data-role="chop-source">page bpm</button>
-          <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
         </div>
         <div class="row loops" data-role="loops">
           <span class="label">loops — in and out at the head make one; a slot keeps it on the record</span>
@@ -483,13 +497,6 @@
           <button class="lslot" data-slot="3" title="empty — tap to keep the loop that is on here">4</button>
           <button class="lforget" data-role="loop-forget" title="forget the lit slot's loop">forget</button>
         </div>
-        <div class="row turn" data-role="turn" hidden>
-          <span class="label">turn — beats a beat bounce takes, from a beat; 0 is at once</span>
-          <button class="turn-n on" data-turn="0">0</button>
-          <button class="turn-n" data-turn="1">1</button>
-          <button class="turn-n" data-turn="2">2</button>
-          <button class="turn-n" data-turn="4">4</button>
-        </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
           <button data-rpm="33">33</button>
@@ -500,15 +507,39 @@
           <button data-origin="33">33</button>
           <button data-origin="45" class="on">45</button>
         </div>
-        <div class="row trim" data-role="trim">
-          <span class="label">trim — a few percent either way, on top of the rate</span>
-          <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
-          <button class="trim-v" title="tap to zero">0.0%</button>
-        </div>
-        <div class="row slinky" data-role="slinky">
-          <span class="label">slinky — how far a held loop is pulled out on the groove; a look, not a sound</span>
-          <input class="slinky-in" type="range" min="0" max="100" value="0" aria-label="slinky, how far a held loop is pulled out" />
-          <button class="slinky-v" title="tap to zero">0.00</button>
+        <div class="tuning" data-role="tuning" hidden>
+          <div class="row trim" data-role="trim">
+            <span class="label">trim — a few percent either way, on top of the rate</span>
+            <input class="trim-in" type="range" min="-250" max="250" value="0" aria-label="speed trim, percent" />
+            <button class="trim-v" title="tap to zero">0.0%</button>
+          </div>
+          <div class="row chopsrc" data-role="chop-beats">
+            <span class="label">chop beats — the page's tempo through the platter, or the record's own</span>
+            <button class="chop-src" data-role="chop-source">page bpm</button>
+            <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
+          </div>
+          <div class="row turn" data-role="turn">
+            <span class="label">turn — beats a beat bounce takes, from a beat; 0 is at once</span>
+            <button class="turn-n on" data-turn="0">0</button>
+            <button class="turn-n" data-turn="1">1</button>
+            <button class="turn-n" data-turn="2">2</button>
+            <button class="turn-n" data-turn="4">4</button>
+          </div>
+          <div class="row aggro" data-role="aggro">
+            <span class="label">aggro — a beat bounce runs past the end, whips back fast and catches the beat</span>
+            <input class="aggro-in" type="range" min="0" max="100" value="0" aria-label="aggro, how far past the end and how hard back" />
+            <button class="aggro-v" title="tap to zero">0.00</button>
+          </div>
+          <div class="row slinky" data-role="slinky">
+            <span class="label">slinky — how far a held loop is pulled out on the groove; a look, not a sound</span>
+            <input class="slinky-in" type="range" min="0" max="100" value="0" aria-label="slinky, how far a held loop is pulled out" />
+            <button class="slinky-v" title="tap to zero">0.00</button>
+          </div>
+          <div class="row look" data-role="look">
+            <span class="label">the look — where the stylus sits, which way the groove winds</span>
+            <button class="stylus" data-role="stylus">stylus rides</button>
+            <button class="hand" data-role="groove-hand">groove mirrored</button>
+          </div>
         </div>
       </section>
 

@@ -143,7 +143,12 @@ class DeckUI {
   private mode: 'loop' | 'bounce' | 'beat' = 'loop';
   /** Beats a beat bounce's turn takes, from a beat: 0 is at once. */
   private turnBeats = 0;
-  private readonly turnRow: HTMLElement;
+  /** 0…1: a beat bounce that runs past the end, whips back and catches the beat. */
+  private aggro = 0;
+  private readonly aggroIn: HTMLInputElement;
+  private readonly aggroV: HTMLButtonElement;
+  /** The whip back under way: the flip's place and time, and the beat it must catch. */
+  private catching: { pF: number; tF: number; v: number; beatF: number; period: number; start: number } | null = null;
   /** Bounce: which way the record is currently going, ±1. */
   private dir = 1;
   /** The record's latched loop, frames; null = the whole record. */
@@ -274,12 +279,35 @@ class DeckUI {
     // beat bounce: the same ping-pong, but it does not wait to run off the
     // end — it turns from a beat, so the beat is kept through the turn, and
     // the turn takes a whole number of beats (0 = at once). See beatTurn().
-    this.turnRow = q('.turn');
+    // The tuning menu: everything that is a number to play with, folded
+    // away so the deck stays a deck.
+    const tuning = q('.tuning');
+    const tuneBtn = q<HTMLButtonElement>('.tune');
+    tuneBtn.addEventListener('click', () => {
+      tuning.hidden = !tuning.hidden;
+      tuneBtn.classList.toggle('on', !tuning.hidden);
+    });
+    this.aggroIn = q<HTMLInputElement>('.aggro-in');
+    this.aggroV = q<HTMLButtonElement>('.aggro-v');
+    const paintAggro = (): void => {
+      this.aggroIn.value = String(Math.round(this.aggro * 100));
+      this.aggroV.textContent = this.aggro.toFixed(2);
+      this.aggroV.classList.toggle('on', this.aggro > 0);
+    };
+    this.aggroIn.addEventListener('input', () => {
+      this.aggro = Number(this.aggroIn.value) / 100;
+      paintAggro();
+    });
+    this.aggroV.addEventListener('click', () => {
+      this.aggro = 0;
+      paintAggro();
+    });
+    paintAggro();
     this.modeBtn.addEventListener('click', () => {
+      this.catching = null;
       this.mode = this.mode === 'loop' ? 'bounce' : this.mode === 'bounce' ? 'beat' : 'loop';
       this.modeBtn.textContent = this.mode === 'beat' ? 'beat bounce' : this.mode;
       this.modeBtn.classList.toggle('on', this.mode !== 'loop');
-      this.turnRow.hidden = this.mode !== 'beat';
       this.dir = this.reversed ? -1 : 1;
       this.applyRecordLoop();
       this.applySpeed();
@@ -586,12 +614,71 @@ class DeckUI {
    * beat from which that reach stays inside the bounds (mirrored going
    * back). Beats are the chop's (page or own), from the record's start.
    */
-  private beatBounce(s: DeckStatus, b: { in: number; out: number }, start: number): void {
+  /** How far past the end an aggro bounce runs, tape frames: up to half a beat. */
+  private overshoot(sr: number): number {
+    return this.aggro > 0 ? (this.aggro * this.chopFrames(1, sr)) / 2 : 0;
+  }
+
+  /**
+   * The aggro bounce's whip back. At the flip the record was some phase
+   * into a beat, going forward; coming back faster than it went (up to 2×,
+   * the deck's ceiling) its phase runs backwards faster than the beat clock
+   * runs forwards, so the two meet — and there the return drops to the
+   * platter's own rate, on the beat, backwards. The meeting is predicted
+   * from the deck's own speed and asked for a follower's lag early.
+   */
+  private catchBeat(s: DeckStatus, nowMs: number): void {
+    const c = this.catching;
+    if (!c) return;
+    const t = nowMs / 1000;
+    if (this.platter.state.held || t - c.tF > 4 * c.period) {
+      this.catching = null;
+      this.applySpeed();
+      return;
+    }
+    const wrap = (x: number): number => ((x % 1) + 1) % 1;
+    // Record phase (backwards) plus the clock's phase since the flip.
+    const sum = wrap((s.pos - c.start) / c.beatF + (c.pF - c.start) / c.beatF + (t - c.tF) / c.period);
+    const rate = Math.abs(s.speed); // the deck's, not the ask
+    const closing = (rate * s.sampleRate) / c.beatF - 1 / c.period; // per second, downwards
+    if (closing <= 0) return;
+    const toMeet = sum / closing;
+    if (toMeet <= 0.045 + 1 / 60) {
+      this.catching = null;
+      this.platter.turn(this.platter.state.omega, -c.v, 0.05);
+      this.applySpeed();
+    }
+  }
+
+  private beatBounce(s: DeckStatus, b: { in: number; out: number }, start: number, nowMs: number): void {
     const beatF = this.chopFrames(1, s.sampleRate);
     if (!(beatF > 0)) return;
     const reach = (this.turnBeats * beatF) / 4;
     const rate = Math.abs(s.speed);
     if (rate < 0.05) return;
+    if (this.aggro > 0 && this.dir > 0 && s.speed > 0) {
+      // Aggro: run past the end by the overshoot, then whip back — at once,
+      // faster than it went — and catch the beat on the way (catchBeat).
+      const over = this.overshoot(s.sampleRate);
+      const leadF = 0.045 * rate * s.sampleRate;
+      if (s.pos < b.out + over - leadF) return;
+      const v = Math.abs(this.platter.state.omega) || this.nominalRate();
+      const k = Math.min(SPEED_MAX / v, 1 + this.aggro);
+      this.dir = -1;
+      this.platter.turn(v, -k * v, 0);
+      this.catching = {
+        pF: s.pos,
+        tF: nowMs / 1000,
+        v,
+        beatF,
+        period: beatF / (this.nominalRate() * s.sampleRate),
+        start,
+      };
+      // The motor holds the whip's speed until the beat is caught; then
+      // applySpeed() gives it the platter's own rate back.
+      this.platter.setTarget(-k * v);
+      return;
+    }
     // Headroom: the turn's far point must stay a hair inside the bounds
     // either way, or the deck clamps at the tape's end and brakes (and a
     // brake is not a turn). At the record's start that means the first
@@ -823,15 +910,20 @@ class DeckUI {
         d.speed(Math.max(-SPEED_MAX, Math.min(SPEED_MAX, w)));
       }
     }
+    if (this.catching) this.catchBeat(s, nowMs);
     if (b && (this.mode === 'bounce' || this.mode === 'beat') && !this.printing && !this.chop) {
-      if (this.mode === 'beat' && clip && !this.platter.turning) this.beatBounce(s, b, clip.start);
+      if (this.mode === 'beat' && clip && !this.platter.turning && !this.catching) this.beatBounce(s, b, clip.start, nowMs);
       // Off the end going forward, or off the start going back: turn the
       // motor round. The platter does the rest — decelerates through zero,
       // pitch falling away and returning — and the head comes back. (In beat
-      // bounce this is the backstop, for a region too short for a turn.)
-      if (this.dir > 0 && s.pos >= b.out && s.speed > 0) this.dir = -1;
+      // bounce this is the backstop, for a region too short for a turn; an
+      // aggro bounce is allowed its run past the end.)
+      const over = this.mode === 'beat' ? this.overshoot(s.sampleRate) : 0;
+      const was = this.dir;
+      if (this.dir > 0 && s.pos >= b.out + over && s.speed > 0) this.dir = -1;
       else if (this.dir < 0 && s.pos <= b.in && s.speed < 0) this.dir = 1;
-      this.applySpeed();
+      // The whip holds its own target until the beat is caught.
+      if (this.dir !== was || !this.catching) this.applySpeed();
     }
     if (clip && clip.stop > clip.start) {
       const len = clip.stop - clip.start;
