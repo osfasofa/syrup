@@ -128,6 +128,10 @@ export class Platter {
   /** Where the stylus is: riding the groove round the disc (the phosphor's
    *  view), or on a fixed arm with the record turning under it. */
   stylus: 'ride' | 'arm' = 'ride';
+  /** Which way the groove winds from the outside in. A real record's winds
+   *  counter-clockwise (the platter turns clockwise under a fixed stylus),
+   *  which is −1 here; +1 is the mirror the phosphor view grew up with. */
+  hand: 1 | -1 = 1;
   private lastPointerAngle = 0;
   private lastMoveMs = 0;
   private lastFrameMs = 0;
@@ -298,7 +302,7 @@ export class Platter {
     // arm's angle: the rotation follows the head, not the flywheel's angle.
     const lay = this.groove ? this.layout(this.groove, r) : null;
     const headU = lay ? lay.m(lay.p) : 0;
-    const rot = this.stylus === 'arm' && lay ? ARM_ANGLE - headU * lay.turns * 2 * Math.PI : this.angle;
+    const rot = this.stylus === 'arm' && lay ? ARM_ANGLE - this.hand * headU * lay.turns * 2 * Math.PI : this.angle;
     g.rotate(rot);
 
     if (this.groove && lay) this.drawGroove(g, r, s, this.groove, lay);
@@ -459,8 +463,9 @@ export class Platter {
       if (t <= lo) return before + ((t - li) / (lo - li)) * span;
       return before + span + ((t - lo) / (1 - lo)) * after;
     };
+    const hand = this.hand;
     const spiral = (u: number): [number, number] => {
-      const a = u * turns * 2 * Math.PI;
+      const a = hand * u * turns * 2 * Math.PI;
       const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
@@ -476,7 +481,7 @@ export class Platter {
     // the size or the slinky layout changes, and blitted under the rotation.
     const wave = this.wave;
     if (wave && wave.min.length > 1) {
-      const key = `${String(s)}|${String(wave.min.length)}|${z.toFixed(3)}|${String(li)}|${String(lo)}|${String(turns)}`;
+      const key = `${String(s)}|${String(wave.min.length)}|${z.toFixed(3)}|${String(li)}|${String(lo)}|${String(turns)}|${String(this.hand)}`;
       if (key !== this.waveKey) {
         this.waveKey = key;
         this.paintWave(wave, r, s, turns, m, spiral);

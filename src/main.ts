@@ -105,6 +105,7 @@ for (const which of ['a', 'b'] as const) {
 // ------------------------------------------------------------------ a deck
 
 const STYLUS_KEY = 'syrup.stylus';
+const HAND_KEY = 'syrup.groove-hand';
 
 class DeckUI {
   deck: DeckController | null = null;
@@ -330,6 +331,34 @@ class DeckUI {
       paintStylus();
     });
     paintStylus();
+
+    // The groove's hand: as a record is cut (counter-clockwise from the
+    // outside in, so a fixed arm sees the platter turn clockwise), or the
+    // mirror the phosphor view began with.
+    const handBtn = q<HTMLButtonElement>('.hand');
+    const paintHand = (): void => {
+      const cut = this.platter.hand === -1;
+      handBtn.textContent = cut ? 'groove as cut' : 'groove mirrored';
+      handBtn.classList.toggle('on', cut);
+      handBtn.title = cut
+        ? 'the groove winds in counter-clockwise, as a record is cut — tap for the mirror'
+        : 'the groove winds in clockwise, a mirror of a real record — tap for as cut';
+    };
+    try {
+      if (localStorage.getItem(HAND_KEY) === 'cut') this.platter.hand = -1;
+    } catch {
+      /* fine */
+    }
+    handBtn.addEventListener('click', () => {
+      this.platter.hand = this.platter.hand === -1 ? 1 : -1;
+      try {
+        localStorage.setItem(HAND_KEY, this.platter.hand === -1 ? 'cut' : 'mirror');
+      } catch {
+        /* fine */
+      }
+      paintHand();
+    });
+    paintHand();
 
     // Whose beat a chop is: the page's (so chops line up with the cassette's
     // grid whatever the platter does) or the record's own, editable.

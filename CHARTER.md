@@ -198,6 +198,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     view. `arm`: a tonearm from a pivot at the corner to a fixed angle, and the record turns so the
     groove under the head sits there — a turntable's view. The switch is drawing only: the groove,
     the phosphor and the sound are the same either way, and the choice is kept per browser.
+24. **The groove has a hand, and it was the wrong one** (owner's question, 2026-08-30). A real
+    record's groove winds in counter-clockwise from the outside — the platter turns clockwise
+    under a fixed stylus. The phosphor view's spiral wound clockwise: a mirror, invisible while the
+    stylus rode the groove, and the reason the arm turned the record backwards. The sound was
+    always forward. `groove as cut` / `groove mirrored` is a per-deck switch, kept per browser,
+    because the owner likes the mirror's feel; the default stays the mirror until they choose.
 
 ## 7. Open questions
 
