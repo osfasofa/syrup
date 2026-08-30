@@ -9,7 +9,7 @@
 // it again punches out. A refusal to record is never silent.
 import type { DeckController } from '@sk/audio/deck';
 import { BLOCK_FRAMES, XPORT } from '@sk/audio/tape-fmt.gen';
-import { deleteTakes } from '@sk/storage/db';
+import { deleteTakes, putTake } from '@sk/storage/db';
 import { groupTakes, nextFreeFrame, STOCK_NAMES, type TakeGroup } from './takes';
 import { Picker } from '../ui/picker';
 
@@ -17,8 +17,8 @@ export interface CassetteHost {
   resume(): void;
   error(msg: string): void;
   fmtTime(frames: number, sr: number): string;
-  /** Cut a take: it becomes a plate in the crate. */
-  cut(g: TakeGroup, name: string, deck: DeckController): Promise<void>;
+  /** Cut a take: it becomes a plate in the crate. `trackMask` picks what is summed. */
+  cut(g: TakeGroup, name: string, deck: DeckController, trackMask: number): Promise<void>;
 }
 
 export class Cassette {
@@ -27,6 +27,10 @@ export class Cassette {
   private rate = 1;
   private wasRecording = false;
   private wasRolling = false;
+  /** Which track ● records onto. All four play. */
+  private track = 0;
+  /** A pending in-point from the `in` button, frames, or null. */
+  private inPoint: number | null = null;
   private announced = false;
   private playingTo = -1; // frame at which a take's playback stops
   /** Loop the take that is playing — the dub-tape mode. */
@@ -71,6 +75,48 @@ export class Cassette {
       }
     });
     q<HTMLButtonElement>('.stop').addEventListener('click', () => this.deck?.stop());
+    // The track ● records onto. Playback is all four at unity — the
+    // platform's deck sums them with no per-track level yet (its T-037).
+    for (const b of Array.from(root.querySelectorAll<HTMLButtonElement>('[data-track]'))) {
+      b.addEventListener('click', () => {
+        this.track = Number(b.dataset['track']);
+        for (const o of root.querySelectorAll<HTMLButtonElement>('[data-track]')) o.classList.toggle('on', o === b);
+        if (this.isRecording()) this.deck?.arm(1 << this.track); // a moving punch: the next block lands here
+      });
+    }
+    // In / out: a take marked by hand at the head, on the chosen track. `in`
+    // opens it; `out` closes it and makes the take.
+    const inBtn = q<HTMLButtonElement>('.mark-in');
+    inBtn.addEventListener('click', () => {
+      const d = this.deck;
+      if (!d) return;
+      this.inPoint = d.status().pos;
+      inBtn.classList.add('on');
+    });
+    q<HTMLButtonElement>('.mark-out').addEventListener('click', () => {
+      const d = this.deck;
+      if (!d || this.inPoint === null) {
+        this.host.error('press in first — a take needs a start');
+        return;
+      }
+      const stop = d.status().pos;
+      const start = this.inPoint;
+      this.inPoint = null;
+      inBtn.classList.remove('on');
+      if (stop - start < d.tape.sampleRate * 0.05) {
+        this.host.error('that take would be shorter than a splice — move the head first');
+        return;
+      }
+      void putTake(d.db, {
+        id: crypto.randomUUID(),
+        tapeId: d.tape.id,
+        track: this.track,
+        start: Math.min(start, stop),
+        stop: Math.max(start, stop),
+        stock: d.tape.stockId,
+        tsMs: Date.now(),
+      }).then(() => this.refresh());
+    });
     const loopBtn = q<HTMLButtonElement>('.cloop');
     loopBtn.addEventListener('click', () => {
       this.looping = !this.looping;
@@ -126,7 +172,7 @@ export class Cassette {
     this.playingGroup = null;
     d.setLoop(0, 0, false);
     // rolling: punch in at the playhead and sum — tape physics.
-    d.arm(0b0001);
+    d.arm(1 << this.track);
     d.record(0);
     void this.verifyPunch(d);
   }
@@ -179,24 +225,31 @@ export class Cassette {
       this.groups.map((g, i) => ({
         value: g,
         name: `take ${String(i + 1)}`,
-        details: `${this.host.fmtTime(g.stop - g.start, sr)} · ${STOCK_NAMES[g.stock] ?? '?'}${g.layers > 1 ? ` · ${String(g.layers)} layers` : ''}`,
+        details: `track ${String(g.track + 1)} · ${this.host.fmtTime(g.stop - g.start, sr)} · ${STOCK_NAMES[g.stock] ?? '?'}${g.layers > 1 ? ` · ${String(g.layers)} layers` : ''}`,
         verbs: [
           { label: this.playingGroup === g && this.isRolling() ? 'stop' : 'play', run: () => this.playTake(g) },
           {
             label: 'cut',
-            run: (b) => {
-              b.disabled = true;
-              b.textContent = 'cutting…';
-              void this.host
-                .cut(g, `take ${String(i + 1)}`, d)
-                .catch((err: unknown) => this.host.error(err instanceof Error ? err.message : String(err)))
-                .finally(() => this.render());
-            },
+            run: (b) => this.cutWith(b, g, `take ${String(i + 1)}`, d, 0xf),
+          },
+          {
+            label: 'cut track',
+            run: (b) => this.cutWith(b, g, `take ${String(i + 1)} · track ${String(g.track + 1)}`, d, 1 << g.track),
           },
           { label: 'forget', run: () => void this.deleteTake(g) },
         ],
       })),
     );
+  }
+
+  /** Cut: the whole mix of the region, or one track of it. */
+  private cutWith(b: HTMLButtonElement, g: TakeGroup, name: string, d: DeckController, mask: number): void {
+    b.disabled = true;
+    b.textContent = 'cutting…';
+    void this.host
+      .cut(g, name, d, mask)
+      .catch((err: unknown) => this.host.error(err instanceof Error ? err.message : String(err)))
+      .finally(() => this.render());
   }
 
   private isRolling(): boolean {

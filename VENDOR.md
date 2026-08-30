@@ -42,6 +42,10 @@ bit-identical at defaults. Until each lands, SYRUP does the honest thing and say
    terminates the worker on `pagehide` by reaching past a private field (`src/decks/boot.ts`,
    `releaseDeck`). Found on the first same-tab reload.
 
+4. **Per-track level and mute** — upstream **T-037** / [#67](https://github.com/osfasofa/sofakit/issues/67).
+   The deck's four tracks sum with no gain, pan or mute and no op to set one. Until it lands the
+   four-track plays all four at unity and says so; a solo is a cut with a track mask.
+
 Filed together as sofakit PR #62.
 
 ## Log

@@ -536,9 +536,9 @@ function shareLabel(sha: string): string {
 }
 
 /** A mark on a tape becomes a plate: cut, shelved, and sent to the link. */
-async function cutMark(g: TakeGroup, name: string, deck: DeckController): Promise<void> {
+async function cutMark(g: TakeGroup, name: string, deck: DeckController, trackMask: number): Promise<void> {
   const device = session?.device ?? 'here';
-  const plate: Plate = await cutPlate(deck, g, `${name} · ${device}`, device);
+  const plate: Plate = await cutPlate(deck, g, `${name} · ${device}`, device, 45, trackMask);
   await crate.refresh();
   pipeline.share(plate);
 }

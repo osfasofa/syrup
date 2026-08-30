@@ -12,8 +12,9 @@ export async function cutPlate(
   name: string,
   device: string,
   origin = 45,
+  trackMask = 0xf,
 ): Promise<Plate> {
-  const r = await deck.exportWav(region.start, region.stop);
+  const r = await deck.exportWav(region.start, region.stop, trackMask);
   const wav = r.wav as ArrayBuffer;
   const id = await sha256(wav);
   const plate: Plate = {

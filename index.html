@@ -111,7 +111,7 @@
       .rate button, .origin button { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
       .origin button { min-height: 36px; padding: 0.3rem 0.6rem; color: var(--dim); }
       .origin button.on { color: var(--purple); }
-      .rate .label, .origin .label, .chops .label, .trim .label, .sources .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .origin .label, .chops .label, .trim .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -193,6 +193,9 @@
       .cassette .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
       .cassette .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
       .cassette .transport { align-items: center; }
+      .tracks button { min-width: 2.6rem; font-weight: 700; }
+      .mark-in, .mark-out { color: var(--dim); font-size: 0.8rem; }
+      .mark-in.on { color: var(--purple); border-color: var(--purple); }
       #rec {
         width: 3.4rem; height: 3.4rem; border-radius: 50%; padding: 0;
         border: 2px solid var(--rec); color: var(--rec); font-size: 1.3rem; line-height: 1;
@@ -401,12 +404,21 @@
           <button class="play" data-role="play">play</button>
           <button class="stop" data-role="stop">stop</button>
           <button class="cloop" data-role="cassette-loop" title="cycle the take that is playing — a dub tape">loop</button>
+          <button class="mark-in" data-role="mark-in" title="the start of a take, at the head">in</button>
+          <button class="mark-out" data-role="mark-out" title="the end of a take, at the head — makes the take">out</button>
           <select class="stock" aria-label="cassette stock" title="printed on the way in — never applied on playback">
             <option value="0">quartz</option>
             <option value="1">bronze</option>
             <option value="2">shell</option>
             <option value="255">raw</option>
           </select>
+        </div>
+        <div class="row tracks" data-role="tracks">
+          <span class="label">track — where ● records; all four play</span>
+          <button data-track="0" class="on">1</button>
+          <button data-track="1">2</button>
+          <button data-track="2">3</button>
+          <button data-track="3">4</button>
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">play it back slower still — the second generation</span>

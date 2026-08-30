@@ -24,7 +24,7 @@ export interface ListenerHost {
   error(msg: string): void;
   fmtTime(frames: number, sr: number): string;
   /** Cut a kept take: it becomes a plate in the crate. */
-  cut(g: TakeGroup, name: string, deck: DeckController): Promise<void>;
+  cut(g: TakeGroup, name: string, deck: DeckController, trackMask: number): Promise<void>;
 }
 
 /** Seconds of history the strip shows. */
@@ -191,7 +191,7 @@ export class Listener {
               b.disabled = true;
               b.textContent = 'cutting…';
               void this.host
-                .cut(this.groupOf(t), `keep ${String(i + 1)}`, d)
+                .cut(this.groupOf(t), `keep ${String(i + 1)}`, d, 0xf)
                 .catch((err: unknown) => this.host.error(err instanceof Error ? err.message : String(err)))
                 .finally(() => this.render());
             },

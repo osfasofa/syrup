@@ -29,7 +29,10 @@ workstation.
    product.**
 2. **One crossfader**, which can be run reversed ("hamster"), with **chop** (a momentary loop of the
    last ½, 1 or 2 beats on the active deck) and **cut** stabs.
-3. **One cassette.** Record captures the *mix* — both decks through the fader, plus whatever is on
+3. **One cassette, four tracks.** One tape, one transport — the platform's deck is a four-track by
+   construction. A track button says where ● records; all four play, at unity until the platform
+   grows per-track level (its T-037); a solo is a cut with a track mask. `in` and `out` mark a take
+   by hand at the head. Record captures the *mix* — both decks through the fader, plus whatever is on
    the input — to tape at 1×, with the cassette's stock printed on the way in: hiss, wear and wobble
    are baked, never applied on playback. The cassette is the third transport and can itself be
    slowed, which is the second generation of the historical chain. The one record button is the only
