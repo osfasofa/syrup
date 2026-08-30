@@ -846,6 +846,21 @@ el<HTMLInputElement>('dev-slinky').addEventListener('input', (e) => {
   setSlinky(Number((e.target as HTMLInputElement).value) / 100);
 });
 
+// The platform's deck guards the page with a "leave site?" prompt while a
+// take is open — right for a cassette take, wrong for the listener, which is
+// always recording: every navigation would prompt. The listener's material
+// is on disk as it rolls and its open take is recovered at the next boot, so
+// when the only open take is the listener's, the prompt is swallowed here
+// (a capture listener, registered before the deck's, stops it reaching the
+// deck's handler). A cassette take in progress still prompts.
+addEventListener(
+  'beforeunload',
+  (e) => {
+    if (!cassette.deck?.status().recording) e.stopImmediatePropagation();
+  },
+  { capture: true },
+);
+
 // Leaving the page releases both tapes (see `releaseDeck`).
 addEventListener('pagehide', () => {
   for (const d of [uiA.deck, uiB.deck, cassette.deck, listener.deck]) if (d) releaseDeck(d);

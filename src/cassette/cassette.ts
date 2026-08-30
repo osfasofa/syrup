@@ -9,7 +9,7 @@
 // it again punches out. A refusal to record is never silent.
 import type { DeckController } from '@sk/audio/deck';
 import { BLOCK_FRAMES, XPORT } from '@sk/audio/tape-fmt.gen';
-import { deleteTakes, putTake } from '@sk/storage/db';
+import { deleteTakes } from '@sk/storage/db';
 import { groupTakes, nextFreeFrame, STOCK_NAMES, type TakeGroup } from './takes';
 import { Picker } from '../ui/picker';
 import { Strip } from './strip';
@@ -28,10 +28,10 @@ export class Cassette {
   private rate = 1;
   private wasRolling = false;
   private lastGeneration = -1;
+  private scrubbing = false;
+  private stickyPlay = false;
   /** Which track ● records onto. All four play. */
   private track = 0;
-  /** A pending in-point from the `in` button, frames, or null. */
-  private inPoint: number | null = null;
   private announced = false;
   private playingTo = -1; // frame at which a take's playback stops
   /** Loop the take that is playing — the dub-tape mode. */
@@ -71,6 +71,34 @@ export class Cassette {
         if (!d || this.isRecording()) return;
         d.seek(f);
       },
+      // Scrubbing is the record's gesture on tape: the hand owns the speed;
+      // play is sticky, so a tape that was playing goes back to 1× when the
+      // hand lets go, and a tape that was stopped stops again.
+      onGrab: () => {
+        const d = this.deck;
+        if (!d || this.isRecording()) return;
+        this.host.resume();
+        const st = d.status().state;
+        this.stickyPlay = st === XPORT.ROLLING || st === XPORT.SPINUP;
+        this.scrubbing = true;
+        if (st === XPORT.STOPPED || st === XPORT.BRAKING) d.play();
+        d.speed(0);
+      },
+      onScrub: (r) => {
+        const d = this.deck;
+        if (!d || !this.scrubbing) return;
+        d.speed(r * this.rate);
+      },
+      onRelease: () => {
+        const d = this.deck;
+        if (!d || !this.scrubbing) return;
+        this.scrubbing = false;
+        if (this.stickyPlay) d.speed(this.rate);
+        else {
+          d.stop();
+          d.speed(this.rate);
+        }
+      },
     });
     this.picker = new Picker<TakeGroup>(q('.takes'), (g) => `${String(g.start)}-${String(g.stop)}`, 'no takes yet — the mix is recorded here, grime and all');
     this.stockSel = q<HTMLSelectElement>('.stock');
@@ -100,40 +128,47 @@ export class Cassette {
         if (this.isRecording()) this.deck?.arm(1 << this.track); // a moving punch: the next block lands here
       });
     }
-    // In / out: a take marked by hand at the head, on the chosen track. `in`
-    // opens it; `out` closes it and makes the take.
-    const inBtn = q<HTMLButtonElement>('.mark-in');
-    inBtn.addEventListener('click', () => {
+    const loopBtn = q<HTMLButtonElement>('.cloop');
+    // In / out: the loop's points, set at the head — the strip's brackets by
+    // button. `out` engages the loop. `cut loop` makes a plate of the region.
+    q<HTMLButtonElement>('.mark-in').addEventListener('click', () => {
       const d = this.deck;
       if (!d) return;
-      this.inPoint = d.status().pos;
-      inBtn.classList.add('on');
+      const at = d.status().pos;
+      const out = d.tape.loop.out > at + d.tape.sampleRate * 0.05 ? d.tape.loop.out : d.tape.lengthFrames;
+      this.playingGroup = null;
+      d.setLoop(at, out, this.looping);
     });
     q<HTMLButtonElement>('.mark-out').addEventListener('click', () => {
       const d = this.deck;
-      if (!d || this.inPoint === null) {
-        this.host.error('press in first — a take needs a start');
-        return;
-      }
-      const stop = d.status().pos;
-      const start = this.inPoint;
-      this.inPoint = null;
-      inBtn.classList.remove('on');
-      if (stop - start < d.tape.sampleRate * 0.05) {
-        this.host.error('that take would be shorter than a splice — move the head first');
-        return;
-      }
-      void putTake(d.db, {
-        id: crypto.randomUUID(),
-        tapeId: d.tape.id,
-        track: this.track,
-        start: Math.min(start, stop),
-        stop: Math.max(start, stop),
-        stock: d.tape.stockId,
-        tsMs: Date.now(),
-      }).then(() => this.refresh());
+      if (!d) return;
+      const at = d.status().pos;
+      const inF = d.tape.loop.in < at - d.tape.sampleRate * 0.05 ? d.tape.loop.in : 0;
+      this.playingGroup = null;
+      this.looping = true;
+      loopBtn.classList.add('on');
+      d.setLoop(inF, at, true);
+      this.playingTo = -1;
     });
-    const loopBtn = q<HTMLButtonElement>('.cloop');
+    q<HTMLButtonElement>('.cut-loop').addEventListener('click', (e) => {
+      const d = this.deck;
+      const b = e.currentTarget as HTMLButtonElement;
+      if (!d || d.tape.loop.out <= d.tape.loop.in) {
+        this.host.error('set a loop first — in and out, or the brackets on the strip');
+        return;
+      }
+      const g: TakeGroup = {
+        track: this.track,
+        start: d.tape.loop.in,
+        stop: d.tape.loop.out,
+        layers: 1,
+        tsMs: Date.now(),
+        stock: d.tape.stockId,
+        ids: [],
+      };
+      this.cutWith(b, g, `loop ${this.host.fmtTime(g.stop - g.start, d.tape.sampleRate)}`, d, 0xf);
+      b.textContent = 'cut loop';
+    });
     loopBtn.addEventListener('click', () => {
       this.looping = !this.looping;
       loopBtn.classList.toggle('on', this.looping);
@@ -259,12 +294,17 @@ export class Cassette {
 
   /** Cut: the whole mix of the region, or one track of it. */
   private cutWith(b: HTMLButtonElement, g: TakeGroup, name: string, d: DeckController, mask: number): void {
+    const label = b.textContent ?? '';
     b.disabled = true;
     b.textContent = 'cutting…';
     void this.host
       .cut(g, name, d, mask)
       .catch((err: unknown) => this.host.error(err instanceof Error ? err.message : String(err)))
-      .finally(() => this.render());
+      .finally(() => {
+        b.disabled = false;
+        b.textContent = label;
+        this.render();
+      });
   }
 
   private isRolling(): boolean {

@@ -193,9 +193,9 @@
       .cassette .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
       .cassette .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
       .cassette .transport { align-items: center; }
-      .cassette .cstrip { width: 100%; height: 5.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; cursor: crosshair; }
+      .cassette .cstrip { width: 100%; height: 8.5rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; cursor: grab; touch-action: none; }
       .tracks button { min-width: 2.6rem; font-weight: 700; }
-      .mark-in, .mark-out { color: var(--dim); font-size: 0.8rem; }
+      .mark-in, .mark-out, .cut-loop { color: var(--dim); font-size: 0.8rem; }
       .mark-in.on { color: var(--purple); border-color: var(--purple); }
       #rec {
         width: 3.4rem; height: 3.4rem; border-radius: 50%; padding: 0;
@@ -407,8 +407,9 @@
           <button class="play" data-role="play">play</button>
           <button class="stop" data-role="stop">stop</button>
           <button class="cloop" data-role="cassette-loop" title="cycle the take that is playing — a dub tape">loop</button>
-          <button class="mark-in" data-role="mark-in" title="the start of a take, at the head">in</button>
-          <button class="mark-out" data-role="mark-out" title="the end of a take, at the head — makes the take">out</button>
+          <button class="mark-in" data-role="mark-in" title="loop in, at the head">in</button>
+          <button class="mark-out" data-role="mark-out" title="loop out, at the head — engages the loop">out</button>
+          <button class="cut-loop" data-role="cut-loop" title="cut the loop's region to a plate">cut loop</button>
           <select class="stock" aria-label="cassette stock" title="printed on the way in — never applied on playback">
             <option value="0">quartz</option>
             <option value="1">bronze</option>

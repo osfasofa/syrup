@@ -151,8 +151,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 15. **The strip is the pyramid** (pin 7c5eea4). The cassette's strip reads the platform's
     on-disk peaks — four lanes, the head fixed at centre, the tape flowing under it — cached on a
     window twice the strip, keyed on the deck's generation, refreshed on a clock while recording.
-    The loop's brackets are dragged on it; a tap seeks. A loop set by hand is the region until a
-    take is chosen again.
+    The loop's brackets are dragged on it; the tape itself is scrubbed by hand like the record
+    (play is sticky, a still finger holds it, letting go returns to 1× or to stopped) and a double
+    tap puts the head. `in` / `out` set the loop's points at the head; `cut loop` makes a plate of
+    the region. A loop set by hand is the region until a take is chosen again.
+16. **The listener does not guard the page** (2026-08-29). The platform's deck prompts "leave
+    site?" while a take is open — right for a cassette take, wrong for a recorder that is always
+    recording. When the only open take is the listener's, the prompt is swallowed; its material is
+    on disk as it rolls and its open take is recovered at the next boot.
 
 ## 7. Open questions
 

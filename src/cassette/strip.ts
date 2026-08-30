@@ -1,5 +1,6 @@
 // The cassette's strip: the tape's waveform flowing under a fixed playhead,
-// four lanes, with the loop's in and out as brackets you drag. The peaks
+// four lanes, with the loop's in and out as brackets you drag, and the tape
+// itself scrubbed by hand like the record (a double tap puts the head). The peaks
 // come from the platform's on-disk pyramid (deck.peaks, pinned 7c5eea4):
 // one request per lane per refresh, cached on a window twice the strip's
 // width and keyed on the deck's generation, refreshed when the head leaves
@@ -16,9 +17,22 @@ const TRACKS = 4;
 export interface StripEvents {
   /** The user dragged a bracket: a new loop in/out (frames). */
   onLoop(inF: number, outF: number): void;
-  /** The user tapped the strip: seek there (frames). */
+  /** The user double-tapped the strip: seek there (frames). */
   onSeek(frame: number): void;
+  /** A hand took the tape: scrubbing begins. */
+  onGrab(): void;
+  /** The hand's speed as a tape rate (1 = the tape flowing at 1×), while scrubbing. */
+  onScrub(rate: number): void;
+  /** The hand let go. */
+  onRelease(): void;
 }
+
+/** Velocity smoothing while the tape is held, seconds. */
+const GRAB_TAU = 0.045;
+/** A finger that has not moved for this long holds the tape still. */
+const STILL_S = 0.06;
+/** Two taps within this many ms is a seek. */
+const DOUBLE_MS = 300;
 
 interface Cache {
   start: number; // first frame of the cached window
@@ -33,7 +47,12 @@ export class Strip {
   private cache: Cache | null = null;
   private fetching = false;
   private lastFetch = 0;
-  private drag: 'in' | 'out' | null = null;
+  private drag: 'in' | 'out' | 'tape' | null = null;
+  private lastX = 0;
+  private lastMoveMs = 0;
+  private lastDownMs = 0;
+  private scrubRate = 0;
+  private scrubSent = NaN;
   private pos = 0;
   private loop = { in: 0, out: 0, on: false };
   private sr = 48000;
@@ -76,11 +95,24 @@ export class Strip {
     const grab = 14; // css px
     const xin = this.xOf(this.loop.in, w);
     const xout = this.xOf(this.loop.out, w);
+    const now = performance.now();
     if (Math.abs(x - xin) < grab) this.drag = 'in';
     else if (Math.abs(x - xout) < grab) this.drag = 'out';
-    else {
+    else if (now - this.lastDownMs < DOUBLE_MS) {
+      // A double tap: put the head there.
+      this.lastDownMs = 0;
       this.ev.onSeek(Math.max(0, Math.min(this.length, this.frameAt(e.clientX))));
       return;
+    } else {
+      // A hand on the tape: it follows the finger, like the record.
+      this.drag = 'tape';
+      this.lastDownMs = now;
+      this.lastX = e.clientX;
+      this.lastMoveMs = now;
+      this.scrubRate = 0;
+      this.scrubSent = NaN;
+      this.ev.onGrab();
+      this.sendScrub();
     }
     try {
       this.canvas.setPointerCapture(e.pointerId);
@@ -91,6 +123,22 @@ export class Strip {
 
   private move(e: PointerEvent): void {
     if (!this.drag) return;
+    if (this.drag === 'tape') {
+      const now = performance.now();
+      const dt = Math.max(1, now - this.lastMoveMs) / 1000;
+      const r = this.canvas.getBoundingClientRect();
+      const dx = e.clientX - this.lastX;
+      this.lastX = e.clientX;
+      this.lastMoveMs = now;
+      // The tape flows right-to-left under the head, so a drag to the left is
+      // the tape going forward. px/s → frames/s → a rate against 1×.
+      const framesPerPx = this.windowFrames / Math.max(1, r.width);
+      const raw = (-dx / dt) * framesPerPx / this.sr;
+      const k = 1 - Math.exp(-dt / GRAB_TAU);
+      this.scrubRate += k * (raw - this.scrubRate);
+      this.sendScrub();
+      return;
+    }
     const f = Math.max(0, Math.min(this.length, this.frameAt(e.clientX)));
     const minLen = Math.round(this.sr * 0.05);
     if (this.drag === 'in') this.ev.onLoop(Math.min(f, this.loop.out - minLen), this.loop.out);
@@ -99,12 +147,21 @@ export class Strip {
 
   private up(e: PointerEvent): void {
     if (!this.drag) return;
+    const was = this.drag;
     this.drag = null;
     try {
       this.canvas.releasePointerCapture(e.pointerId);
     } catch {
       /* fine */
     }
+    if (was === 'tape') this.ev.onRelease();
+  }
+
+  private sendScrub(): void {
+    const v = Math.max(-2, Math.min(2, this.scrubRate));
+    if (Math.abs(v - this.scrubSent) < 1e-3) return;
+    this.scrubSent = v;
+    this.ev.onScrub(v);
   }
 
   /** Once per frame with the deck's status; fetches when the cache is stale. */
@@ -122,6 +179,12 @@ export class Strip {
       this.canvas.width = w;
       this.canvas.height = h;
       this.cache = null;
+    }
+    if (this.drag === 'tape' && (nowMs - this.lastMoveMs) / 1000 > STILL_S) {
+      // A finger that stops moving holds the tape without waiting for a pointermove.
+      this.scrubRate *= Math.exp(-(1 / 60) / GRAB_TAU);
+      if (Math.abs(this.scrubRate) < 0.01) this.scrubRate = 0;
+      this.sendScrub();
     }
     const win = this.windowFrames;
     const c = this.cache;
