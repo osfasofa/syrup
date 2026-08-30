@@ -193,6 +193,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     is the listener's own housekeeping (the platform has no tape deletion): every side but the
     open one goes, files, rows, journal and marks; keeps were cut to the crate when each side
     turned, so nothing kept is lost.
+23. **Two styluses, a switch** (owner, 2026-08-30, to see what the other is like). `stylus rides`:
+    the ring rides the groove round the disc, which turns by the flywheel's angle — the phosphor's
+    view. `arm`: a tonearm from a pivot at the corner to a fixed angle, and the record turns so the
+    groove under the head sits there — a turntable's view. The switch is drawing only: the groove,
+    the phosphor and the sound are the same either way, and the choice is kept per browser.
 
 ## 7. Open questions
 

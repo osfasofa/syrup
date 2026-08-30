@@ -104,6 +104,8 @@ for (const which of ['a', 'b'] as const) {
 
 // ------------------------------------------------------------------ a deck
 
+const STYLUS_KEY = 'syrup.stylus';
+
 class DeckUI {
   deck: DeckController | null = null;
   readonly platter: Platter;
@@ -304,6 +306,31 @@ class DeckUI {
       holdBtn.classList.toggle('on', this.hold);
       if (!this.hold && this.region) this.latch(null, null);
     });
+    // The stylus: riding the groove, or on an arm with the record turning
+    // under it — a switch to see what the other one is like.
+    const stylusBtn = q<HTMLButtonElement>('.stylus');
+    const paintStylus = (): void => {
+      const arm = this.platter.stylus === 'arm';
+      stylusBtn.textContent = arm ? 'arm' : 'stylus rides';
+      stylusBtn.classList.toggle('on', arm);
+      stylusBtn.title = arm ? 'the record turns under a fixed arm — tap to let the stylus ride' : 'the stylus rides the groove round the disc — tap for a fixed arm';
+    };
+    try {
+      if (localStorage.getItem(STYLUS_KEY) === 'arm') this.platter.stylus = 'arm';
+    } catch {
+      /* fine */
+    }
+    stylusBtn.addEventListener('click', () => {
+      this.platter.stylus = this.platter.stylus === 'arm' ? 'ride' : 'arm';
+      try {
+        localStorage.setItem(STYLUS_KEY, this.platter.stylus);
+      } catch {
+        /* fine */
+      }
+      paintStylus();
+    });
+    paintStylus();
+
     // Whose beat a chop is: the page's (so chops line up with the cassette's
     // grid whatever the platter does) or the record's own, editable.
     this.chopSrcBtn = q<HTMLButtonElement>('.chop-src');

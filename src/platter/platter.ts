@@ -31,6 +31,22 @@ export interface PlatterEvents {
 }
 
 /** Where the head is on the record, as the groove sees it. */
+/** The arm's angle on the screen (canvas y is down: −45° is upper right). */
+const ARM_ANGLE = -Math.PI / 4;
+/** The arm's pivot, outside the disc, in units of the canvas radius. */
+const ARM_PIVOT_ANGLE = -Math.PI / 4 + 0.1;
+const ARM_PIVOT_R = 1.27;
+
+interface GrooveLayout {
+  turns: number;
+  p: number;
+  z: number;
+  li: number;
+  lo: number;
+  m: (t: number) => number;
+  spiral: (u: number) => [number, number];
+}
+
 export interface Groove {
   /** 0 at the outer edge (the start), 1 at the label (the end). */
   progress: number;
@@ -109,6 +125,9 @@ export class Platter {
   private readonly spec: MotorSpec;
   private readonly max: number;
   private angle = 0; // radians, for drawing
+  /** Where the stylus is: riding the groove round the disc (the phosphor's
+   *  view), or on a fixed arm with the record turning under it. */
+  stylus: 'ride' | 'arm' = 'ride';
   private lastPointerAngle = 0;
   private lastMoveMs = 0;
   private lastFrameMs = 0;
@@ -275,9 +294,14 @@ export class Platter {
     g.strokeStyle = '#2b1f33';
     g.stroke();
 
-    g.rotate(this.angle);
+    // On the arm, the record turns so the groove under the head sits at the
+    // arm's angle: the rotation follows the head, not the flywheel's angle.
+    const lay = this.groove ? this.layout(this.groove, r) : null;
+    const headU = lay ? lay.m(lay.p) : 0;
+    const rot = this.stylus === 'arm' && lay ? ARM_ANGLE - headU * lay.turns * 2 * Math.PI : this.angle;
+    g.rotate(rot);
 
-    if (this.groove) this.drawGroove(g, r, s, this.groove);
+    if (this.groove && lay) this.drawGroove(g, r, s, this.groove, lay);
     // The label: plain. The groove and the stylus are the only marks.
     g.beginPath();
     g.arc(0, 0, r * LABEL_R, 0, 2 * Math.PI);
@@ -288,6 +312,42 @@ export class Platter {
     g.arc(0, 0, r * 0.035, 0, 2 * Math.PI);
     g.fillStyle = '#120c14';
     g.fill();
+    g.restore();
+
+    if (this.stylus === 'arm') this.drawArm(g, r, s, lay ? r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * headU) : r * GROOVE_OUT);
+  }
+
+  /** The tonearm: a pivot outside the disc, top right, and a straight arm to
+   *  the head at the arm's angle. Superficial — never in the record's frame. */
+  private drawArm(g: CanvasRenderingContext2D, r: number, s: number, rad: number): void {
+    const px = r + Math.cos(ARM_PIVOT_ANGLE) * r * ARM_PIVOT_R;
+    const py = r + Math.sin(ARM_PIVOT_ANGLE) * r * ARM_PIVOT_R;
+    const hx = r + Math.cos(ARM_ANGLE) * rad;
+    const hy = r + Math.sin(ARM_ANGLE) * rad;
+    g.save();
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(232, 220, 239, 0.55)';
+    g.lineWidth = Math.max(2, s * 0.008);
+    g.beginPath();
+    g.moveTo(px, py);
+    g.lineTo(hx, hy);
+    g.stroke();
+    // Headshell: a short bar across the arm at the head.
+    const ang = Math.atan2(hy - py, hx - px);
+    const hs = Math.max(6, s * 0.03);
+    g.lineWidth = Math.max(3, s * 0.014);
+    g.beginPath();
+    g.moveTo(hx - Math.cos(ang) * hs, hy - Math.sin(ang) * hs);
+    g.lineTo(hx, hy);
+    g.stroke();
+    // Pivot.
+    g.beginPath();
+    g.arc(px, py, Math.max(4, s * 0.02), 0, Math.PI * 2);
+    g.fillStyle = '#2b1f33';
+    g.fill();
+    g.lineWidth = Math.max(1, s * 0.004);
+    g.strokeStyle = 'rgba(232, 220, 239, 0.4)';
+    g.stroke();
     g.restore();
   }
 
@@ -372,7 +432,8 @@ export class Platter {
     g.restore();
   }
 
-  private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove): void {
+  /** The groove's geometry for this frame: record time → groove → the disc. */
+  private layout(gr: Groove, r: number): GrooveLayout {
     const turns = Math.max(1, gr.turns);
     const p = Math.min(1, Math.max(0, gr.progress));
     // The slinky. With a loop latched, the record is laid out in three
@@ -403,6 +464,11 @@ export class Platter {
       const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
+    return { turns, p, z, li, lo, m, spiral };
+  }
+
+  private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove, lay: GrooveLayout): void {
+    const { turns, p, z, li, lo, m, spiral } = lay;
     // The waveform along the groove — a scope trace wrapped around the
     // spiral: a band that swings radially about the groove's centreline by
     // each bin's min and max, sized to the gap between turns. Painted into

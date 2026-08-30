@@ -126,6 +126,8 @@
       .row.tempo .bpm { font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.4rem; width: 4.2rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
       .listener .listen.on { color: var(--warn); border-color: var(--warn); }
       .listener .disk-note { display: block; text-align: center; color: var(--dim); font-size: 0.68rem; }
+      .transport .stylus { color: var(--dim); font-size: 0.72rem; }
+      .transport .stylus.on { color: var(--purple); border-color: var(--purple); }
       .chops .chop-src { color: var(--dim); font-size: 0.72rem; }
       .chops .chop-src.on { color: var(--purple); border-color: var(--purple); }
       .chops .own-bpm { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.3rem; width: 3.6rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
@@ -325,6 +327,7 @@
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
+          <button class="stylus" data-role="stylus">stylus rides</button>
         </div>
         <div class="row chops" data-role="chops">
           <span class="label">chop — press to loop the last beats; with hold, it stays</span>
@@ -424,6 +427,7 @@
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
           <button class="mode" data-role="mode" title="what happens at the end of the record">loop</button>
+          <button class="stylus" data-role="stylus">stylus rides</button>
         </div>
         <div class="row chops" data-role="chops">
           <span class="label">chop — press to loop the last beats; with hold, it stays</span>
