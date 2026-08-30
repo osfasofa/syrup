@@ -208,8 +208,10 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     out on the groove is a look, never a sound, so it is a slider on the deck — 0 by default, kept
     per browser per deck — not a page rule. The footer's test knob is gone.
 26. **Four loops on the record** (owner, 2026-08-30). `in` and `out` at the head make a loop that
-    is on at once — a custom loop, not a chop's length. A slot (1–4) keeps the loop that is on;
-    a kept slot puts its loop on or lets the record run; `forget` empties the lit one. Loops are
+    is on at once — a custom loop, not a chop's length — and it is kept at once, like tape on the
+    record: in the first empty slot, else over the lit one, else the last. Nothing is saved by
+    hand (owner, 2026-08-30). A kept slot puts its loop on or lets the record run; an empty slot
+    keeps a held chop's loop; `forget` empties the lit one. Loops are
     the record's: kept per record (its crate key, or a dropped file's name and size) per browser,
     and they come back with it, though which one was on does not. The points show on the record
     as a dot (in) and a ring (out) in the slot's tint, turning with it. A slot loop and a held chop

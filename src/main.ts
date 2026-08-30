@@ -459,8 +459,15 @@ class DeckUI {
         return;
       }
       this.pendingIn = null;
-      this.loopOn = -1;
-      this.latch({ in: inF, out: at }, this.loutBtn);
+      // Tape on the record: the loop is kept the moment it is made — in the
+      // first empty slot, else over the lit one, else the last — nothing
+      // to save. (Owner, 2026-08-30.)
+      let slot = this.loops.findIndex((l) => l === null);
+      if (slot < 0) slot = this.loopOn >= 0 ? this.loopOn : 3;
+      this.loops[slot] = { in: inF, out: at };
+      this.loopOn = slot;
+      this.latch({ in: inF, out: at }, this.slotBtns[slot] ?? this.loutBtn);
+      this.saveLoops();
       this.paintLoops();
     });
     for (const b of this.slotBtns) {
@@ -468,7 +475,8 @@ class DeckUI {
       b.addEventListener('click', () => {
         const kept = this.loops[slot];
         if (!kept) {
-          // Keep the loop that is on.
+          // Keep the loop that is on — a held chop's, since in/out keep
+          // themselves the moment they are made.
           if (!this.region) {
             errEl.textContent = 'make a loop first — in and out, or a held chop';
             return;
