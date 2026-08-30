@@ -11,7 +11,7 @@ import { printFile } from './decks/print';
 import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
 import { Cassette } from './cassette/cassette';
-import { TempoStore } from './tempo/tempo';
+import { clampBpm, TempoStore } from './tempo/tempo';
 import { Session } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
@@ -109,6 +109,11 @@ class DeckUI {
   readonly platter: Platter;
   /** The record's own tempo, for chop lengths. The crate's records say; a drop is assumed 90. */
   bpm = 90;
+  /** Where a chop's beat comes from: the page's tempo (in real time, through
+   *  the platter's rate) or the record's own (in the record's time). */
+  private chopSource: 'page' | 'own' = 'page';
+  private readonly ownBpm: HTMLInputElement;
+  private readonly chopSrcBtn: HTMLButtonElement;
   /** The platter's speed, rpm. */
   private rpm = 45;
   /** The record's own speed, rpm — what it was cut at. A dub plate is cut at 45. */
@@ -299,6 +304,19 @@ class DeckUI {
       holdBtn.classList.toggle('on', this.hold);
       if (!this.hold && this.region) this.latch(null, null);
     });
+    // Whose beat a chop is: the page's (so chops line up with the cassette's
+    // grid whatever the platter does) or the record's own, editable.
+    this.chopSrcBtn = q<HTMLButtonElement>('.chop-src');
+    this.ownBpm = q<HTMLInputElement>('.own-bpm');
+    this.chopSrcBtn.addEventListener('click', () => {
+      this.chopSource = this.chopSource === 'page' ? 'own' : 'page';
+      this.paintChopSource();
+    });
+    this.ownBpm.addEventListener('change', () => {
+      this.bpm = clampBpm(Number(this.ownBpm.value));
+      this.paintChopSource();
+    });
+    this.paintChopSource();
     for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>('.chop'))) {
       const beats = Number(b.dataset['beats']);
       const lastBeats = (): { in: number; out: number } | null => {
@@ -306,7 +324,7 @@ class DeckUI {
         const clip = d?.tape.clips[0]?.[0];
         if (!d || !clip) return null;
         const s = d.status();
-        const len = Math.round((beats * 60 * s.sampleRate) / this.bpm);
+        const len = Math.round(this.chopFrames(beats, s.sampleRate));
         const out = Math.max(clip.start + Math.min(len, clip.stop - clip.start), Math.min(s.pos, clip.stop));
         return { in: Math.max(clip.start, out - len), out };
       };
@@ -402,6 +420,29 @@ class DeckUI {
     return this.region ?? { in: clip.start, out: clip.stop };
   }
 
+  /** The platter's nominal rate against the record's own speed, unsigned. */
+  private nominalRate(): number {
+    return (this.rpm / this.origin) * (1 + this.trim / 100);
+  }
+
+  /** Tape frames in `beats`: a page beat is real time, so it covers more
+   *  tape the faster the platter turns; a record beat is the record's own. */
+  private chopFrames(beats: number, sr: number): number {
+    if (this.chopSource === 'own') return (beats * 60 * sr) / this.bpm;
+    return ((beats * 60 * sr) / tempo.get().bpm) * this.nominalRate();
+  }
+
+  private paintChopSource(): void {
+    const own = this.chopSource === 'own';
+    this.chopSrcBtn.textContent = own ? 'own bpm' : 'page bpm';
+    this.chopSrcBtn.classList.toggle('on', own);
+    this.chopSrcBtn.title = own
+      ? "chops count the record's own beats — tap for the page's tempo"
+      : "chops count the page's beats, whatever the platter does — tap for the record's own";
+    this.ownBpm.hidden = !own;
+    this.ownBpm.value = String(this.bpm);
+  }
+
   /** The record's own loop: its bounds, on in loop mode, off in bounce. */
   private applyRecordLoop(): void {
     const d = this.deck;
@@ -419,6 +460,7 @@ class DeckUI {
   async put(file: File, bpm = 90, origin = 45): Promise<void> {
     await this.load(file);
     this.bpm = bpm;
+    this.paintChopSource();
     this.setOrigin(origin);
   }
 
@@ -499,6 +541,7 @@ class DeckUI {
   }
 }
 
+const tempo = new TempoStore();
 const uiA = new DeckUI('deck-a');
 const uiB = new DeckUI('deck-b');
 // ------------------------------------------------------------------ the crate and the link
@@ -546,7 +589,6 @@ async function cutMark(g: TakeGroup, name: string, deck: DeckController, trackMa
   pipeline.share(plate);
 }
 
-const tempo = new TempoStore();
 const cassette = new Cassette(el('cassette'), {
   resume,
   fmtTime,

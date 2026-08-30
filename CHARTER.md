@@ -180,7 +180,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     `bar 1 here`. The cassette records at 1×, so a beat is a fixed count of tape frames and the
     strip draws the grid over all four tracks with bar numbers; the header reads bar.beat. With
     `snap` on (the default) the brackets, in, out and a double-tap land on the nearest beat. A
-    deck's chops keep using the record's own tempo — a record has its bpm, the page has its own.
+    deck's chops count either the page's beats (the default: real time, through the platter's
+    rate, so they line up with the cassette's grid whatever the platter does) or the record's own,
+    editable on the deck — `page bpm` / `own bpm`.
+21. **The stylus is a ring** (owner, 2026-08-30). The phosphor stays the trace of the sound; the
+    head itself is a superficial ring over everything, never painted into the wake, so it can be
+    found at a glance.
 
 ## 7. Open questions
 

@@ -124,6 +124,10 @@
       .row.tempo { align-items: center; }
       .tempo .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .row.tempo .bpm { font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.4rem; width: 4.2rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
+      .chops .chop-src { color: var(--dim); font-size: 0.72rem; }
+      .chops .chop-src.on { color: var(--purple); border-color: var(--purple); }
+      .chops .own-bpm { font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.3rem; width: 3.6rem; text-align: center; min-height: 36px; box-sizing: border-box; -moz-appearance: textfield; }
+      .chops .own-bpm::-webkit-inner-spin-button, .chops .own-bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .row.tempo .bpm::-webkit-inner-spin-button, .row.tempo .bpm::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
       .row.tempo .unit, .row.tempo .meter-sig { color: var(--dim); font-size: 0.78rem; }
       .row.tempo .meter-sig { border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem 0.5rem; }
@@ -330,6 +334,8 @@
           <button class="chop" data-beats="8" data-role="chop">8</button>
           <button class="chop" data-beats="16" data-role="chop">16</button>
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
+          <button class="chop-src" data-role="chop-source">page bpm</button>
+          <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
@@ -422,6 +428,8 @@
           <button class="chop" data-beats="8" data-role="chop">8</button>
           <button class="chop" data-beats="16" data-role="chop">16</button>
           <button class="hold" data-role="hold" title="latch the next chop as the loop">hold</button>
+          <button class="chop-src" data-role="chop-source">page bpm</button>
+          <input class="own-bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="the record's own beats per minute" hidden />
         </div>
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>

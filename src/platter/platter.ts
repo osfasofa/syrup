@@ -442,6 +442,19 @@ export class Platter {
       tc.fillStyle = `rgba(${String(Math.round(170 + 85 * b))}, ${String(Math.round(120 + 135 * b))}, 255, ${String(0.15 + 0.85 * b)})`;
       tc.fillRect(r + hx - px / 2, r + hy - px / 2, px, px);
       g.drawImage(this.trail, -r, -r);
+      // The stylus itself: a ring over everything, never painted into the
+      // wake — so the head can be found at a glance while the phosphor
+      // stays the trace of the sound.
+      const rr = Math.max(4, s * 0.016);
+      g.beginPath();
+      g.arc(hx, hy, rr, 0, Math.PI * 2);
+      g.lineWidth = Math.max(1.5, s * 0.004);
+      g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      g.stroke();
+      g.beginPath();
+      g.arc(hx, hy, rr * 0.35, 0, Math.PI * 2);
+      g.fillStyle = `rgba(255, 255, 255, ${String(0.35 + 0.65 * b)})`;
+      g.fill();
     }
   }
 }
