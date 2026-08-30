@@ -160,6 +160,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     recording. When the only open take is the listener's, the prompt is swallowed; its material is
     on disk as it rolls and its open take is recovered at the next boot.
 
+17. **The stage is a tiling of cards, opt-in** (2026-08-29). The cards are windows a window
+    manager arranges: a tree of splits, dragged into zones (left, right, above, below, swap) that
+    are shown as you go, minimised to their header, hidden and brought back from the footer, saved
+    per browser, one reset back to the desk. Only with the footer's `arrange` on — off, no card
+    reacts to a hand, so a platter is always a platter. Moving a card never changes what it is.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.

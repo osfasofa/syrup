@@ -19,6 +19,7 @@ import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate } from './plates/store';
 import type { BankRecord } from './plates/bank';
 import { Picker } from './ui/picker';
+import { leaves, loadLayout, move, render as renderLayout, resetLayout, saveLayout, zoneAt, type LayoutState, type Zone } from './ui/layout';
 
 /** The drag type the crate's chosen item carries to a deck. */
 const PLATE_DRAG = 'application/x-syrup-plate';
@@ -824,6 +825,192 @@ const bootAll = (async () => {
 })().catch((err: unknown) => {
   errEl.textContent = err instanceof Error ? err.message : String(err);
 });
+
+// ------------------------------------------------------------------ the stage
+//
+// Cards tiled like windows. Opt-in: the footer's 'arrange' switch shows the
+// grips and the minimise / hide buttons and lets a card be dragged onto
+// another — the zone it would land in is shown as you go. Off, nothing here
+// reacts to a hand.
+
+const CARD_IDS = ['deck-a', 'cassette', 'crate', 'listener', 'xfade', 'deck-b'];
+const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
+const stage = el('stage');
+let layout: LayoutState = loadLayout(CARD_IDS);
+const CARD_NAMES: Record<string, string> = {
+  'deck-a': 'deck A',
+  'deck-b': 'deck B',
+  cassette: 'cassette',
+  crate: 'crate',
+  listener: 'listener',
+  xfade: 'crossfader',
+};
+
+function paintStage(): void {
+  const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id));
+  // Hidden cards leave the tree; a tree with nothing in it shows nothing.
+  let tree = layout.tree;
+  for (const id of layout.hidden) {
+    const t = removeFromTree(tree, id);
+    if (t) tree = t;
+  }
+  if (shown.length > 0) renderLayout(stage, tree, cards);
+  else stage.textContent = '';
+  for (const [id, card] of cards) {
+    card.classList.toggle('min', layout.minimised.includes(id));
+    if (layout.hidden.includes(id)) card.remove();
+  }
+  const list = el('hiddenlist');
+  list.textContent = '';
+  for (const id of layout.hidden) {
+    const b = document.createElement('button');
+    b.textContent = `show ${CARD_NAMES[id] ?? id}`;
+    b.addEventListener('click', () => {
+      layout.hidden = layout.hidden.filter((h) => h !== id);
+      if (!leaves(layout.tree).includes(id)) layout.tree = move(layout.tree, id, leaves(layout.tree)[0] ?? id, 'right');
+      saveLayout(layout);
+      paintStage();
+    });
+    list.appendChild(b);
+  }
+}
+function removeFromTree(tree: LayoutState['tree'], id: string): LayoutState['tree'] | null {
+  // `remove` from the layout module, but the tree must keep every id for the
+  // saved state — so hidden cards stay in `layout.tree` and are only left out
+  // of what is painted.
+  const strip = (n: LayoutState['tree']): LayoutState['tree'] | null => {
+    if (n.kind === 'card') return n.id === id ? null : n;
+    const children = n.children.map(strip).filter((c): c is LayoutState['tree'] => c !== null);
+    if (children.length === 0) return null;
+    if (children.length === 1) return children[0] ?? null;
+    return { kind: 'split', dir: n.dir, children };
+  };
+  return strip(tree);
+}
+
+// Each card's header grows a grip and its controls.
+for (const [id, card] of cards) {
+  const header = card.querySelector(':scope > header');
+  if (!header) continue;
+  const grip = document.createElement('span');
+  grip.className = 'grip';
+  grip.textContent = '⋮⋮';
+  header.prepend(grip);
+  const ctl = document.createElement('span');
+  ctl.className = 'cardctl';
+  const mk = (label: string, title: string, fn: () => void): void => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.title = title;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fn();
+    });
+    ctl.appendChild(b);
+  };
+  mk('▾', 'minimise to the header', () => {
+    layout.minimised = layout.minimised.includes(id) ? layout.minimised.filter((m) => m !== id) : [...layout.minimised, id];
+    saveLayout(layout);
+    paintStage();
+  });
+  mk('×', 'hide (the footer brings it back)', () => {
+    if (!layout.hidden.includes(id)) layout.hidden = [...layout.hidden, id];
+    saveLayout(layout);
+    paintStage();
+  });
+  header.appendChild(ctl);
+}
+
+let arranging = false;
+const arrangeBtn = el<HTMLButtonElement>('arrange');
+arrangeBtn.addEventListener('click', () => {
+  arranging = !arranging;
+  document.body.classList.toggle('arranging', arranging);
+  arrangeBtn.classList.toggle('on', arranging);
+});
+el<HTMLButtonElement>('layout-reset').addEventListener('click', () => {
+  resetLayout();
+  layout = loadLayout(CARD_IDS);
+  paintStage();
+});
+
+// The drag: a card's header, while arranging. The hint box shows the zone.
+const hint = el('drop-hint');
+const ghost = el('ghost');
+let lifting: { id: string; pointerId: number } | null = null;
+let over: { id: string; zone: Zone } | null = null;
+
+function cardAt(x: number, y: number): HTMLElement | null {
+  for (const e of document.elementsFromPoint(x, y)) {
+    const c = (e as HTMLElement).closest?.('.card') as HTMLElement | null;
+    if (c && cards.has(c.id) && c.id !== lifting?.id) return c;
+  }
+  return null;
+}
+
+for (const [id, card] of cards) {
+  const header = card.querySelector<HTMLElement>(':scope > header');
+  if (!header) continue;
+  header.addEventListener('pointerdown', (e) => {
+    if (!arranging || (e.target as HTMLElement).closest('button')) return;
+    e.preventDefault();
+    lifting = { id, pointerId: e.pointerId };
+    card.classList.add('lifting');
+    ghost.textContent = CARD_NAMES[id] ?? id;
+    ghost.style.display = 'block';
+    try {
+      header.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic */
+    }
+  });
+  header.addEventListener('pointermove', (e) => {
+    if (!lifting || lifting.id !== id) return;
+    ghost.style.left = `${String(e.clientX + 12)}px`;
+    ghost.style.top = `${String(e.clientY + 12)}px`;
+    const target = cardAt(e.clientX, e.clientY);
+    if (!target) {
+      over = null;
+      hint.style.display = 'none';
+      return;
+    }
+    const r = target.getBoundingClientRect();
+    const zone = zoneAt(r, e.clientX, e.clientY);
+    over = { id: target.id, zone };
+    const box =
+      zone === 'left'
+        ? [r.left, r.top, r.width / 2, r.height]
+        : zone === 'right'
+          ? [r.left + r.width / 2, r.top, r.width / 2, r.height]
+          : zone === 'top'
+            ? [r.left, r.top, r.width, r.height / 2]
+            : zone === 'bottom'
+              ? [r.left, r.top + r.height / 2, r.width, r.height / 2]
+              : [r.left, r.top, r.width, r.height];
+    hint.style.display = 'block';
+    hint.style.left = `${String(box[0])}px`;
+    hint.style.top = `${String(box[1])}px`;
+    hint.style.width = `${String(box[2])}px`;
+    hint.style.height = `${String(box[3])}px`;
+  });
+  const drop = (): void => {
+    if (!lifting || lifting.id !== id) return;
+    card.classList.remove('lifting');
+    ghost.style.display = 'none';
+    hint.style.display = 'none';
+    if (over) {
+      layout.tree = move(layout.tree, id, over.id, over.zone);
+      saveLayout(layout);
+      paintStage();
+    }
+    lifting = null;
+    over = null;
+  };
+  header.addEventListener('pointerup', drop);
+  header.addEventListener('pointercancel', drop);
+}
+
+paintStage();
 
 // ------------------------------------------------------------------ dev knobs
 //

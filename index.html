@@ -35,43 +35,43 @@
         user-select: none;
         -webkit-user-select: none;
       }
-      /* One grid, two shapes. A phone stacks it: A, the fader, B, the cassette.
-         A desk lays the two turntables either side of the cassette, with the
-         crossfader under the cassette — the way the gear sits on a table. */
+      /* The stage: cards tiled by a tree of splits (src/ui/layout.ts). A row
+         is side by side, a column is stacked. On a phone every split is a
+         column, so the page is a stack. */
       main {
-        width: min(30rem, 100vw);
+        width: min(78rem, 100vw);
         padding: 0.75rem 1rem 2rem;
         display: grid;
         gap: 0.75rem;
         grid-template-columns: 1fr;
-        grid-template-areas: 'head' 'err' 'a' 'x' 'b' 'c' 'k' 'l' 'foot';
         align-content: start;
       }
-      main > header { grid-area: head; }
-      #err { grid-area: err; }
-      #deck-a { grid-area: a; }
-      #xfade { grid-area: x; }
-      #deck-b { grid-area: b; }
-      #cassette { grid-area: c; }
-      #listener { grid-area: l; }
-      #crate { grid-area: k; }
-      main > footer { grid-area: foot; }
+      #stage { display: grid; }
+      .split { display: flex; gap: 0.75rem; min-width: 0; }
+      .split.row { flex-direction: row; align-items: flex-start; }
+      .split.col { flex-direction: column; }
+      .split.row > * { flex: 1 1 0; min-width: 0; }
+      .split.col > * { width: 100%; }
+      @media (max-width: 61.99rem) {
+        main { width: min(30rem, 100vw); }
+        .split.row { flex-direction: column; }
+        .split.row > * { flex: none; width: 100%; }
+      }
+      .card { position: relative; }
+      .card > header .grip { display: none; cursor: grab; color: var(--dim); margin-right: 0.5rem; user-select: none; }
+      .card > header .cardctl { display: none; gap: 0.2rem; margin-left: 0.5rem; }
+      .card > header .cardctl button { min-height: 24px; min-width: 24px; padding: 0 0.35rem; font-size: 0.7rem; color: var(--dim); }
+      body.arranging .card > header .grip, body.arranging .card > header .cardctl { display: inline-flex; }
+      body.arranging .card > header { cursor: grab; }
+      .card.min > *:not(header) { display: none !important; }
+      .card.lifting { opacity: 0.35; }
+      #drop-hint { position: fixed; pointer-events: none; border: 2px solid var(--purple); background: rgba(160, 90, 214, 0.18); border-radius: 10px; display: none; z-index: 9; }
+      #ghost { position: fixed; pointer-events: none; opacity: 0.85; z-index: 10; display: none; padding: 0.3rem 0.6rem; background: var(--panel); border: 1px solid var(--purple); border-radius: 8px; font-size: 0.75rem; color: var(--ink); }
+      footer .arrange { display: flex; justify-content: center; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+      footer .arrange button { font-size: 0.72rem; min-height: 32px; padding: 0.2rem 0.6rem; color: var(--dim); }
+      footer .arrange button.on { color: var(--purple); border-color: var(--purple); }
+      footer .arrange .hiddenlist { display: flex; gap: 0.3rem; }
       @media (min-width: 62rem) {
-        main {
-          width: min(78rem, 100vw);
-          padding: 1rem 1.25rem 2rem;
-          grid-template-columns: minmax(19rem, 1fr) minmax(22rem, 1.15fr) minmax(19rem, 1fr);
-          grid-template-areas:
-            'head head head'
-            'err  err  err'
-            'a    c    b'
-            'a    k    b'
-            'a    l    b'
-            'a    x    b'
-            'foot foot foot';
-          align-items: start;
-        }
-        #xfade { align-self: start; }
         .disc { width: calc(100% + 1rem); max-width: 24rem; margin: 0 -0.5rem; }
       }
       header { display: flex; align-items: baseline; justify-content: space-between; }
@@ -165,6 +165,7 @@
 
       /* The crossfader: one wide fader between the decks, cut buttons at its ends. */
       .fader { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.6rem 0.75rem; display: grid; gap: 0.5rem; }
+      .fader header h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
       .fader .lane { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; }
       .fader input[type='range'] {
         -webkit-appearance: none;
@@ -267,8 +268,9 @@
     <main>
       <header><h1>Prometheizz</h1><span id="pin"></span></header>
       <div id="err"></div>
+      <div id="stage">
 
-      <section class="deck" id="deck-a" data-role="platter" data-deck="a">
+      <section class="deck card" id="deck-a" data-role="platter" data-deck="a">
         <header><h2>DECK A</h2><span class="counter">0:00.0</span></header>
         <div class="table">
           <canvas class="disc" aria-label="platter A — grab it"></canvas>
@@ -310,7 +312,7 @@
         </div>
       </section>
 
-      <section class="crate-box" id="crate" data-role="crate">
+      <section class="crate-box card" id="crate" data-role="crate">
         <header><h2>CRATE</h2><span class="note" id="crate-count"></span></header>
         <div class="picker">
           <span class="label">records · plates cut here · plates from the link — drag one to a deck, or put it on</span>
@@ -322,7 +324,7 @@
         </div>
       </section>
 
-      <section class="listener" id="listener" data-role="listener">
+      <section class="listener card" id="listener" data-role="listener">
         <header><h2>LISTENER</h2><span class="side-note note"></span><span class="counter">0:00.0</span></header>
         <canvas class="strip" aria-label="the last half minute"></canvas>
         <div class="status"></div>
@@ -343,7 +345,8 @@
         </div>
       </section>
 
-      <section class="fader" id="xfade" data-role="crossfader">
+      <section class="fader card" id="xfade" data-role="crossfader">
+        <header><h2>CROSSFADER</h2></header>
         <div class="lane">
           <button class="cut" id="cut-a" data-role="cut" aria-label="cut to A">A</button>
           <input id="fader" type="range" min="0" max="1000" value="500" aria-label="crossfader" />
@@ -354,7 +357,7 @@
         </div>
       </section>
 
-      <section class="deck" id="deck-b" data-role="platter" data-deck="b">
+      <section class="deck card" id="deck-b" data-role="platter" data-deck="b">
         <header><h2>DECK B</h2><span class="counter">0:00.0</span></header>
         <div class="table">
           <canvas class="disc" aria-label="platter B — grab it"></canvas>
@@ -396,7 +399,7 @@
         </div>
       </section>
 
-      <section class="cassette" id="cassette" data-role="cassette">
+      <section class="cassette card" id="cassette" data-role="cassette">
         <header><h2>CASSETTE</h2><span class="counter">0:00.0</span></header>
         <canvas class="cstrip" aria-label="the tape under the head — drag the brackets to set the loop; tap to seek"></canvas>
         <div class="meter"><div></div></div>
@@ -448,7 +451,16 @@
         </div>
       </section>
 
+      </div>
+      <div id="drop-hint"></div>
+      <div id="ghost"></div>
+
       <footer>
+        <div class="arrange">
+          <button id="arrange" title="drag cards around like windows; they tile themselves">arrange</button>
+          <span class="hiddenlist" id="hiddenlist"></span>
+          <button id="layout-reset" title="back to the desk layout">reset layout</button>
+        </div>
         <div class="link" data-role="link">
           <button id="share" title="copy the session link">copy the link</button>
           <span id="link-status" class="note"></span>
