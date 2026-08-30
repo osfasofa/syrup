@@ -468,8 +468,10 @@ export class Platter {
     const edge = (t: number, v: number): [number, number] => {
       const u = m(t);
       const [x, y] = spiral(u);
-      const a = u * turns * 2 * Math.PI;
-      // The spiral's normal is (very nearly) radial.
+      // The spiral's normal is (very nearly) radial — and the angle must
+      // wind the way the groove does, or the band shears when the groove
+      // is cut the other hand.
+      const a = this.hand * u * turns * 2 * Math.PI;
       return [x + Math.cos(a) * v * amp, y + Math.sin(a) * v * amp];
     };
     // The band.
