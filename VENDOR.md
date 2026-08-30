@@ -50,6 +50,17 @@ Filed together as sofakit PR #62.
 
 ## Log
 
+- **2026-08-29 — pinned at `7c5eea4`** (`origin/main`: "M6b — the tape is editable (#59)"), on the
+  owner's call. Brings `deck.peaks()` (the on-disk pyramid, readable), `newTape/switchTape/
+  listTapes` (sides for the listener), `DeckStatus.generation` (the refresh key for takes and the
+  crate). Behaviour changes folded in: recording with the loop engaged now yields one take per lap
+  (the engine wraps and re-punches at the seam) — the cassette no longer clears its loop on ● and
+  the takes card groups the laps as layers; `status().loop*` reflects `tape.loop` immediately.
+  `takesState()` is a worker probe, not a takes query — `listTakes()` stays. None of the four asks
+  (T-034…T-037) are on this SHA; sofakit is taking T-036 next as its own bug, the rest when they
+  fit its roadmap. The rule from the owner: tickets and tiny additive ops with defaults
+  bit-identical; a breaking need means pinning older or doing it in SYRUP — never waiting.
+
 - **2026-08-28 — pinned at `90a07c7`** (`origin/main`: "M6a — the sound is choosable (#58)"). The
   merged state at fork time. The deck API used here (`boot`, `play/stop/seek/speed`, `setLoop`,
   `arm/record/recordStop`, `erase`, `exportWav`, `listTakes`, `status`) has been stable since the

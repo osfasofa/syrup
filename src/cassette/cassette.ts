@@ -25,8 +25,8 @@ export class Cassette {
   deck: DeckController | null = null;
   private groups: TakeGroup[] = [];
   private rate = 1;
-  private wasRecording = false;
   private wasRolling = false;
+  private lastGeneration = -1;
   /** Which track ● records onto. All four play. */
   private track = 0;
   /** A pending in-point from the `in` button, frames, or null. */
@@ -168,9 +168,8 @@ export class Cassette {
       d.seek(start);
       d.speed(1);
     }
-    // A take loop would wrap the punch-in; the cassette records straight.
-    this.playingGroup = null;
-    d.setLoop(0, 0, false);
+    // Recording with the loop engaged is the layering gesture: the engine
+    // wraps at the seam and re-punches, one take per lap (platform 7c5eea4).
     // rolling: punch in at the playhead and sum — tape physics.
     d.arm(1 << this.track);
     d.record(0);
@@ -321,17 +320,15 @@ export class Cassette {
           : this.statusEl.textContent.startsWith('exported')
             ? this.statusEl.textContent
             : 'stopped';
-    // A take that just closed lands as a commit a moment later (the worker
-    // drains the tail, then the journal commit). Refresh twice on the edge:
-    // once soon, once after the commit has surely landed.
-    if (this.wasRecording && !s.recording) {
-      setTimeout(() => void this.refresh(), 300);
-      setTimeout(() => void this.refresh(), 1500);
+    // Every take, edit and undo bumps the deck's generation — including a
+    // take that closed at a loop seam while the record ran on. Refresh on it.
+    if (s.generation !== this.lastGeneration) {
+      this.lastGeneration = s.generation;
+      void this.refresh();
     }
     if (rolling !== this.wasRolling) {
       this.wasRolling = rolling;
       this.render();
     }
-    this.wasRecording = s.recording;
   }
 }
