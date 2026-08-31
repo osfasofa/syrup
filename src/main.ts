@@ -1683,6 +1683,23 @@ function rebuildStape(): void {
           .filter((c) => c.secs > 0),
       ),
   );
+  // Arrivals grow in from the right: a clip this device has not seen, from
+  // someone else, plays out visually at 1x while the view snaps to the
+  // right edge — the tape seen growing. The first look seeds silently.
+  const ids = new Set(stape.clips.map((cl) => cl.id));
+  if (!stapeSeeded) {
+    stapeSeeded = true;
+    stapeViewEnd = stape.total;
+    stapeViewTarget = stape.total;
+  } else {
+    for (const cl of stape.clips) {
+      if (seenClipIds.has(cl.id) || cl.mine) continue;
+      stapeGrowing = { id: cl.id, startMs: performance.now(), secs: cl.secs, at: cl.at };
+      outbarMsg = { text: `◉ new voice from ${cl.who}`, until: Date.now() + 6000 };
+    }
+    if (!stapeGrowing) stapeViewTarget = Math.max(stape.total, Math.min(stapeWindow(), stape.total));
+  }
+  seenClipIds = ids;
   paintStapeRow();
 }
 
@@ -1691,21 +1708,48 @@ function rebuildStape(): void {
 const stapePlayBtn = el<HTMLButtonElement>('stape-play');
 const stapeBackBtn = el<HTMLButtonElement>('stape-back');
 const stapeStopBtn = el<HTMLButtonElement>('stape-stop');
-const stapeCounterEl = el('stape-counter');
-const stapeStatusEl = el('stape-status');
-const stapeNoteEl = el('stape-note');
+const stapeZoomIn = el<HTMLButtonElement>('stape-zoom-in');
+const stapeZoomOut = el<HTMLButtonElement>('stape-zoom-out');
+const outbarStatusEl = el('outbar-status');
+const outbarNoteEl = el('outbar-note');
+
+// The tape's view: how many seconds the strip shows (null fits the whole
+// tape), where its right edge sits (eased — a new message snaps the view
+// to the growing end), and what is growing in from the right.
+const STAPE_ZOOMS: (number | null)[] = [null, 120, 60, 30, 15, 8];
+let stapeZoomIdx = 0;
+let stapeViewEnd = 0;
+let stapeViewTarget = 0;
+let stapeGrowing: { id: string; startMs: number; secs: number; at: number } | null = null;
+let outbarMsg: { text: string; until: number } | null = null;
+let stapeSeeded = false;
+let seenClipIds = new Set<string>();
+
+function stapeWindow(): number {
+  const z = STAPE_ZOOMS[stapeZoomIdx];
+  return z ?? Math.max(stape.total, 0.001);
+}
+
+function stapeStep(d: number): void {
+  stapeZoomIdx = Math.max(0, Math.min(STAPE_ZOOMS.length - 1, stapeZoomIdx + d));
+  const win = stapeWindow();
+  stapeViewTarget = Math.min(Math.max(stape.head + win * 0.2, win), Math.max(stape.total, win));
+}
 
 function paintStapeRow(): void {
   stapePlayBtn.classList.toggle('on', stape.dir > 0);
   stapeBackBtn.classList.toggle('on', stape.dir < 0);
   const clip = stape.clips.find((c) => stape.head >= c.at && stape.head < c.at + c.secs) ?? null;
-  stapeCounterEl.textContent = fmtTime(Math.round(stape.head * 48000), 48000);
-  stapeStatusEl.textContent =
+  outbarStatusEl.textContent =
     stape.total > 0
-      ? `${stape.dir > 0 ? 'playing ▸' : stape.dir < 0 ? 'playing ◂' : 'stopped'} · ${String(stape.clips.length)} voice take${stape.clips.length === 1 ? '' : 's'} · ${fmtTime(Math.round(stape.total * 48000), 48000)} of tape`
+      ? `${stape.dir > 0 ? 'playing ▸' : stape.dir < 0 ? 'playing ◂' : 'stopped'} · ${String(stape.clips.length)} voice take${stape.clips.length === 1 ? '' : 's'} · ${fmtTime(Math.round(stape.total * 48000), 48000)} of tape · at ${fmtTime(Math.round(stape.head * 48000), 48000)}`
       : 'nothing on the tape yet — voice lands here as it is sent';
-  stapeNoteEl.textContent =
-    stape.total > 0 && clip ? `under the head: ${clip.voice ? 'voice · ' : ''}${clip.who}` : '';
+  if (outbarMsg && Date.now() > outbarMsg.until) outbarMsg = null;
+  outbarNoteEl.textContent = outbarMsg
+    ? outbarMsg.text
+    : stape.total > 0 && clip
+      ? `under the head: ${clip.who}`
+      : '';
 }
 
 function drawStape(): void {
@@ -1721,10 +1765,34 @@ function drawStape(): void {
   if (!g) return;
   g.clearRect(0, 0, w, h);
   if (stape.total <= 0) return;
-  const xOf = (t: number): number => (t / stape.total) * w;
+  const win = stapeWindow();
+  // A message growing in owns the right edge; playback keeps the head in
+  // view; otherwise the view rests on its target.
+  let grownEnd: number | null = null;
+  if (stapeGrowing) {
+    const grown = Math.min(stapeGrowing.secs, (performance.now() - stapeGrowing.startMs) / 1000);
+    grownEnd = stapeGrowing.at + grown;
+    stapeViewTarget = Math.max(grownEnd, win);
+    if (grown >= stapeGrowing.secs) {
+      stapeGrowing = null;
+      stapeViewTarget = Math.max(stape.total, win);
+    }
+  } else if (stape.dir !== 0) {
+    const start = stapeViewEnd - win;
+    if (stape.head > stapeViewEnd - win * 0.1 || stape.head < start + win * 0.05) {
+      stapeViewTarget = Math.min(Math.max(stape.head + win * 0.5, win), Math.max(stape.total, win));
+    }
+  }
+  stapeViewTarget = Math.min(Math.max(stapeViewTarget, Math.min(win, stape.total)), Math.max(stape.total, win));
+  stapeViewEnd += (stapeViewTarget - stapeViewEnd) * 0.22;
+  if (Math.abs(stapeViewEnd - stapeViewTarget) < 0.01) stapeViewEnd = stapeViewTarget;
+  const start = stapeViewEnd - win;
+  const xOf = (t: number): number => ((t - start) / win) * w;
   for (const clip of stape.clips) {
+    const end = stapeGrowing && clip.id === stapeGrowing.id && grownEnd !== null ? grownEnd : clip.at + clip.secs;
     const x0 = xOf(clip.at);
-    const x1 = xOf(clip.at + clip.secs);
+    const x1 = xOf(end);
+    if (x1 < -2 || x0 > w + 2) continue;
     g.globalAlpha = 0.55;
     g.fillStyle = colorOf(clip.device);
     g.fillRect(x0 + 1, h * 0.14, Math.max(1, x1 - x0 - 2), h * 0.72);
@@ -1734,19 +1802,30 @@ function drawStape(): void {
       g.fillRect(x0 + 1, h * 0.14, Math.max(1, x1 - x0 - 2), Math.max(1, h * 0.06));
     }
   }
-  g.fillStyle = '#ffffff';
-  g.fillRect(Math.round(xOf(stape.head)) - 1, 0, 2, h);
+  const hx = Math.round(xOf(stape.head));
+  if (hx >= -2 && hx <= w + 2) {
+    g.fillStyle = '#ffffff';
+    g.fillRect(hx - 1, 0, 2, h);
+  }
 }
 
 {
-  let dragging = false;
+  // One finger drags the head; two fingers pinch the zoom, ratcheted —
+  // each third-again wider (or narrower) clicks one level.
+  const fingers = new Map<number, number>();
+  let pinchBase: number | null = null;
   const seekTo = (clientX: number): void => {
     const r = stapeEl.getBoundingClientRect();
-    stape.seek(((clientX - r.left) / Math.max(1, r.width)) * stape.total);
+    const win = stapeWindow();
+    const start = stapeViewEnd - win;
+    stape.seek(start + ((clientX - r.left) / Math.max(1, r.width)) * win);
   };
   stapeEl.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    seekTo(e.clientX);
+    fingers.set(e.pointerId, e.clientX);
+    if (fingers.size === 2) {
+      const [a, b] = Array.from(fingers.values());
+      pinchBase = Math.max(20, Math.abs((a ?? 0) - (b ?? 0)));
+    } else if (fingers.size === 1) seekTo(e.clientX);
     try {
       stapeEl.setPointerCapture(e.pointerId);
     } catch {
@@ -1754,13 +1833,31 @@ function drawStape(): void {
     }
   });
   stapeEl.addEventListener('pointermove', (e) => {
-    if (dragging) seekTo(e.clientX);
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, e.clientX);
+    if (fingers.size >= 2 && pinchBase !== null) {
+      const [a, b] = Array.from(fingers.values());
+      const dist = Math.max(20, Math.abs((a ?? 0) - (b ?? 0)));
+      const ratio = dist / pinchBase;
+      if (ratio > 1.3) {
+        stapeStep(1);
+        pinchBase = dist;
+      } else if (ratio < 0.77) {
+        stapeStep(-1);
+        pinchBase = dist;
+      }
+      return;
+    }
+    if (fingers.size === 1) seekTo(e.clientX);
   });
-  const up = (): void => {
-    dragging = false;
+  const up = (e: PointerEvent): void => {
+    fingers.delete(e.pointerId);
+    if (fingers.size < 2) pinchBase = null;
   };
   stapeEl.addEventListener('pointerup', up);
   stapeEl.addEventListener('pointercancel', up);
+  stapeZoomIn.addEventListener('click', () => stapeStep(1));
+  stapeZoomOut.addEventListener('click', () => stapeStep(-1));
   stapePlayBtn.addEventListener('click', () => {
     resume();
     stape.play(1);
@@ -1923,22 +2020,27 @@ burnBtn.addEventListener('click', () => {
 });
 
 // Say something: a note on the link, from the session card.
-el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || !session) return;
-  const inp = e.target as HTMLInputElement;
-  const text = inp.value.trim();
+const sayInput = el<HTMLInputElement>('say');
+function sayIt(): void {
+  if (!session) return;
+  const text = sayInput.value.trim();
   if (!text) return;
   session.note(text);
-  inp.value = '';
+  sayInput.value = '';
   renderFeed();
+}
+sayInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sayIt();
 });
+el<HTMLButtonElement>('say-send').addEventListener('click', sayIt);
 
 // Hold to talk: down starts the mic, up cuts what was said to a plate and
 // sends it. The plate is the crate's newest item, like any other cut.
 {
   const talk = el<HTMLButtonElement>('talk');
   const memoRow = el('memorow');
-  const memoNote = el('memo-note');
+  const talkRow = el('talkrow');
+  const memoPlayBtn = el<HTMLButtonElement>('memo-play');
   const memo = new MemoRecorder();
   let memoN = 0;
   /** What was said, waiting for the sender's word. Nothing leaves on its own. */
@@ -1949,6 +2051,7 @@ el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
     memoSrc = null;
     pendingMemo = null;
     memoRow.hidden = true;
+    talkRow.hidden = false;
   };
   const start = (e: PointerEvent): void => {
     e.preventDefault();
@@ -1981,8 +2084,9 @@ el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
         const got = await memoToWav(ctx, spoken);
         if (!got) return;
         pendingMemo = { ...got, buffer: null };
-        memoNote.textContent = `${fmtTime(got.frames, got.rate)} — yours till you send it`;
+        memoPlayBtn.textContent = `play · ${fmtTime(got.frames, got.rate)}`;
         memoRow.hidden = false;
+        talkRow.hidden = true;
       })
       .catch((err: unknown) => {
         errEl.textContent = err instanceof Error ? err.message : String(err);
@@ -2854,7 +2958,7 @@ function frame(nowMs: number): void {
   listener.frame();
   player.frame();
   stape.frame();
-  if (stape.dir !== 0) paintStapeRow();
+  paintStapeRow();
   drawStape();
   requestAnimationFrame(frame);
 }

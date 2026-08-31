@@ -377,6 +377,17 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     installs to a home screen (a web manifest, standalone display, its own icons): installed,
     it takes the whole screen with no browser chrome — the nearest a web page gets to being an
     app, honestly labelled as exactly that.
+38i. **The session is a column** (owner, 2026-08-31). Tape at the top with its transport (◀ play,
+    play ▶, stop) and zoom; the chat taking every row between; the word lines — hold-to-talk on
+    its own full line, which becomes three columns (play · send · forget) while a memo waits;
+    say on its own line with a button for the mouse (Enter still says it) — and an OUTPUT BAR at
+    the bottom carrying what the header used to: playing/stopped, the voice takes, the tape's
+    length, the head, what is on the link. On a phone the card's own header goes (the page
+    header already says SESSION) and the column fills the screen. The tape zooms in ratcheted
+    steps — buttons, or a two-finger pinch that clicks a level each third-again — and a take
+    arriving over the wire GROWS in from the right at 1x while the view eases to the right edge,
+    the output bar announcing "◉ new voice from <who>". The tape seen growing is the knock at
+    the door.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

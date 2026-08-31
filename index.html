@@ -47,7 +47,9 @@
         grid-template-columns: 1fr;
         align-content: start;
       }
-      #stage { display: grid; }
+      /* a grid item's min-width is auto: without this, one wide child
+         inflates the whole stage past the phone's screen */
+      #stage { display: grid; min-width: 0; max-width: 100%; }
       .split { display: flex; gap: 0.75rem; min-width: 0; }
       .split.row { flex-direction: row; align-items: flex-start; }
       .split.col { flex-direction: column; }
@@ -67,7 +69,7 @@
         body.paged main { width: 100vw; min-height: 100dvh; box-sizing: border-box; padding: 0.4rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom)); gap: 0.3rem; }
         body.paged main > header { display: none; }
         body.paged #stage { overflow: hidden; }
-        body.paged #stage .pages { display: flex; transition: transform 0.22s ease-out; }
+        body.paged #stage .pages { display: flex; width: 100%; transition: transform 0.22s ease-out; }
         body.paged #stage .pages > .card,
         body.paged #stage .pages > footer { flex: 0 0 100%; width: 100%; box-sizing: border-box; }
         body.paged #stage .pages > .card > * { min-width: 0; max-width: 100%; }
@@ -341,6 +343,23 @@
       .session-box.over { border-color: var(--purple); }
       .feed .gone { text-decoration: line-through; opacity: 0.6; }
       .pick[contenteditable='true'] { outline: 1px solid var(--purple); border-radius: 6px; padding: 0 0.3rem; }
+      /* The session is a column: tape at the top, the chat taking all the room, the
+         word lines, and the output bar at the bottom. */
+      .session-box { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
+      .session-box > * { min-width: 0; }
+      body.paged .session-box > header { display: none; }
+      body.paged #stage .pages > .session-box { height: calc(100dvh - 3.6rem - env(safe-area-inset-bottom)); display: flex; }
+      .session-box .feed { flex: 1 1 auto; min-height: 6rem; max-height: 22rem; }
+      body.paged .session-box .feed { max-height: none; }
+      #talk { width: 100%; min-height: 44px; }
+      .memorow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
+      .memorow button { min-height: 44px; }
+      .sayrow { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; align-items: center; }
+      #say-send { min-height: 40px; font-size: 0.74rem; color: var(--dim); }
+      #outbar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #outbar { display: flex; gap: 0.6rem; align-items: baseline; border-top: 1px solid var(--edge); padding: 0.3rem 0.2rem calc(0.1rem + 0px); font-size: 0.7rem; color: var(--dim); text-align: left; }
+      #outbar #outbar-note { margin-left: auto; color: var(--warn); }
+      #stape-zoom-out, #stape-zoom-in { min-width: 2.6rem; color: var(--dim); }
       #stape { width: 100%; height: 3.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: grab; }
       #stape:active { cursor: grabbing; }
       .stape-row { align-items: center; }
@@ -365,7 +384,7 @@
       .session-box .feed .chip.trash { color: var(--warn); }
       .session-box .feed .chip { font-size: 0.72rem; min-height: 30px; padding: 0.1rem 0.55rem; margin-left: 0.4rem; }
       .session-box .feed .faint { color: var(--dim); }
-      .session-box .talkrow { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; align-items: center; }
+      .session-box .talkrow { display: grid; grid-template-columns: 1fr; }
       #talk { min-height: 42px; font-size: 0.78rem; color: var(--warn); border-color: var(--warn); touch-action: none; }
       #talk.rec { background: #3a1c22; }
       #say { font: inherit; font-size: 0.78rem; color: var(--ink); background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.35rem 0.6rem; min-height: 36px; }
@@ -554,19 +573,27 @@
       </section>
 
       <section class="session-box card" id="session" data-role="session">
-        <header><h2>SESSION</h2><span class="note" id="feed-count"></span><span class="counter" id="stape-counter">0:00.0</span></header>
-        <canvas id="stape" aria-label="the session's timeline — every take on the link, end to end; drag to move the head"></canvas>
-        <div class="status" id="stape-status"></div>
+        <header><h2>SESSION</h2></header>
+        <canvas id="stape" aria-label="the session's timeline — every voice take on the link, end to end; drag to move the head, pinch to zoom"></canvas>
         <div class="row stape-row">
           <button id="stape-back" title="play the timeline backwards">◀ play</button>
           <button id="stape-play" title="play the timeline">play ▶</button>
           <button id="stape-stop">stop</button>
-          <span class="note" id="stape-note"></span>
+          <button id="stape-zoom-out" title="see more of the tape">−</button>
+          <button id="stape-zoom-in" title="see less of the tape, closer">+</button>
         </div>
         <ol class="feed" id="feed" aria-label="the link's back-and-forth"></ol>
-        <div class="row talkrow">
+        <div class="row memorow" id="memorow" hidden>
+          <button id="memo-play">play</button>
+          <button id="memo-send">send</button>
+          <button id="memo-forget">forget</button>
+        </div>
+        <div class="row talkrow" id="talkrow">
           <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
+        </div>
+        <div class="row sayrow">
           <input id="say" type="text" placeholder="say something" maxlength="120" aria-label="say something" />
+          <button id="say-send" title="say it (or hit Enter)">say</button>
         </div>
         <div class="row linksrow">
           <button id="links-toggle" title="every link this device knows — get back to one, or forget it">links</button>
@@ -579,11 +606,10 @@
             <span class="note" id="burn-note"></span>
           </div>
         </div>
-        <div class="row memorow" id="memorow" hidden>
-          <span class="note" id="memo-note"></span>
-          <button id="memo-play">play</button>
-          <button id="memo-send">send</button>
-          <button id="memo-forget">forget</button>
+        <div id="outbar">
+          <span id="outbar-status"></span>
+          <span class="note" id="feed-count"></span>
+          <span id="outbar-note"></span>
         </div>
       </section>
 
