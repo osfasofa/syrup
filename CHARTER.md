@@ -509,6 +509,10 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     and repaints when presence changes; stale metadata is for the other rows. The spool page's
     keys re-stack: copy-the-link and new-link side by side, burn-everything full-width beneath.
     The fine print rolls on a ticker with words true to this release, not the instrument's.
+50. **The pages are a loop** (owner, 2026-08-31: "drag to the left [on spool], it should loop
+    over to the chat… an infinite loop back and forth"). Swiping past either end wraps to the
+    other, and the slide keeps the finger's direction: the strip rotates for one silent frame,
+    glides a single step, and rebuilds its canonical order just as quietly.
 
 ## 7. Open questions
 
