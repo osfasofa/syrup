@@ -1717,7 +1717,11 @@ function rebuildStape(): void {
     for (const cl of stape.clips) {
       if (seenClipIds.has(cl.id) || cl.mine) continue;
       stapeGrowing = { id: cl.id, startMs: performance.now(), secs: cl.secs, at: cl.at };
-      outbarMsg = { text: `◉ new voice from ${cl.who}`, until: Date.now() + 6000 };
+      outbarMsg = { text: '◉ new voice from ', who: cl.who, device: cl.device, until: Date.now() + 6000 };
+      // And it PLAYS as it grows in (owner, 2026-08-31) — the message heard
+      // as it lands. Only onto an idle tape, and only with audio allowed:
+      // a tape mid-listen is not hijacked, a suspended context cannot roll.
+      if (stape.dir === 0 && ctx.state === 'running') stape.playClip(cl.id);
     }
     if (!stapeGrowing) stapeViewTarget = Math.max(stape.total, Math.min(stapeWindow(), stape.total));
   }
@@ -1743,7 +1747,7 @@ let stapeZoomIdx = 0;
 let stapeViewEnd = 0;
 let stapeViewTarget = 0;
 let stapeGrowing: { id: string; startMs: number; secs: number; at: number } | null = null;
-let outbarMsg: { text: string; until: number } | null = null;
+let outbarMsg: { text: string; who: string; device: string; until: number } | null = null;
 let stapeSeeded = false;
 let lastSolo: string | null = null;
 let lastStapeDir = 0;
@@ -1769,11 +1773,16 @@ function paintStapeRow(): void {
       ? `${stape.dir > 0 ? 'playing ▸' : stape.dir < 0 ? 'playing ◂' : 'stopped'} · ${String(stape.clips.length)} voice take${stape.clips.length === 1 ? '' : 's'} · ${fmtTime(Math.round(stape.total * 48000), 48000)} of tape · at ${fmtTime(Math.round(stape.head * 48000), 48000)}`
       : 'nothing on the tape yet — voice lands here as it is sent';
   if (outbarMsg && Date.now() > outbarMsg.until) outbarMsg = null;
-  outbarNoteEl.textContent = outbarMsg
-    ? outbarMsg.text
-    : stape.total > 0 && clip
-      ? `under the head: ${clip.who}`
-      : '';
+  outbarNoteEl.textContent = '';
+  const noteWho = (prefix: string, who: string, device: string): void => {
+    outbarNoteEl.append(prefix);
+    const b = document.createElement('b');
+    b.textContent = who;
+    b.style.color = colorOf(device);
+    outbarNoteEl.appendChild(b);
+  };
+  if (outbarMsg) noteWho(outbarMsg.text, outbarMsg.who, outbarMsg.device);
+  else if (stape.total > 0 && clip) noteWho('under the head: ', clip.who, clip.device);
 }
 
 function drawStape(): void {

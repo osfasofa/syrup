@@ -386,8 +386,10 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     header already says SESSION) and the column fills the screen. The tape zooms in ratcheted
     steps — buttons, or a two-finger pinch that clicks a level each third-again — and a take
     arriving over the wire GROWS in from the right at 1x while the view eases to the right edge,
-    the output bar announcing "◉ new voice from <who>". The tape seen growing is the knock at
-    the door. The view clamps to the tape's edges — never past the start or the end; a tape
+    the output bar announcing "◉ new voice from <who>" — the name in the sender's colour — and
+    PLAYING as it grows (owner, 2026-08-31): the message heard as it lands, alone at its spot.
+    Only onto an idle tape and only with audio allowed — a tape mid-listen is never hijacked,
+    and a suspended context cannot roll. The tape seen growing is the knock at the door. The view clamps to the tape's edges — never past the start or the end; a tape
     shorter than the window hugs the start. The transport and zoom are small icon keys (◀ ▶ ■
     − +), the say line sits above hold-to-talk with its send inset as an arrow, trash is a
     trash glyph, and everything squashes to a phone in either orientation. And the chat's play
