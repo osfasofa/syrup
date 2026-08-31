@@ -1378,6 +1378,39 @@ function pendingPlates(): Plate[] {
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 
+/** One line per chat row: the content rides a track inside a masked
+ *  window; when it overflows, a second copy joins and the track loops
+ *  like a ticker (owner, 2026-08-31). */
+function feedLine(li: HTMLElement, ...parts: (Node | string)[]): void {
+  const wrap = document.createElement('span');
+  wrap.className = 'ftext';
+  const track = document.createElement('span');
+  track.className = 'ftrack';
+  const inner = document.createElement('span');
+  inner.className = 'fscroll';
+  inner.append(...parts);
+  track.appendChild(inner);
+  wrap.appendChild(track);
+  li.appendChild(wrap);
+}
+
+function loopOverflowing(root: HTMLElement): void {
+  for (const wrap of Array.from(root.querySelectorAll<HTMLElement>('.ftext'))) {
+    const track = wrap.querySelector<HTMLElement>('.ftrack');
+    const inner = track?.querySelector<HTMLElement>('.fscroll');
+    if (!track || !inner || wrap.clientWidth === 0) continue;
+    if (inner.scrollWidth > wrap.clientWidth + 2) {
+      const w = inner.scrollWidth + 28;
+      const copy = inner.cloneNode(true) as HTMLElement;
+      copy.setAttribute('aria-hidden', 'true');
+      track.appendChild(copy);
+      wrap.classList.add('loop');
+      track.style.setProperty('--loopw', `${String(w)}px`);
+      track.style.setProperty('--loopt', `${String(Math.max(6, Math.round(w / 40)))}s`);
+    }
+  }
+}
+
 function renderFeed(): void {
   if (!session) return;
   const items = session.feed().slice(-40);
@@ -1393,9 +1426,30 @@ function renderFeed(): void {
     who.style.color = colorOf(d?.device ?? '?');
     li.appendChild(who);
     const dd = e.data as { voice?: boolean; frames?: number; rate?: number } | undefined;
-    const gone = e.kind === 'note' ? null : Session.goneOf(e);
+    const gone = Session.goneOf(e);
     if (e.kind === 'note') {
-      li.append(e.body);
+      const body = document.createElement('span');
+      if (gone) body.className = 'gone';
+      body.textContent = e.body;
+      if (gone) {
+        const g = document.createElement('span');
+        g.className = 'faint';
+        g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
+        feedLine(li, body, g);
+      } else {
+        feedLine(li, body);
+      }
+      if (!gone && d?.device === session.device) {
+        const trash = document.createElement('button');
+        trash.className = 'chip trash';
+        trash.textContent = '🗑';
+        trash.setAttribute('aria-label', 'trash this');
+        trash.addEventListener('click', () => {
+          session?.windGone(e);
+          renderFeed();
+        });
+        li.appendChild(trash);
+      }
     } else {
       const name = document.createElement('span');
       name.className = gone ? 'faint gone' : 'faint';
@@ -1404,17 +1458,21 @@ function renderFeed(): void {
           ? `voice · ${dd.frames && dd.rate ? fmtTime(dd.frames, dd.rate) : 'a memo'}`
           : (d?.name ?? 'a take');
       li.appendChild(name);
+      li.removeChild(name);
       if (gone) {
         const g = document.createElement('span');
         g.className = 'faint';
         g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
-        li.appendChild(g);
+        feedLine(li, name, g);
+      } else {
+        feedLine(li, name);
       }
       const onTape = stape.clips.find((cl) => cl.id === e.id) ?? null;
       const soloed = onTape !== null && stape.soloId === e.id && stape.dir !== 0;
       if (soloed) li.classList.add('playing');
       const chip = document.createElement('button');
       chip.className = 'chip';
+      chip.hidden = gone !== null;
       chip.textContent = soloed || feedPlaying?.id === e.id ? 'stop' : 'play';
       chip.addEventListener('click', () => {
         resume();
@@ -1478,7 +1536,11 @@ function renderFeed(): void {
     const name = document.createElement('span');
     name.className = 'faint';
     name.textContent = pl.voice ? `voice · ${fmtTime(pl.frames, pl.rate)}` : pl.name;
-    li.append(who, name);
+    const state = document.createElement('span');
+    state.className = 'faint';
+    state.textContent = ` · ${shareLabel(pl.sha256) || 'sending…'}`;
+    li.appendChild(who);
+    feedLine(li, name, state);
     const chip = document.createElement('button');
     chip.className = 'chip';
     const id = `pv:${pl.sha256}`;
@@ -1514,9 +1576,6 @@ function renderFeed(): void {
         renderFeed();
       });
     });
-    const state = document.createElement('span');
-    state.className = 'faint';
-    state.textContent = ` · ${shareLabel(pl.sha256) || 'sending…'}`;
     const trash = document.createElement('button');
     trash.className = 'chip trash';
     trash.textContent = '🗑';
@@ -1529,9 +1588,10 @@ function renderFeed(): void {
       renderFeed();
       rebuildStape();
     });
-    li.append(chip, state, trash);
+    li.append(chip, trash);
     feedEl.appendChild(li);
   }
+  loopOverflowing(feedEl);
   feedEl.scrollTop = feedEl.scrollHeight;
 }
 

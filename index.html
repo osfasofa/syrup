@@ -377,7 +377,16 @@
       .stape-row { gap: 0.3rem; }
       .stape-row button { min-height: 32px; min-width: 2.3rem; padding: 0.1rem 0.35rem; font-size: 0.8rem; color: var(--dim); }
       .stape-row button.on { color: var(--purple); border-color: var(--purple); }
-      .session-box .feed li { overflow-wrap: anywhere; min-width: 0; }
+      /* chat rows are ONE line each; long content loops within its area
+         like a ticker, masked at the edges */
+      .session-box .feed li { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; overflow: hidden; min-width: 0; }
+      .feed li > b { flex: 0 0 auto; }
+      .feed .chip { flex: 0 0 auto; }
+      .feed .ftext { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+      .feed .ftrack { display: inline-flex; gap: 28px; }
+      .feed .ftext.loop { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); }
+      .feed .ftext.loop .ftrack { animation: feedloop var(--loopt, 9s) linear infinite; }
+      @keyframes feedloop { to { transform: translateX(calc(-1 * var(--loopw, 300px))); } }
       .session-box .feed li.playing { background: #191221; border-radius: 6px; }
       #outbar { border-top: 1px solid var(--edge); padding: 0.25rem 0 0; }
       /* the global tickler: a thin tape at the foot of everything */
