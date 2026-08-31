@@ -2245,6 +2245,7 @@ Session.start()
     // Presence: say who this device is, and hear who else is here.
     whoami.value = deviceName();
     s.hello();
+    paintStage();
     s.onPresence(() => {
       renderLink();
       renderHands();
@@ -2696,7 +2697,10 @@ function paintStage(): void {
     // not a card anyone arranges.
     strip.appendChild(footer);
     stage.appendChild(strip);
-    const names = [...shown.map((id) => CARD_NAMES[id] ?? id), 'link'];
+    const names = [
+      ...shown.map((id) => (id === 'session' ? sessionPageName() : (CARD_NAMES[id] ?? id))),
+      'link',
+    ];
     pageNames = names;
     // The phone lands on the session: the chat is the front door (owner,
     // 2026-08-31). Once — after that, the page is wherever you left it.
@@ -2751,6 +2755,14 @@ function goPage(i: number): void {
   const strip = stage.querySelector<HTMLElement>('.pages');
   if (strip) strip.style.transform = `translateX(${String(-page * 100)}%)`;
   paintPagehead();
+}
+
+/** The session page wears the spool's own name — "amber ember", not
+ *  "session" — so the front door says WHICH room this is. */
+function sessionPageName(): string {
+  const code = session?.spool.code;
+  if (!code) return 'session';
+  return code.split('-').slice(0, 2).join(' ');
 }
 
 /** The page header: where you are, with a step either way. */

@@ -393,6 +393,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     trash glyph, and everything squashes to a phone in either orientation. And the chat's play
     IS the timeline playing (owner, 2026-08-31): a voice row plays its clip alone at its spot —
     highlighted in the feed and on the strip, the transport lit — and stops at the clip's end.
+    The page header is flat — no box, no rounded nest — and the session's page wears the SPOOL'S
+    name ("amber ember"), not the word "session": the front door says which room this is. (A
+    given name, renameable from the chat, can layer on later — the spools stash already keeps
+    labels.) And the stage's grid track is pinned minmax(0,1fr): an implicit column is
+    max-content sized, so one wide child laid every page out wider than the screen — the owner's
+    "headers and footers do not shrink" — with everything riding off the right edge.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

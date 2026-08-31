@@ -41,15 +41,20 @@
          column, so the page is a stack. */
       main {
         width: 100vw;
+        max-width: 100%;
+        box-sizing: border-box;
         padding: 0.75rem 1.25rem 2rem;
         display: grid;
         gap: 0.75rem;
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         align-content: start;
       }
       /* a grid item's min-width is auto: without this, one wide child
          inflates the whole stage past the phone's screen */
-      #stage { display: grid; min-width: 0; max-width: 100%; }
+      /* minmax(0,1fr): an implicit/1fr grid column is min-content floored,
+         so one wide child lays the whole stage out wider than the screen
+         and everything rides off the right edge. Pin it to the track. */
+      #stage { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
       .split { display: flex; gap: 0.75rem; min-width: 0; }
       .split.row { flex-direction: row; align-items: flex-start; }
       .split.col { flex-direction: column; }
@@ -78,9 +83,9 @@
         /* A disc is square, so a landscape phone caps it by its height. */
         body.paged .disc { width: 100%; max-width: min(28rem, calc(100dvh - 15rem)); margin: 0 auto; }
         /* where you are, at the top — the bottom bar is a long reach on a narrow screen */
-        body.paged #pagehead { display: flex; position: sticky; top: 0.15rem; z-index: 8; align-items: center; justify-content: space-between; gap: 0.4rem; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 0.15rem 0.3rem; margin-bottom: 0.3rem; }
-        body.paged #pagehead .ph-name { font-weight: 700; letter-spacing: 0.14em; color: var(--purple); font-size: 0.82rem; text-transform: uppercase; }
-        body.paged #pagehead button { min-width: 3.4rem; min-height: 38px; color: var(--dim); font-size: 0.9rem; }
+        body.paged #pagehead { display: flex; position: sticky; top: 0; z-index: 8; align-items: center; justify-content: space-between; gap: 0.4rem; background: transparent; padding: 0.1rem 0; margin-bottom: 0.2rem; }
+        body.paged #pagehead .ph-name { font-weight: 700; letter-spacing: 0.14em; color: var(--purple); font-size: 0.82rem; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        body.paged #pagehead button { min-width: 3rem; min-height: 36px; color: var(--dim); font-size: 0.9rem; border: none; background: transparent; }
         /* horizontal swipes stay with the page; vertical scrolling stays native */
         body.paged #stage .pages > .card, body.paged #stage .pages > footer { touch-action: pan-y; }
         /* nothing to arrange on a phone, and the test knob stays on the desk */
