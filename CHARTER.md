@@ -345,7 +345,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     entries on every device, so it is synced by construction, saved with the project because the
     spool IS the project. The transport is small on purpose: play forward, play backward, stop,
     and a hand that drags the head, silent — this tape has no varispeed; the decks are for that.
-    Clip boundaries cross on the frame clock: a reel, not a sampler.
+    Clip boundaries cross on the frame clock: a reel, not a sampler. Your own cut never vanishes
+    into the upload queue (owner, 2026-08-31: "it's not registering"): a plate of yours that has
+    not wound yet rides the feed and the timeline at once as a provisional item wearing its share
+    state — "sending…", or why not — and the wound entry takes over without a double. And the
+    session wears device chrome like every other panel: a counter, a status line, the tape's
+    length.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

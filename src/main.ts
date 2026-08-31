@@ -1182,6 +1182,8 @@ const crate = new Crate();
 const pipeline = new SharePipeline(ctx, () => session, () => {
   void crate.refresh();
   renderLink();
+  renderFeed();
+  rebuildStape();
 });
 const incoming = new Incoming(
   ctx,
@@ -1286,11 +1288,23 @@ async function feedAudioOf(entryId: string, sha: string | null): Promise<AudioBu
   return row?.previewBuffer ?? null;
 }
 
+/** My plates still on their way to the link (or stuck): they show at the
+ *  end of the feed and the timeline at once — your own cut never vanishes
+ *  into an upload queue. Once the take winds, the entry takes over. */
+function pendingPlates(): Plate[] {
+  if (!session) return [];
+  return crate.all
+    .filter((pl) => pl.source === 'mine' && !session?.takeOf(pl.sha256))
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
+
 function renderFeed(): void {
   if (!session) return;
   const items = session.feed().slice(-40);
+  const pending = pendingPlates();
   feedEl.textContent = '';
-  feedCount.textContent = items.length ? `${String(items.length)} on the link` : 'nobody has said anything yet';
+  const n = items.length + pending.length;
+  feedCount.textContent = n ? `${String(n)} on the link` : 'nobody has said anything yet';
   for (const e of items) {
     const li = document.createElement('li');
     const d = e.data as { device?: string; who?: string; name?: string; sha256?: string } | undefined;
@@ -1345,6 +1359,46 @@ function renderFeed(): void {
       });
       li.appendChild(chip);
     }
+    feedEl.appendChild(li);
+  }
+  for (const pl of pending) {
+    const li = document.createElement('li');
+    const who = document.createElement('b');
+    who.textContent = session.who;
+    const name = document.createElement('span');
+    name.className = 'faint';
+    name.textContent = pl.voice ? `voice · ${fmtTime(pl.frames, pl.rate)}` : pl.name;
+    li.append(who, name);
+    const chip = document.createElement('button');
+    chip.className = 'chip';
+    const id = `pv:${pl.sha256}`;
+    chip.textContent = feedPlaying?.id === id ? 'stop' : 'play';
+    chip.addEventListener('click', () => {
+      resume();
+      if (feedPlaying?.id === id) {
+        stopFeedAudio();
+        renderFeed();
+        return;
+      }
+      stopFeedAudio();
+      void feedAudioOf(id, pl.sha256).then((buf) => {
+        if (!buf) return;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.onended = () => {
+          if (feedPlaying?.src === src) feedPlaying = null;
+          renderFeed();
+        };
+        src.start();
+        feedPlaying = { src, id };
+        renderFeed();
+      });
+    });
+    const state = document.createElement('span');
+    state.className = 'faint';
+    state.textContent = ` · ${shareLabel(pl.sha256) || 'sending…'}`;
+    li.append(chip, state);
     feedEl.appendChild(li);
   }
   feedEl.scrollTop = feedEl.scrollHeight;
@@ -1562,7 +1616,20 @@ function rebuildStape(): void {
           mine: d.device === session?.device,
         };
       })
-      .filter((c) => c.secs > 0),
+      .filter((c) => c.secs > 0)
+      .concat(
+        pendingPlates()
+          .map((pl) => ({
+            id: `pv:${pl.sha256}`,
+            sha: pl.sha256,
+            name: pl.name,
+            who: session?.who ?? 'here',
+            voice: pl.voice === true,
+            secs: pl.frames > 0 && pl.rate > 0 ? pl.frames / pl.rate : 0,
+            mine: true,
+          }))
+          .filter((c) => c.secs > 0),
+      ),
   );
   paintStapeRow();
 }
@@ -1571,10 +1638,13 @@ function paintStapeRow(): void {
   el('stape-play').classList.toggle('on', stape.dir > 0);
   el('stape-back').classList.toggle('on', stape.dir < 0);
   const clip = stape.clips.find((c) => stape.head >= c.at && stape.head < c.at + c.secs) ?? null;
-  el('stape-note').textContent =
+  el('stape-counter').textContent = fmtTime(Math.round(stape.head * 48000), 48000);
+  el('stape-status').textContent =
     stape.total > 0
-      ? `${fmtTime(Math.round(stape.head * 48000), 48000)} / ${fmtTime(Math.round(stape.total * 48000), 48000)}${clip ? ` · ${clip.voice ? 'voice · ' : ''}${clip.who}` : ''}`
-      : 'nothing on the link yet';
+      ? `${stape.dir > 0 ? 'playing ▸' : stape.dir < 0 ? 'playing ◂' : 'stopped'} · ${String(stape.clips.length)} take${stape.clips.length === 1 ? '' : 's'} · ${fmtTime(Math.round(stape.total * 48000), 48000)} of tape`
+      : 'nothing on the tape yet — takes land here as they are sent';
+  el('stape-note').textContent =
+    stape.total > 0 && clip ? `under the head: ${clip.voice ? 'voice · ' : ''}${clip.who}` : '';
 }
 
 function drawStape(): void {
@@ -2091,6 +2161,10 @@ function renderCrate(): void {
   );
 }
 crate.onChange(renderCrate);
+crate.onChange(() => {
+  renderFeed();
+  rebuildStape();
+});
 void crate.refresh();
 
 // The link has a tempo: this page announces its bpm (debounced — a run of
