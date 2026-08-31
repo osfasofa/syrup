@@ -460,6 +460,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     away — "the whole instrument" on the settings page, or ?mode=full on a link — and the
     choice sticks per browser. Decks still boot underneath: a plate cut in a session is real
     either way.
+42. **No name, no voice** (owner, 2026-08-31: "the first time somebody joins, the input in
+    chat should be 'what is your name?'… you have to put a name in first"). An unnamed device
+    finds the chat input asking for its name and the talk key reading "stamp your name" — the
+    first words typed are the name, stamped by enter, the send arrow or the key itself. Until
+    then nothing talks: no notes, no mic. Once stamped the bars call you by name (41) and the
+    settings page's name field agrees.
 
 ## 7. Open questions
 

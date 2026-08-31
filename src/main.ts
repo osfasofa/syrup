@@ -2129,14 +2129,29 @@ const sayInput = el<HTMLInputElement>('say');
  *  doubt (owner, 2026-08-31). No name yet, plain words. */
 function paintPresence(): void {
   const name = deviceName().trim();
-  sayInput.placeholder = name ? `type something, ${name}` : 'type something';
+  sayInput.placeholder = name ? `type something, ${name}` : 'what is your name?';
   const t = el<HTMLButtonElement>('talk');
-  if (!t.classList.contains('rec')) t.textContent = name ? `hold to talk, ${name}` : 'hold to talk';
+  if (!t.classList.contains('rec')) t.textContent = name ? `hold to talk, ${name}` : 'stamp your name';
+}
+
+/** First join: the chat asks "what is your name?" and nothing talks until
+ *  it is stamped (owner, 2026-08-31). The first words typed ARE the name. */
+function stampName(raw: string): void {
+  setDeviceName(raw);
+  whoami.value = deviceName();
+  session?.hello();
+  renderLink();
+  paintPresence();
 }
 function sayIt(): void {
-  if (!session) return;
   const text = sayInput.value.trim();
   if (!text) return;
+  if (!deviceName().trim()) {
+    stampName(text);
+    sayInput.value = '';
+    return;
+  }
+  if (!session) return;
   session.note(text);
   sayInput.value = '';
   renderFeed();
@@ -2166,6 +2181,13 @@ el<HTMLButtonElement>('say-send').addEventListener('click', sayIt);
     talkRow.hidden = false;
   };
   const start = (e: PointerEvent): void => {
+    if (!deviceName().trim()) {
+      // No name, no voice: this key stamps the name typed above instead.
+      const v = sayInput.value.trim();
+      if (v) stampName(v);
+      else sayInput.focus();
+      return;
+    }
     e.preventDefault();
     if (memo.recording) return;
     clearPending(); // a new word replaces the unsent one
