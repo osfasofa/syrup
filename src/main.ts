@@ -2123,6 +2123,16 @@ burnBtn.addEventListener('click', () => {
 
 // Say something: a note on the link, from the session card.
 const sayInput = el<HTMLInputElement>('say');
+
+/** Presence in the bars themselves: the input and the talk key call you by
+ *  name — "type something, mango" — so whose hands these are is never in
+ *  doubt (owner, 2026-08-31). No name yet, plain words. */
+function paintPresence(): void {
+  const name = deviceName().trim();
+  sayInput.placeholder = name ? `type something, ${name}` : 'type something';
+  const t = el<HTMLButtonElement>('talk');
+  if (!t.classList.contains('rec')) t.textContent = name ? `hold to talk, ${name}` : 'hold to talk';
+}
 function sayIt(): void {
   if (!session) return;
   const text = sayInput.value.trim();
@@ -2178,7 +2188,7 @@ el<HTMLButtonElement>('say-send').addEventListener('click', sayIt);
   const end = (): void => {
     if (!memo.recording) return;
     talk.classList.remove('rec');
-    talk.textContent = 'hold to talk';
+    paintPresence();
     void memo
       .stop()
       .then(async (spoken) => {
@@ -2288,7 +2298,9 @@ whoami.addEventListener('change', () => {
   whoami.value = deviceName();
   session?.hello();
   renderLink();
+  paintPresence();
 });
+paintPresence();
 el<HTMLButtonElement>('share').addEventListener('click', () => {
   if (!session) return;
   const link = session.link;
@@ -2318,6 +2330,7 @@ Session.start()
     rebuildStape();
     // Presence: say who this device is, and hear who else is here.
     whoami.value = deviceName();
+    paintPresence();
     s.hello();
     paintStage();
     s.onPresence(() => {
