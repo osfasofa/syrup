@@ -67,6 +67,8 @@ export interface Groove {
   loop: { in: number; out: number } | null;
   /** The record's own loop-in/out, as progress fractions; null = the whole record. */
   region: { in: number; out: number } | null;
+  /** How long the lit region is in bars, for the cut view's turn count. */
+  bars: number | null;
   /** The deck's output peak, linear 0…1: the stylus's brightness. */
   level: number;
   /** Loop points kept on the record, as progress fractions: a dot for in, a
@@ -517,13 +519,16 @@ export class Platter {
 
   /** The groove's geometry for this frame: record time → groove → the disc. */
   private layout(gr: Groove, r: number): GrooveLayout {
-    const turns = Math.max(1, gr.turns);
+    const turns0 = Math.max(1, gr.turns);
     const p = Math.min(1, Math.max(0, gr.progress));
     // The slinky, fully pulled: the loop IS the record (owner, 2026-08-31).
-    // As if that loop were cut and pressed: it takes a whole number of
-    // turns — so its in and its out sit on the SAME spoke, and the jump at
-    // the seam is a clean radial step — while everything outside it is
-    // scrunched into the one turn left over, a thin band at the rim and at
+    // As if that loop were cut and pressed: the SPIRAL ITSELF re-lays to
+    // the loop's musical length — one turn per bar, plus one leftover turn
+    // for the scrunched ends — so a one-bar cut is almost a perfect circle
+    // filling the plate, an eight-bar cut is eight turns, and the groove's
+    // pitch widens like a camera pushing in. The loop spans whole turns,
+    // so its in and its out sit on the SAME spoke and the seam is a clean
+    // radial step; everything outside it is a thin band at the rim and at
     // the label, almost as if it were not there. `zoom` eases between "as
     // it is" and "cut"; the seam locks exactly at full pull. `m` maps
     // record time (0…1) to groove (0…1); strokes are walked evenly along
@@ -535,9 +540,12 @@ export class Platter {
     const lo = reg ? Math.max(li, Math.min(1, reg.out)) : 1;
     const ends = li + (1 - lo);
     const stretched = reg !== null && z > 0 && lo - li > 0 && ends > 0;
-    // The cut layout: the loop spans turns−1 whole turns; the leftover turn
-    // holds the scrunched ends, split between rim and label as both exist.
-    const cutSpan = Math.max(1, turns - 1) / turns;
+    // Turns of loop in the cut: its length in bars when the tempo says,
+    // else what the old spiral gave it.
+    const K = stretched ? (gr.bars !== null && gr.bars > 0 ? Math.max(1, Math.min(16, Math.round(gr.bars))) : Math.max(1, turns0 - 1)) : 1;
+    const turnsCut = K + 1;
+    const turns = stretched ? turns0 + (turnsCut - turns0) * z : turns0;
+    const cutSpan = K / turnsCut;
     const endShare = 1 - cutSpan;
     const cutBefore = li > 0 ? (lo < 1 ? endShare / 2 : endShare) : 0;
     const span = stretched ? (lo - li) * (1 - z) + cutSpan * z : lo - li;
@@ -567,7 +575,7 @@ export class Platter {
     // the size or the slinky layout changes, and blitted under the rotation.
     const wave = this.wave;
     if (wave && wave.min.length > 1) {
-      const key = `${String(s)}|${String(wave.min.length)}|${z.toFixed(3)}|${String(li)}|${String(lo)}|${String(turns)}|${String(this.hand)}`;
+      const key = `${String(s)}|${String(wave.min.length)}|${z.toFixed(3)}|${String(li)}|${String(lo)}|${turns.toFixed(3)}|${String(this.hand)}`;
       if (key !== this.waveKey) {
         this.waveKey = key;
         this.paintWave(wave, r, s, turns, m, spiral);

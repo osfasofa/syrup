@@ -214,7 +214,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     out sit on the same spoke and the seam is a clean radial step — as if that loop were pressed
     as its own record — while everything outside it scrunches into the one turn left over, a thin
     band at the rim and at the label, almost as if it were not there. The waveform never changes;
-    only where the groove lays it.
+    only where the groove lays it. And the spiral re-lays to the loop's musical length (owner,
+    2026-08-31): one turn per bar of the cut — a one-bar cut is almost a perfect circle filling
+    the plate, an eight-bar cut is eight turns — the groove's pitch widening like a camera
+    pushing in. Bars come from the chop's tempo (the page's through the platter, or the record's
+    own); with no tempo to ask, the old spiral's count stands.
 26. **Four loops on the record** (owner, 2026-08-30). `in` and `out` at the head make a loop that
     is on at once — a custom loop, not a chop's length — and it is kept at once, like tape on the
     record: in the first empty slot, else over the lit one, else the last. Nothing is saved by
