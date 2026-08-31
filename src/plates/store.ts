@@ -25,6 +25,8 @@ export interface Plate {
   url?: string;
   /** The low-fi preview, for the link. */
   preview?: Pointer & { rate: number };
+  /** Spoken, not cut from tape: a hold-to-talk memo. */
+  voice?: boolean;
 }
 
 const DB = 'syrup-plates';

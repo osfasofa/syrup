@@ -20,7 +20,7 @@ import { loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
 import { MemoRecorder, memoToWav } from './spool/memo';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
-import { deletePlate, type Plate, plateAudio, putPlate } from './plates/store';
+import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './plates/store';
 import type { BankRecord } from './plates/bank';
 import { Picker } from './ui/picker';
 import { PlatePlayer } from './plates/player';
@@ -1227,13 +1227,24 @@ function renderFeed(): void {
     const who = document.createElement('b');
     who.textContent = `${d?.who ?? d?.device ?? '?'}`;
     li.appendChild(who);
+    const dd = e.data as { voice?: boolean; frames?: number; rate?: number } | undefined;
+    const gone = e.kind === 'note' ? null : Session.goneOf(e);
     if (e.kind === 'note') {
       li.append(e.body);
     } else {
       const name = document.createElement('span');
-      name.className = 'faint';
-      name.textContent = d?.name ?? 'a take';
+      name.className = gone ? 'faint gone' : 'faint';
+      name.textContent =
+        dd?.voice === true
+          ? `voice · ${dd.frames && dd.rate ? fmtTime(dd.frames, dd.rate) : 'a memo'}`
+          : (d?.name ?? 'a take');
       li.appendChild(name);
+      if (gone) {
+        const g = document.createElement('span');
+        g.className = 'faint';
+        g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
+        li.appendChild(g);
+      }
       const chip = document.createElement('button');
       chip.className = 'chip';
       chip.textContent = feedPlaying?.id === e.id ? 'stop' : 'play';
@@ -1269,6 +1280,60 @@ function renderFeed(): void {
   feedEl.scrollTop = feedEl.scrollHeight;
 }
 
+// Drag a crate item onto the session: share it — the plate goes up (if it
+// has not) and a line in the feed says so. A bank record becomes a plate
+// of itself first, so a friend without the bank still gets the sound.
+{
+  const box = el('session');
+  box.addEventListener('dragover', (e) => {
+    if (e.dataTransfer?.types.includes(PLATE_DRAG)) {
+      e.preventDefault();
+      box.classList.add('over');
+    }
+  });
+  box.addEventListener('dragleave', () => box.classList.remove('over'));
+  box.addEventListener('drop', (e) => {
+    box.classList.remove('over');
+    const key = e.dataTransfer?.getData(PLATE_DRAG);
+    if (!key) return;
+    e.preventDefault();
+    const it = crate.list().find((x) => crateKey(x) === key);
+    if (!it || it.kind === 'ghost' || !session) return;
+    void (async () => {
+      let plate: Plate | null = null;
+      if (it.kind === 'plate') plate = it.plate;
+      else {
+        const f = await crate.fileOf(it);
+        if (!f) return;
+        const bytes = await f.arrayBuffer();
+        const sha = await sha256(bytes);
+        if (!crate.has(sha)) {
+          const buf = await ctx.decodeAudioData(bytes.slice(0));
+          plate = {
+            sha256: sha,
+            name: `${it.record.name} · ${session?.who ?? 'here'}`,
+            origin: 45,
+            source: 'mine',
+            device: session?.device ?? 'here',
+            frames: buf.length,
+            rate: Math.round(buf.sampleRate),
+            bytes: bytes.byteLength,
+            createdAt: Date.now(),
+          };
+          await putPlate(plate, f);
+          await crate.refresh();
+        } else plate = crate.all.find((x) => x.sha256 === sha) ?? null;
+      }
+      if (!plate) return;
+      pipeline.share(plate);
+      session?.note(`sharing “${plate.name}”`);
+      renderFeed();
+    })().catch((err: unknown) => {
+      errEl.textContent = err instanceof Error ? err.message : String(err);
+    });
+  });
+}
+
 // Say something: a note on the link, from the session card.
 el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !session) return;
@@ -1284,17 +1349,29 @@ el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
 // sends it. The plate is the crate's newest item, like any other cut.
 {
   const talk = el<HTMLButtonElement>('talk');
+  const memoRow = el('memorow');
+  const memoNote = el('memo-note');
   const memo = new MemoRecorder();
   let memoN = 0;
+  /** What was said, waiting for the sender's word. Nothing leaves on its own. */
+  let pendingMemo: { wav: Blob; frames: number; rate: number; buffer: AudioBuffer | null } | null = null;
+  let memoSrc: AudioBufferSourceNode | null = null;
+  const clearPending = (): void => {
+    memoSrc?.stop();
+    memoSrc = null;
+    pendingMemo = null;
+    memoRow.hidden = true;
+  };
   const start = (e: PointerEvent): void => {
     e.preventDefault();
     if (memo.recording) return;
+    clearPending(); // a new word replaces the unsent one
     resume();
     void memo
       .start()
       .then(() => {
         talk.classList.add('rec');
-        talk.textContent = '● talking — let go to send';
+        talk.textContent = '● talking — let go when done';
       })
       .catch(() => {
         errEl.textContent = 'no mic — allow the microphone to talk';
@@ -1308,44 +1385,76 @@ el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
   const end = (): void => {
     if (!memo.recording) return;
     talk.classList.remove('rec');
-    talk.textContent = 'sending…';
+    talk.textContent = 'hold to talk';
     void memo
       .stop()
       .then(async (spoken) => {
         if (!spoken) return;
         const got = await memoToWav(ctx, spoken);
         if (!got) return;
-        const wavBytes = await got.wav.arrayBuffer();
-        const sha = await sha256(wavBytes);
-        memoN += 1;
-        const plate: Plate = {
-          sha256: sha,
-          name: `memo ${String(memoN)} · ${session?.who ?? 'here'}`,
-          origin: 45,
-          source: 'mine',
-          device: session?.device ?? 'here',
-          frames: got.frames,
-          rate: got.rate,
-          bytes: wavBytes.byteLength,
-          createdAt: Date.now(),
-        };
-        await putPlate(plate, got.wav);
-        await crate.refresh();
-        cratePicker.choose(`p:${sha}`);
-        pipeline.share(plate);
-        renderFeed();
+        pendingMemo = { ...got, buffer: null };
+        memoNote.textContent = `${fmtTime(got.frames, got.rate)} — yours till you send it`;
+        memoRow.hidden = false;
       })
       .catch((err: unknown) => {
         errEl.textContent = err instanceof Error ? err.message : String(err);
-      })
-      .finally(() => {
-        talk.textContent = 'hold to talk';
       });
   };
   talk.addEventListener('pointerdown', start);
   talk.addEventListener('pointerup', end);
   talk.addEventListener('pointercancel', end);
   talk.addEventListener('lostpointercapture', end);
+  el<HTMLButtonElement>('memo-play').addEventListener('click', () => {
+    const p = pendingMemo;
+    if (!p) return;
+    if (memoSrc) {
+      memoSrc.stop();
+      memoSrc = null;
+      return;
+    }
+    resume();
+    void (async () => {
+      p.buffer ??= await ctx.decodeAudioData(await p.wav.arrayBuffer());
+      const src = ctx.createBufferSource();
+      src.buffer = p.buffer;
+      src.connect(ctx.destination);
+      src.onended = () => {
+        if (memoSrc === src) memoSrc = null;
+      };
+      src.start();
+      memoSrc = src;
+    })();
+  });
+  el<HTMLButtonElement>('memo-forget').addEventListener('click', clearPending);
+  el<HTMLButtonElement>('memo-send').addEventListener('click', () => {
+    const p = pendingMemo;
+    if (!p) return;
+    void (async () => {
+      const wavBytes = await p.wav.arrayBuffer();
+      const sha = await sha256(wavBytes);
+      memoN += 1;
+      const plate: Plate = {
+        sha256: sha,
+        name: `memo ${String(memoN)} · ${session?.who ?? 'here'}`,
+        origin: 45,
+        source: 'mine',
+        device: session?.device ?? 'here',
+        frames: p.frames,
+        rate: p.rate,
+        bytes: wavBytes.byteLength,
+        createdAt: Date.now(),
+        voice: true,
+      };
+      await putPlate(plate, p.wav);
+      clearPending();
+      await crate.refresh();
+      cratePicker.choose(`p:${sha}`);
+      pipeline.share(plate);
+      renderFeed();
+    })().catch((err: unknown) => {
+      errEl.textContent = err instanceof Error ? err.message : String(err);
+    });
+  });
 }
 
 function renderLink(): void {
@@ -1496,11 +1605,70 @@ for (const [ui, which] of [
   };
 }
 
+/** Which of the crate the eye is on. */
+let crateFilter: 'all' | 'mine' | 'link' | 'voice' | 'records' = 'all';
+for (const b of Array.from(el('crate').querySelectorAll<HTMLButtonElement>('[data-cf]'))) {
+  b.addEventListener('click', () => {
+    crateFilter = (b.dataset['cf'] ?? 'all') as typeof crateFilter;
+    for (const o of el('crate').querySelectorAll<HTMLButtonElement>('[data-cf]')) o.classList.toggle('on', o === b);
+    renderCrate();
+  });
+}
+
+function crateItemShown(it: CrateItem): boolean {
+  switch (crateFilter) {
+    case 'all':
+      return true;
+    case 'records':
+      return it.kind === 'record';
+    case 'voice':
+      return it.kind === 'plate' && it.plate.voice === true;
+    case 'mine':
+      return it.kind === 'plate' && it.plate.source === 'mine';
+    case 'link':
+      return (it.kind === 'plate' && it.plate.source === 'link') || it.kind === 'ghost';
+  }
+}
+
+/** The history: the newest five of what the filter shows, each wearing its
+ *  provenance — purple cut here, blue from the link, grey a bank record. */
+function renderHistory(items: CrateItem[]): void {
+  const listEl = el('chistory');
+  listEl.textContent = '';
+  const chosen = cratePicker.chosen;
+  for (const it of items.slice(0, 5)) {
+    const li = document.createElement('li');
+    const key = crateKey(it);
+    li.classList.toggle('on', chosen !== null && crateKey(chosen) === key);
+    const dot = document.createElement('i');
+    dot.className = `dot ${it.kind === 'record' ? 'record' : it.kind === 'ghost' || (it.kind === 'plate' && it.plate.source === 'link') ? 'link' : 'mine'}`;
+    const name = document.createElement('span');
+    name.className = 'hname';
+    name.textContent =
+      it.kind === 'record' ? it.record.name : it.kind === 'plate' ? (it.plate.voice ? `voice · ${it.plate.name}` : it.plate.name) : it.incoming.data.name;
+    const when = document.createElement('span');
+    when.className = 'hwhen';
+    when.textContent =
+      it.kind === 'plate'
+        ? `${it.plate.voice ? 'voice · ' : ''}${it.plate.source === 'mine' ? 'cut here' : `from ${it.plate.device}`}`
+        : it.kind === 'ghost'
+          ? 'on its way'
+          : 'record';
+    li.append(dot, name, when);
+    li.addEventListener('click', () => {
+      cratePicker.choose(key);
+      renderHistory(items);
+    });
+    listEl.appendChild(li);
+  }
+}
+
 function renderCrate(): void {
-  const items = crate.list();
+  const items = crate.list().filter(crateItemShown);
   const plates = items.filter((i) => i.kind === 'plate').length;
   const ghosts = items.filter((i) => i.kind === 'ghost').length;
-  crateCount.textContent = `${String(plates)} plate${plates === 1 ? '' : 's'}${ghosts ? ` · ${String(ghosts)} on the way` : ''}`;
+  crateCount.textContent = `${String(plates)} plate${plates === 1 ? '' : 's'}${ghosts ? ` · ${String(ghosts)} on the way` : ''}${crateFilter === 'all' ? '' : ` · ${crateFilter}`}`;
+  renderHistory(items);
   cratePicker.set(
     items.map((it) => {
       const puts = [
@@ -1537,7 +1705,41 @@ function renderCrate(): void {
                 });
               },
             },
-            { label: 'forget', run: () => void deletePlate(p.sha256).then(() => crate.refresh()) },
+            {
+              label: 'forget',
+              run: () => {
+                // The delete is part of the record: if this plate rode the
+                // link, say so there — struck in the feed, never unwound.
+                const take = session?.takeOf(p.sha256);
+                if (take) session?.windGone(take);
+                void deletePlate(p.sha256).then(() => crate.refresh());
+                renderFeed();
+              },
+            },
+            {
+              label: 'rename',
+              run: () => {
+                const span = el('crate').querySelector<HTMLElement>('.pick');
+                if (!span) return;
+                span.contentEditable = 'true';
+                span.focus();
+                const done = (): void => {
+                  span.contentEditable = 'false';
+                  const name = (span.textContent ?? '').trim().slice(0, 60);
+                  span.removeEventListener('blur', done);
+                  if (name && name !== p.name) {
+                    void updatePlate(p.sha256, { name }).then(() => crate.refresh());
+                  } else void crate.refresh();
+                };
+                span.addEventListener('blur', done);
+                span.addEventListener('keydown', (ke) => {
+                  if (ke.key === 'Enter') {
+                    ke.preventDefault();
+                    span.blur();
+                  }
+                });
+              },
+            },
           ],
         };
       }

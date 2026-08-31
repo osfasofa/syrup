@@ -293,6 +293,21 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     tape. A memo is a message, not a take: it never touches the cassette, so the one-record-button
     rule stands. The mic closes the moment the finger lifts. The cassette itself never syncs —
     it is this device's hardware, gigabytes of local tape; what travels is what is cut.
+38a. **Nothing spoken leaves on its own** (owner, 2026-08-31). Letting go of hold-to-talk makes a
+    preview — play it, send it, or forget it; only `send` cuts the plate and puts it on the link.
+    A new hold replaces an unsent word. In the feed a memo reads as `voice · length`, not a file
+    name: it is a chat message with a record attached, and it wears a `voice` tag in the crate.
+38b. **A forget is part of the record** (owner, 2026-08-31: "deletes should persist in chat").
+    Forgetting a plate that rode the link winds `take:gone` — entries never unwind, so the delete
+    is one more entry: the feed shows the item struck, "forgotten by <who>", on every device, and
+    nobody starts downloading a forgotten take. What already arrived stays where it is: a forget
+    reaches nobody's disk but your own.
+38c. **The crate is a history** (owner, 2026-08-31). The newest five of what the filter shows
+    (all · cut here · from friends · voice · records), each row wearing its provenance — purple
+    cut here, blue from the link, grey a bank record. Plates rename in place (kept in the store,
+    local — a rename does not chase a plate across the link). Dragging a crate item onto the
+    session shares it: the plate goes up if it has not, and a line in the feed says so; a bank
+    record becomes a plate of itself first, so a friend without the bank still gets the sound.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

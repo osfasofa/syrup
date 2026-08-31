@@ -70,6 +70,9 @@ export class Incoming {
   sync(session: Session): void {
     for (const e of session.incoming()) {
       let row = this.rows.get(e.id);
+      // A take someone forgot is history, not a download: no new fetch
+      // starts for it. What already arrived stays.
+      if (!row && Session.goneOf(e)) continue;
       if (!row) {
         const data = e.data as unknown as TakeData;
         row = { entry: e, data, state: 'ghost', previewBuffer: null, plateSha: data.sha256 ?? null, plate: null };
@@ -125,6 +128,7 @@ export class Incoming {
       createdAt: row.entry.createdAt,
       url: p.url,
       preview: { ...row.data.preview, rate: row.data.previewRate },
+      voice: row.data.voice === true ? true : undefined,
     };
     await putPlate(plate, new Blob([got], { type: 'audio/wav' }));
     // The sender's tape comes with the record — unless this device already

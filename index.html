@@ -332,6 +332,24 @@
       .crate-box header { align-items: center; }
       .crate-box h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
       .crate-box .note { color: var(--dim); font-size: 0.72rem; }
+      .cfilter button { font-size: 0.7rem; min-height: 30px; padding: 0.15rem 0.5rem; color: var(--dim); }
+      .cfilter button.on { color: var(--purple); border-color: var(--purple); }
+      .chistory { list-style: none; margin: 0; padding: 0 0.2rem; display: grid; gap: 0.2rem; font-size: 0.74rem; text-align: left; }
+      .chistory li { display: flex; align-items: center; gap: 0.45rem; padding: 0.2rem 0.4rem; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+      .chistory li.on { border-color: var(--edge); background: #191221; }
+      .chistory .dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; }
+      .chistory .dot.mine { background: #a05ad6; }
+      .chistory .dot.link { background: #5bd1ff; }
+      .chistory .dot.record { background: #4a4152; }
+      .chistory .hname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .chistory .hwhen { margin-left: auto; color: var(--dim); flex: none; }
+      .memorow { align-items: center; }
+      .memorow[hidden] { display: none; }
+      .memorow .note { color: var(--warn); font-size: 0.72rem; }
+      #memo-send { color: var(--purple); border-color: var(--purple); }
+      .session-box.over { border-color: var(--purple); }
+      .feed .gone { text-decoration: line-through; opacity: 0.6; }
+      .pick[contenteditable='true'] { outline: 1px solid var(--purple); border-radius: 6px; padding: 0 0.3rem; }
       .session-box .feed { list-style: none; margin: 0; padding: 0.1rem 0.2rem; max-height: 15rem; min-height: 4rem; overflow-y: auto; display: grid; gap: 0.35rem; align-content: start; font-size: 0.78rem; text-align: left; }
       .session-box .feed li { line-height: 1.4; }
       .session-box .feed b { color: var(--purple); font-weight: 700; margin-right: 0.35rem; }
@@ -506,8 +524,16 @@
           <button class="pplay" data-role="crate-play">play</button>
           <button class="pstop" data-role="crate-stop">stop</button>
         </div>
+        <div class="row cfilter" data-role="crate-filter">
+          <button data-cf="all" class="on">all</button>
+          <button data-cf="mine">cut here</button>
+          <button data-cf="link">from friends</button>
+          <button data-cf="voice">voice</button>
+          <button data-cf="records">records</button>
+        </div>
+        <ol class="chistory" id="chistory" aria-label="the newest plates"></ol>
         <div class="picker">
-          <span class="label">records · plates cut here · plates from the link — drag one to a deck, or put it on</span>
+          <span class="label">the crate — drag one to a deck or the session, put it on, rename it</span>
           <button class="prev" aria-label="previous">◀</button>
           <span class="pick" aria-live="polite" draggable="true" title="drag me onto a deck"></span>
           <button class="next" aria-label="next">▶</button>
@@ -520,8 +546,14 @@
         <header><h2>SESSION</h2><span class="note" id="feed-count"></span></header>
         <ol class="feed" id="feed" aria-label="the link's back-and-forth"></ol>
         <div class="row talkrow">
-          <button id="talk" data-role="talk" title="hold to talk — a memo, cut to the crate and sent on the link">hold to talk</button>
+          <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
           <input id="say" type="text" placeholder="say something" maxlength="120" aria-label="say something" />
+        </div>
+        <div class="row memorow" id="memorow" hidden>
+          <span class="note" id="memo-note"></span>
+          <button id="memo-play">play</button>
+          <button id="memo-send">send</button>
+          <button id="memo-forget">forget</button>
         </div>
       </section>
 

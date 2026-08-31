@@ -60,10 +60,13 @@ export class Crate {
   }
 
   list(): CrateItem[] {
+    // A history: the newest plate first, whatever is on its way next, the
+    // bank's records at the back.
+    const plates = [...this.plates].sort((a, b) => b.createdAt - a.createdAt);
     return [
-      ...this.records.map((record): CrateItem => ({ kind: 'record', record })),
-      ...this.plates.map((plate): CrateItem => ({ kind: 'plate', plate })),
+      ...plates.map((plate): CrateItem => ({ kind: 'plate', plate })),
       ...this.ghosts.map((incoming): CrateItem => ({ kind: 'ghost', incoming })),
+      ...this.records.map((record): CrateItem => ({ kind: 'record', record })),
     ];
   }
 

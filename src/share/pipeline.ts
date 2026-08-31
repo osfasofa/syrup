@@ -108,6 +108,7 @@ export class SharePipeline {
         preview: { url: up1.url, sha256: previewSha, bytes: up1.bytes },
         previewRate,
         loops: loadMarks(`p:${plate.sha256}`) ?? undefined,
+        voice: plate.voice === true ? true : undefined,
       });
       await updatePlate(plate.sha256, { preview: { url: up1.url, sha256: previewSha, bytes: up1.bytes, rate: previewRate } });
       this.set(job, { s: 'preview' });

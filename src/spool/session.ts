@@ -30,6 +30,8 @@ export interface TakeData {
   previewRate: number;
   /** The record's tape: up to four kept loops, frames from the start. */
   loops?: ({ in: number; out: number } | null)[];
+  /** Spoken, not cut from tape. */
+  voice?: boolean;
 }
 
 export interface WavData {
@@ -41,6 +43,7 @@ export const KIND_TAKE = 'take';
 export const KIND_WAV = 'take:wav';
 export const KIND_NOTE = 'note';
 export const KIND_TEMPO = 'tempo';
+export const KIND_GONE = 'take:gone';
 
 export interface TempoAnnounce {
   device: string;
@@ -207,5 +210,23 @@ export class Session {
   static wavOf(take: Entry): Pointer | null {
     const child = take.children.find((c) => c.kind === KIND_WAV);
     return (child?.data as WavData | undefined)?.wav ?? null;
+  }
+
+  /** Who forgot this take, if someone did. Entries never unwind; a forget
+   *  is one more entry, so the delete is part of the record. */
+  static goneOf(take: Entry): { device?: string; who?: string } | null {
+    const child = take.children.find((c) => c.kind === KIND_GONE);
+    return child ? ((child.data as { device?: string; who?: string } | undefined) ?? {}) : null;
+  }
+
+  /** The take entry a plate rode out on, if it did. */
+  takeOf(sha256: string): Entry | null {
+    return this.spool.entries.find((e) => e.kind === KIND_TAKE && (e.data as TakeData | undefined)?.sha256 === sha256) ?? null;
+  }
+
+  /** Say a plate was forgotten here. The audio stays wherever it already is. */
+  windGone(take: Entry): void {
+    if (Session.goneOf(take)) return;
+    this.spool.wind({ kind: KIND_GONE, parent: take.id, data: { device: this.device, who: this.who } });
   }
 }
