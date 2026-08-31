@@ -43,8 +43,12 @@ interface GrooveLayout {
   z: number;
   li: number;
   lo: number;
+  /** Fraction of the groove band the spiral spans (a cut ring is thinner). */
+  spanR: number;
   m: (t: number) => number;
   spiral: (u: number) => [number, number];
+  /** Groove position (0…1) to radius, honouring the cut's thinner band. */
+  radial: (u: number) => number;
 }
 
 export interface GrooveMark {
@@ -130,6 +134,7 @@ export class Platter {
   private readonly waveLayer = document.createElement('canvas');
   private readonly waveCx: CanvasRenderingContext2D;
   private waveKey = '';
+  private trailKey = '';
   /** The phosphor layer, in the record's frame (unrotated). */
   private readonly trail = document.createElement('canvas');
   private readonly trailCx: CanvasRenderingContext2D;
@@ -397,7 +402,7 @@ export class Platter {
     g.fill();
     g.restore();
 
-    if (this.stylus === 'arm') this.drawArm(g, r, s, lay ? r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * headU) : r * GROOVE_OUT);
+    if (this.stylus === 'arm') this.drawArm(g, r, s, lay ? lay.radial(headU) : r * GROOVE_OUT);
   }
 
   /** The tonearm: a pivot outside the disc, top right, and a straight arm to
@@ -450,14 +455,8 @@ export class Platter {
    * for the scope look. Amplitude is half the gap between turns, less a
    * hair, so neighbouring turns never touch.
    */
-  private paintWave(
-    wave: Wave,
-    r: number,
-    s: number,
-    turns: number,
-    m: (t: number) => number,
-    spiral: (u: number) => [number, number],
-  ): void {
+  private paintWave(wave: Wave, r: number, s: number, lay: GrooveLayout): void {
+    const { turns, m, spiral, z, li, lo } = lay;
     const c = this.waveLayer;
     if (c.width !== s || c.height !== s) {
       c.width = s;
@@ -468,7 +467,7 @@ export class Platter {
     g.save();
     g.translate(r, r);
     const bins = wave.min.length;
-    const gap = (r * (GROOVE_OUT - GROOVE_IN)) / turns; // radial distance between turns
+    const gap = (r * (GROOVE_OUT - GROOVE_IN) * lay.spanR) / turns; // radial distance between turns
     const amp = gap * 0.46;
     const edge = (t: number, v: number): [number, number] => {
       const u = m(t);
@@ -479,41 +478,56 @@ export class Platter {
       const a = this.hand * u * turns * 2 * Math.PI;
       return [x + Math.cos(a) * v * amp, y + Math.sin(a) * v * amp];
     };
-    // The band.
-    g.beginPath();
-    for (let b = 0; b < bins; b += 1) {
-      const [x, y] = edge((b + 0.5) / bins, wave.max[b] ?? 0);
-      if (b === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
+    // One pass per stretch of record: the loop at full strength, and — when
+    // a cut is under way — the clipped parts fading with the pull, gone
+    // entirely at full pull: only the loop's spiral remains.
+    const cut = z > 0 && lo > li && li + (1 - lo) > 0;
+    const segs: [number, number, number][] = cut
+      ? [
+          [0, Math.max(0, Math.floor(li * bins) - 1), 1 - z],
+          [Math.floor(li * bins), Math.ceil(lo * bins), 1],
+          [Math.min(bins - 1, Math.ceil(lo * bins) + 1), bins - 1, 1 - z],
+        ]
+      : [[0, bins - 1, 1]];
+    for (const [b0, b1, alpha] of segs) {
+      if (b1 <= b0 || alpha <= 0.004) continue;
+      g.globalAlpha = alpha;
+      g.beginPath();
+      for (let b = b0; b <= b1; b += 1) {
+        const [x, y] = edge((b + 0.5) / bins, wave.max[b] ?? 0);
+        if (b === b0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      for (let b = b1; b >= b0; b -= 1) {
+        const [x, y] = edge((b + 0.5) / bins, wave.min[b] ?? 0);
+        g.lineTo(x, y);
+      }
+      g.closePath();
+      g.fillStyle = 'rgba(160, 90, 214, 0.42)';
+      g.fill();
+      // The trace: a hairline along the outer edge, brighter.
+      g.beginPath();
+      for (let b = b0; b <= b1; b += 1) {
+        const [x, y] = edge((b + 0.5) / bins, wave.max[b] ?? 0);
+        if (b === b0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.lineWidth = Math.max(0.6, s * 0.0018);
+      g.strokeStyle = 'rgba(220, 190, 250, 0.7)';
+      g.lineJoin = 'round';
+      g.stroke();
+      // And the centreline, faint: the groove itself.
+      g.beginPath();
+      for (let b = b0; b <= b1 + 1; b += 1) {
+        const [x, y] = spiral(m(Math.min(1, b / bins)));
+        if (b === b0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.lineWidth = Math.max(0.5, s * 0.0012);
+      g.strokeStyle = 'rgba(232, 220, 239, 0.18)';
+      g.stroke();
     }
-    for (let b = bins - 1; b >= 0; b -= 1) {
-      const [x, y] = edge((b + 0.5) / bins, wave.min[b] ?? 0);
-      g.lineTo(x, y);
-    }
-    g.closePath();
-    g.fillStyle = 'rgba(160, 90, 214, 0.42)';
-    g.fill();
-    // The trace: a hairline along the outer edge, brighter.
-    g.beginPath();
-    for (let b = 0; b < bins; b += 1) {
-      const [x, y] = edge((b + 0.5) / bins, wave.max[b] ?? 0);
-      if (b === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.lineWidth = Math.max(0.6, s * 0.0018);
-    g.strokeStyle = 'rgba(220, 190, 250, 0.7)';
-    g.lineJoin = 'round';
-    g.stroke();
-    // And the centreline, faint: the groove itself.
-    g.beginPath();
-    for (let b = 0; b <= bins; b += 1) {
-      const [x, y] = spiral(m(b / bins));
-      if (b === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.lineWidth = Math.max(0.5, s * 0.0012);
-    g.strokeStyle = 'rgba(232, 220, 239, 0.18)';
-    g.stroke();
+    g.globalAlpha = 1;
     g.restore();
   }
 
@@ -541,29 +555,37 @@ export class Platter {
     const ends = li + (1 - lo);
     const stretched = reg !== null && z > 0 && lo - li > 0 && ends > 0;
     // Turns of loop in the cut: its length in bars when the tempo says,
-    // else what the old spiral gave it.
+    // else what the old spiral gave it. The loop takes the WHOLE spiral —
+    // the clipped parts are not drawn at full pull (owner, 2026-08-31),
+    // so no turn is reserved for them: a one-bar cut is one true circle.
     const K = stretched ? (gr.bars !== null && gr.bars > 0 ? Math.max(1, Math.min(16, Math.round(gr.bars))) : Math.max(1, turns0 - 1)) : 1;
-    const turnsCut = K + 1;
+    const turnsCut = K;
     const turns = stretched ? turns0 + (turnsCut - turns0) * z : turns0;
-    const cutSpan = K / turnsCut;
-    const endShare = 1 - cutSpan;
-    const cutBefore = li > 0 ? (lo < 1 ? endShare / 2 : endShare) : 0;
-    const span = stretched ? (lo - li) * (1 - z) + cutSpan * z : lo - li;
-    const before = stretched ? li * (1 - z) + cutBefore * z : li;
+    // The cut's band is as thick as its turns deserve: one turn hugs a ring
+    // in the middle of the plate — almost a perfect circle — instead of
+    // snailing from rim to label; more turns take more of the band. The
+    // coil sits centred, and the groove's pitch (and the wave with it)
+    // grows as the turns shrink: the camera pushing in.
+    const spanRCut = K / (K + 2);
+    const spanR = stretched ? 1 + (spanRCut - 1) * z : 1;
+    const offR = (1 - spanR) / 2;
+    const span = stretched ? (lo - li) * (1 - z) + 1 * z : lo - li;
+    const before = stretched ? li * (1 - z) : li;
     const after = 1 - before - span;
     const m = (t: number): number => {
       if (!stretched) return t;
-      if (t < li) return (t / li) * before;
+      if (t < li) return li > 0 ? (t / li) * before : 0;
       if (t <= lo) return before + ((t - li) / (lo - li)) * span;
-      return before + span + ((t - lo) / (1 - lo)) * after;
+      return before + span + (lo < 1 ? ((t - lo) / (1 - lo)) * after : 0);
     };
     const hand = this.hand;
+    const radial = (u: number): number => r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * (offR + u * spanR));
     const spiral = (u: number): [number, number] => {
       const a = hand * u * turns * 2 * Math.PI;
-      const rad = r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * u);
+      const rad = radial(u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
-    return { turns, p, z, li, lo, m, spiral };
+    return { turns, p, z, li, lo, spanR, m, spiral, radial };
   }
 
   private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove, lay: GrooveLayout): void {
@@ -578,7 +600,7 @@ export class Platter {
       const key = `${String(s)}|${String(wave.min.length)}|${z.toFixed(3)}|${String(li)}|${String(lo)}|${turns.toFixed(3)}|${String(this.hand)}`;
       if (key !== this.waveKey) {
         this.waveKey = key;
-        this.paintWave(wave, r, s, turns, m, spiral);
+        this.paintWave(wave, r, s, lay);
       }
       g.drawImage(this.waveLayer, -r, -r);
     }
@@ -590,6 +612,13 @@ export class Platter {
       if (this.trail.width !== s || this.trail.height !== s) {
         this.trail.width = s;
         this.trail.height = s;
+      }
+      // A re-laid groove (the cut easing in or out) leaves the old trail in
+      // the old geometry — misleading, so it is wiped when the layout moves.
+      const trailKey = lay ? `${lay.turns.toFixed(2)}|${lay.spanR.toFixed(2)}|${lay.z.toFixed(2)}` : 'flat';
+      if (trailKey !== this.trailKey) {
+        this.trailKey = trailKey;
+        tc.clearRect(0, 0, s, s);
       }
       // Decay runs on TAPE time, not wall time: at 1× a wake fades over
       // PHOSPHOR_TAU seconds; slowed, it lingers in proportion; held still,
@@ -609,12 +638,15 @@ export class Platter {
       g.drawImage(this.trail, -r, -r);
       // Loop points on the record: they turn with it, over the groove.
       for (const mk of gr.marks) {
+        // A mark on the clipped part goes with it as the cut pulls in.
+        const clippedOut = gr.region !== null && (mk.at < li || mk.at > lo) ? 1 - z : 1;
+        if (clippedOut <= 0.004) continue;
         const [mx, my] = spiral(m(Math.min(1, Math.max(0, mk.at))));
         const tint = mk.slot >= 0 ? (SLOT_TINTS[mk.slot % SLOT_TINTS.length] ?? '#ffffff') : '#ffffff';
         const rad = Math.max(3, s * (mk.on ? 0.014 : 0.011));
         g.beginPath();
         g.arc(mx, my, rad, 0, Math.PI * 2);
-        g.globalAlpha = mk.on ? 1 : 0.6;
+        g.globalAlpha = (mk.on ? 1 : 0.6) * clippedOut;
         if (mk.kind === 'in') {
           g.fillStyle = tint;
           g.fill();

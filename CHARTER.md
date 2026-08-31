@@ -218,7 +218,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     2026-08-31): one turn per bar of the cut — a one-bar cut is almost a perfect circle filling
     the plate, an eight-bar cut is eight turns — the groove's pitch widening like a camera
     pushing in. Bars come from the chop's tempo (the page's through the platter, or the record's
-    own); with no tempo to ask, the old spiral's count stands.
+    own); with no tempo to ask, the old spiral's count stands. At full pull the clipped parts are
+    not drawn at all (owner, 2026-08-31): the loop takes the whole spiral — no turn is reserved
+    for the ends, so a one-bar cut is one true circle — and the groove's band thins with its
+    turn count (K/(K+2), centred on the plate), so few turns ride a ring instead of snailing rim
+    to label. Marks on the clipped parts fade with the pull, and a re-laid groove wipes the
+    phosphor trail rather than leave it in the old geometry.
 26. **Four loops on the record** (owner, 2026-08-30). `in` and `out` at the head make a loop that
     is on at once — a custom loop, not a chop's length — and it is kept at once, like tape on the
     record: in the first empty slot, else over the lit one, else the last. Nothing is saved by
