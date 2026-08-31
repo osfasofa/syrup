@@ -450,6 +450,16 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     screen; landscape keeps one row), and each tape is also a CARD — summon it from the panels
     spindle or the footer and drag it about the grid like anything else; its canvas leaves the
     bar, fills whatever space the column gives it, and comes home when hidden.
+41. **Basic is the front door** (owner, 2026-08-31: "the default version is just going to be
+    the session chat… two pages… we don't need the crossfader ticker… we do want links on the
+    bottom [page] as well as the basic settings"). The app opens as the session app alone: the
+    chat with hold-to-talk, then one more page holding the links desk (always open, no toggle)
+    and the settings (your name, the link, new link, burn). Paged everywhere — a desktop gets a
+    phone-width column. The bar keeps the clock, the link and the trouble ticker; the deck
+    voices, the tape-deck ticker and the spindles stay home. The whole instrument is one press
+    away — "the whole instrument" on the settings page, or ?mode=full on a link — and the
+    choice sticks per browser. Decks still boot underneath: a plate cut in a session is real
+    either way.
 
 ## 7. Open questions
 

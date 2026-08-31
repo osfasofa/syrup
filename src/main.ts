@@ -2744,10 +2744,31 @@ const CARD_NAMES: Record<string, string> = {
   'tape-panels': 'panels tape',
 };
 
+// BASIC mode: the session app alone (owner, 2026-08-31 — "the default
+// version is just going to be the session chat"). Default is basic; the
+// whole instrument sits behind the toggle (or ?mode=full on the link).
+const MODE_KEY = 'syrup.mode.v1';
+const urlMode = new URLSearchParams(location.search).get('mode');
+if (urlMode === 'full' || urlMode === 'basic') {
+  try {
+    localStorage.setItem(MODE_KEY, urlMode);
+  } catch {
+    /* fine */
+  }
+}
+let storedMode: string | null = null;
+try {
+  storedMode = localStorage.getItem(MODE_KEY);
+} catch {
+  /* fine */
+}
+const basic = (urlMode ?? storedMode ?? 'basic') !== 'full';
+document.body.classList.toggle('basic', basic);
+
 const narrowQuery = matchMedia('(max-width: 61.99rem)');
 /** The harness can force the phone layout on a desk (tests/browser). */
 let forcePaged: boolean | null = null;
-const narrow = { get matches(): boolean { return forcePaged ?? narrowQuery.matches; } };
+const narrow = { get matches(): boolean { return basic || (forcePaged ?? narrowQuery.matches); } };
 let page = 0;
 let landedOnSession = false;
 const main = document.querySelector<HTMLElement>('main') ?? document.body;
@@ -2755,8 +2776,8 @@ const footer = document.querySelector<HTMLElement>('main > footer') ?? document.
 
 function paintStage(): void {
   // On a phone the links keep their footer page; the links card is a desk thing.
-  const shown = leaves(layout.tree).filter(
-    (id) => !layout.hidden.includes(id) && !(narrow.matches && (id === 'links' || id.startsWith('tape-'))),
+  const shown = leaves(layout.tree).filter((id) =>
+    basic ? id === 'session' : !layout.hidden.includes(id) && !(narrow.matches && (id === 'links' || id.startsWith('tape-'))),
   );
   // Hidden cards leave the tree; a tree with nothing in it shows nothing.
   let tree = layout.tree;
@@ -2913,7 +2934,7 @@ function goToCard(id: string): void {
       goPage(pageNames.length - 1);
       return;
     }
-    const shown = leaves(layout.tree).filter((cid) => !layout.hidden.includes(cid) && cid !== 'links');
+    const shown = leaves(layout.tree).filter((cid) => (basic ? cid === 'session' : !layout.hidden.includes(cid) && cid !== 'links'));
     const i = shown.indexOf(id);
     if (i >= 0) goPage(i);
     return;
@@ -2938,6 +2959,11 @@ gtickler.feed('link', () => {
 }, 40);
 
 // The TAPE DECK's tickler: the cassette, the listener and the tempo.
+if (basic) {
+  gtickler.remove('deck-a');
+  gtickler.remove('deck-b');
+}
+
 const ttickler = new Tickler(el<HTMLCanvasElement>('ttickler'), 18);
 ttickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d', go: () => goToCard('cassette') }, { text: cassette.tickerText, go: () => goToCard('cassette') }], 40);
 ttickler.feed('tempo', () => [{ text: `${String(tempo.get().bpm)} bpm · ${String(tempo.get().meter.beats)}/${String(tempo.get().meter.unit)}`, go: () => goToCard('cassette') }], 14);
@@ -3149,6 +3175,24 @@ for (const [id, card] of cards) {
     paintStage();
   });
   header.appendChild(ctl);
+}
+
+const modeBtn = el<HTMLButtonElement>('mode-toggle');
+modeBtn.textContent = basic ? 'the whole instrument' : 'just the session';
+modeBtn.title = basic ? 'decks, tapes, the whole desk' : 'back to the plain session app';
+modeBtn.addEventListener('click', () => {
+  try {
+    localStorage.setItem(MODE_KEY, basic ? 'full' : 'basic');
+  } catch {
+    /* fine */
+  }
+  location.reload();
+});
+if (basic) {
+  // The links desk is not behind a toggle here — it IS the second page.
+  linksToggle.classList.add('on');
+  linksDesk.hidden = false;
+  void renderLinksDesk();
 }
 
 const arrangeBtn = el<HTMLButtonElement>('arrange');

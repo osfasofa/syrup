@@ -391,6 +391,11 @@
       #spindles canvas { height: 1.15rem; }
       /* on a phone the tapes stack — the crossfader runs the whole screen */
       body.paged #spindles { grid-template-columns: 1fr; gap: 2px; }
+      /* BASIC: the session app alone — two pages, a slim bar, no instrument
+         chrome. The whole desk waits behind the mode toggle. */
+      body.basic #spindles, body.basic #ttickler, body.basic footer .arrange, body.basic #links-toggle { display: none; }
+      body.basic main { width: min(100vw, 520px); }
+      body.basic #ticklerbar { width: min(100vw, 520px); margin: 0 auto; box-sizing: border-box; }
       /* a tape seated on the grid fills whatever space its column gives it */
       .tapecard { display: flex; flex-direction: column; }
       .tapecard .tapeslot { flex: 1 1 auto; min-height: 1.6rem; display: flex; }
@@ -948,6 +953,9 @@
           <input id="whoami" type="text" placeholder="your name" maxlength="24" aria-label="what the link calls you" title="what the link calls you — shown to whoever holds it" />
           <button id="share" title="copy the session link">copy the link</button>
           <span id="link-status" class="note"></span>
+        </div>
+        <div class="row moderow">
+          <button id="mode-toggle"></button>
         </div>
         <div class="row linksrow">
           <button id="links-toggle" title="every link this device knows — get back to one, or forget it">links</button>
