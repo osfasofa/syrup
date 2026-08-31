@@ -427,8 +427,17 @@
       .linkslist button + button { margin-left: 0.25rem; }
       /* the settings page's own ticker: who you are, who is here — and the
          helper voice the big keys speak through */
-      #settingsticker { display: block; width: 100%; max-width: 30rem; height: 1.2rem; margin: 0 auto 0.4rem; touch-action: none; cursor: grab; }
-      body:not(.paged) #settingsticker { display: none; }
+      #noticetape { display: block; width: 100%; max-width: 30rem; height: 1.2rem; margin: 0 auto 0.4rem; touch-action: none; }
+      .noticelog { list-style: none; margin: 0 auto 0.4rem; padding: 0.3rem 0.5rem; max-width: 30rem; max-height: 9rem; overflow-y: auto; border: 1px solid var(--edge); border-radius: 10px; font-size: 0.7rem; color: var(--dim); text-align: left; display: grid; gap: 0.15rem; }
+      .noticelog[hidden] { display: none; }
+      /* config moves to the console: the fields hide, /name and /spool rule */
+      body.basic #whoami, body.basic #alias { display: none; }
+      /* the spool page takes the whole height: the links window grows, the
+         big keys sink to the bottom */
+      body.paged #stage .pages > footer { display: flex; flex-direction: column; gap: 0.5rem; }
+      body.paged #linksdesk { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+      body.paged #linksdesk .linkslist { flex: 1 1 auto; max-height: none; width: 100%; box-sizing: border-box; }
+      body.paged .holdrow { width: 100%; }
       /* the two big keys: HOLD to fire; a tap only asks the ticker */
       .holdrow { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; max-width: 30rem; margin: 0.5rem auto; }
       .holdrow button { min-height: 46px; font-size: 0.78rem; width: 100%; }
@@ -973,7 +982,8 @@
       <div id="ghost"></div>
 
       <footer>
-        <canvas id="settingsticker" aria-label="who you are, who is here, and a helping word"></canvas>
+        <canvas id="noticetape" aria-label="the spool's console — notices roll by once and move on; double-tap for the history"></canvas>
+        <ol id="noticelog" class="noticelog" hidden></ol>
         <div class="arrange">
           <button id="arrange" title="drag cards around like windows; they tile themselves">arrange</button>
           <span class="hiddenlist" id="hiddenlist"></span>

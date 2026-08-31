@@ -23,6 +23,7 @@ import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
+import { NoticeTape } from './ui/noticetape';
 import { deskLinks, forgetLink, labelLink, readMeta, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
@@ -2126,11 +2127,25 @@ function paintPresence(): void {
   if (!t.classList.contains('rec')) t.textContent = name ? `hold to talk, ${name}` : 'stamp your name';
 }
 
-/** The settings ticker's transient voice: a helping word that rolls for a
- *  few seconds, then gives the tape back to the status. */
-let helperMsg: { text: string; color: string; until: number } | null = null;
+/** The console's voice: every notice rolls onto the notice tape (the old
+ *  word fast-forwards off, never to return) and into the history. */
+const noticeLog: { at: number; text: string }[] = [];
 function tickerHelp(text: string, color = '#e0a53d'): void {
-  helperMsg = { text, color, until: Date.now() + 6000 };
+  noticeTape.say(text, color);
+  noticeLog.unshift({ at: Date.now(), text });
+  if (noticeLog.length > 60) noticeLog.length = 60;
+  paintNoticeLog();
+}
+function paintNoticeLog(): void {
+  const ol = el('noticelog');
+  if (ol.hidden) return;
+  ol.textContent = '';
+  for (const n of noticeLog.slice(0, 40)) {
+    const li = document.createElement('li');
+    const t = new Date(n.at);
+    li.textContent = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')} ${n.text}`;
+    ol.appendChild(li);
+  }
 }
 
 /** A key you must HOLD: a tap only asks the ticker to explain. */
@@ -2178,9 +2193,52 @@ function stampName(raw: string): void {
   renderLink();
   paintPresence();
 }
+/** Slash commands: the only way configuration changes (owner, 2026-08-31).
+ *  Bare commands read the value onto the notice tape instead. */
+function handleCommand(raw: string): void {
+  const [cmd = '', ...rest] = raw.slice(1).split(/\s+/);
+  const arg = rest.join(' ').trim();
+  const c = cmd.toLowerCase();
+  if (c === 'name' || c === 'me') {
+    if (arg) {
+      stampName(arg.slice(0, 24));
+      tickerHelp(`you are ${deviceName()} now`, '#7ee787');
+    } else {
+      tickerHelp(`you: ${deviceName() || 'unnamed — /name yourself'}`);
+    }
+    return;
+  }
+  if (c === 'spool') {
+    const sess = session;
+    if (!sess) {
+      tickerHelp('no spool yet — still starting');
+      return;
+    }
+    if (arg) {
+      const v = arg.slice(0, 32);
+      labelLink(sess.spool.code, v);
+      aliasCache = v;
+      aliasEl.value = v;
+      paintStage();
+      void renderLinksDesk();
+      void refreshLinkSpindle();
+      tickerHelp(`the spool wears "${v}"`, '#cdbcd9');
+    } else {
+      tickerHelp(`spool: ${aliasCache || sess.spool.code}`);
+    }
+    return;
+  }
+  tickerHelp(`no /${c} here — /name, /me, /spool`);
+}
+
 function sayIt(): void {
   const text = sayInput.value.trim();
   if (!text) return;
+  if (text.startsWith('/')) {
+    handleCommand(text);
+    sayInput.value = '';
+    return;
+  }
   if (!deviceName().trim()) {
     stampName(text);
     sayInput.value = '';
@@ -2895,7 +2953,7 @@ function paintStage(): void {
     stage.appendChild(strip);
     const names = [
       ...shown.map((id) => (id === 'session' ? sessionPageName() : (CARD_NAMES[id] ?? id))),
-      basic ? 'settings' : 'links',
+      basic ? 'spool' : 'links',
     ];
     pageNames = names;
     // The phone lands on the session: the chat is the front door (owner,
@@ -3071,24 +3129,16 @@ if (basic) {
   gtickler.remove('deck-b');
 }
 
-// The settings page's ticker: you, your colour, who is here, the spool's
-// name — and the helper voice the big hold-keys speak through.
-const settingsTicker = new Tickler(el<HTMLCanvasElement>('settingsticker'), 16);
-settingsTicker.feed('help', () => {
-  if (helperMsg && Date.now() < helperMsg.until) return [{ text: `  ${helperMsg.text}  `, color: helperMsg.color }];
-  return [];
-});
-settingsTicker.feed('status', () => {
-  if (!session) return [{ text: 'starting…' }];
-  const segs: TickSeg[] = [
-    { text: 'you: ' },
-    { text: session.who, color: colorOf(session.device) },
-    { text: ` · ${session.status}` },
-    { text: ` · ${aliasCache || session.spool.code}`, color: '#cdbcd9' },
-  ];
-  for (const pr of session.peers()) segs.push({ text: ' · ' }, { text: pr.who, color: colorOf(pr.device) });
-  return segs;
-});
+// The notice tape: the spool page's console output. Notices roll in from
+// the right, loop while current, and fast-forward off for good when the
+// next one lands. Double-tap opens the configuration history.
+const noticeTape = new NoticeTape(el<HTMLCanvasElement>('noticetape'));
+noticeTape.onExpand = () => {
+  const ol = el('noticelog');
+  ol.hidden = !ol.hidden;
+  paintNoticeLog();
+};
+tickerHelp('the spool desk — /name, /me, /spool; hold a key to fire it', '#8a7a96');
 
 const ttickler = new Tickler(el<HTMLCanvasElement>('ttickler'), 18);
 ttickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d', go: () => goToCard('cassette') }, { text: cassette.tickerText, go: () => goToCard('cassette') }], 40);
@@ -3470,7 +3520,7 @@ function frame(nowMs: number): void {
   spXf.frame(nowMs);
   spLinks.frame(nowMs);
   spPanels.frame(nowMs);
-  settingsTicker.frame(nowMs);
+  noticeTape.frame(nowMs);
   etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
@@ -3540,12 +3590,12 @@ window.__syrup = {
     spXf.frame(nowMs);
     spLinks.frame(nowMs);
     spPanels.frame(nowMs);
-    settingsTicker.frame(nowMs);
+    noticeTape.frame(nowMs);
     etickler.frame(nowMs);
   },
   stape: () => stape,
   spindles: { xf: spXf, links: spLinks, panels: spPanels },
-  settingsHelp: () => (helperMsg && Date.now() < helperMsg.until ? helperMsg.text : ''),
+  settingsHelp: () => noticeTape.text,
   stage: {
     paged: (force) => {
       forcePaged = force;

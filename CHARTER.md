@@ -480,6 +480,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     to itself. And the page's bordered blocks (say, talk, the timeline, the transport row) sit
     a few px in from the edge so the stage's clip never shaves their outline; the tickers and
     their rules stay full-bleed.
+45. **The console rules the spool** (owner, 2026-08-31). The second page is called SPOOL and
+    grows to the bottom — the links window takes the slack, the big keys sink. Its ticker is
+    the NOTICE TAPE, a real console: a notice enters from the right and loops while current;
+    when the next lands, the old runs fast-forward off the left and never come back. Double-tap
+    opens the configuration history beneath it. Configuration changes only by command in the
+    chat box — /name (or /me) and /spool set, bare they read onto the tape — the input fields
+    hide in basic. Three tapes stand in basic: the tape's context above the timeline, presence
+    at the chat's foot, and the notices on the spool page.
 
 ## 7. Open questions
 
