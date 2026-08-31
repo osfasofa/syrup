@@ -63,14 +63,69 @@ guessed:
   asks: `stash.remember`; someday `splice()`); conventions travel as prose,
   and nothing here forks the SDK.
 
+## The satchel and the world (proposed data structure)
+
+*Appended same day, after the owner's answers: unlocks are secret commands —
+Easter eggs, undocumented and untabbable until learned, learned by USE or by
+GIFT; the map is its own screen ("world"); spells and consumables form an
+inventory; eventually users script their own hidden games.*
+
+Everything is entries in two spools, and every mechanic is a wind:
+
+**The satchel** — your personal spool (the shelf pattern: private, synced
+across your devices, rewindable). It is at once your spellbook, your
+inventory and your permission manifest:
+
+- `kind: 'spell'` — a command you know. `body` is the word (`/world`),
+  `data` may carry where it came from. The console's vocabulary = the base
+  commands + your satchel's spells; completion and the hints only ever show
+  what you hold. Learning by use: speak the secret and it winds itself in.
+  Learning by gift: someone winds the spell into a room; taking it copies
+  the wind into your satchel.
+- `kind: 'item'` — a consumable. Spending is the entry idiom: soft-delete
+  plus a `used` child — the satchel's history is your adventure's record,
+  and rewind is archaeology. Honesty note: an item whose power is a link
+  can be copied (capability physics; no protocol change can prevent it) —
+  single-holder is a convention, and provenance in the history is how a
+  double-spend shows. Items that truly transfer are given away: wound into
+  the receiver's room, soft-deleted from yours — spending IS giving.
+
+**The world** — a shared spool of spools (the campfire pattern), one per
+built space. Rooms wound with petnames and roles; the world screen renders
+its lazy traversal:
+
+- doors are `kind:'spool'` entries and their GRADE is the lock: a full link
+  is an open door, a sealed reference is a locked one you can see.
+- a key is an `item` whose data carries the full link — found lying in a
+  room, taken into a satchel, spent on a door. "A full link wound inside a
+  room is a found key," now literally.
+
+**Secrets that stay secret in a readable spool** — the trick that makes
+user-authored Easter eggs possible with zero trust machinery:
+
+- `kind: 'trigger'` — `data: { match: sha256(secret word), gift: … }`.
+  The room's spool is readable by everyone in it, but the trigger stores
+  only the HASH of the word; the client hashes what is said and compares.
+  Speak "xyzzy" in the right room and the gift winds — and nobody learns
+  the word by reading the spool. (Low-entropy words are guessable; for a
+  game, that is a feature.)
+- Scripts are DECLARATIVE, never code: triggers are data the client
+  interprets (on-say, match, gift). No eval, ever — a user's hidden game
+  is entries, not programs, and that is the trust answer.
+
+All of it is convention on the shipped SDK — ignore-and-preserve keeps every
+other client sane, and nothing above adds a spec sentence.
+
 ## Open questions for the planning table
 
-1. The unlock: what earns adventure mode — a command found, a key held, a
-   room reached?
+1. ~~The unlock~~ — answered: secret commands, learned by use or by gift;
+   undocumented and untabbable until held (the satchel).
 2. Sealed tunnels need the SDK's link grammar only (drop `k`) — but how does
    a client *show* a door it cannot open, honestly and enticingly?
-3. The shelf: does the spools list become a spool itself (multi-device,
-   shareable), and is that the same object as a "world"?
-4. `/map`: tree view on the notice log's pattern, or a page of its own?
+3. ~~The shelf~~ — answered by the satchel: the personal spool is
+   satchel/shelf in one; a WORLD is a shared spool-of-spools, distinct.
+4. ~~`/map`~~ — answered: its own screen, called "world".
 5. Rotation as eviction: what does "changing the locks" look like in a
    world your friends hold pieces of?
+6. The first secret: which word wakes the world screen, and in which room
+   does the first key lie?
