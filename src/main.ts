@@ -1429,8 +1429,9 @@ function renderFeed(): void {
     const gone = Session.goneOf(e);
     if (e.kind === 'note') {
       const body = document.createElement('span');
-      if (gone) body.className = 'gone';
-      body.textContent = e.body;
+      if (gone) body.className = 'faint';
+      // A forgotten message is GONE: three dots stand where it was.
+      body.textContent = gone ? '…' : e.body;
       if (gone) {
         const g = document.createElement('span');
         g.className = 'faint';
@@ -1452,9 +1453,10 @@ function renderFeed(): void {
       }
     } else {
       const name = document.createElement('span');
-      name.className = gone ? 'faint gone' : 'faint';
-      name.textContent =
-        dd?.voice === true
+      name.className = 'faint';
+      name.textContent = gone
+        ? '…'
+        : dd?.voice === true
           ? `voice · ${dd.frames && dd.rate ? fmtTime(dd.frames, dd.rate) : 'a memo'}`
           : (d?.name ?? 'a take');
       li.appendChild(name);

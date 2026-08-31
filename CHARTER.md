@@ -497,7 +497,8 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     chat row is a single line; content that overflows loops inside its own masked window like
     a ticker, while the name and the chips stand still. A forgotten take or note is crossed
     out with "forgotten by <who>" and offers NO play — and text notes are trashable exactly
-    like takes: your own, one tap, no ceremony.
+    like takes: your own, one tap, no ceremony. Amended same day: forgotten content does not
+    linger crossed-out — three dots stand where it was ("… · forgotten by <who>").
 
 ## 7. Open questions
 
