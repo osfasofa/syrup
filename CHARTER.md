@@ -349,7 +349,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     Clip boundaries cross on the frame clock: a reel, not a sampler. Your own cut never vanishes
     into the upload queue (owner, 2026-08-31: "it's not registering"): a plate of yours that has
     not wound yet rides the feed and the timeline at once as a provisional item wearing its share
-    state — "sending…", or why not — and the wound entry takes over without a double. And the
+    state — "sending…", or why not — and the wound entry takes over without a double. What
+    queues, retries and shows as pending is scoped by INTENT (owner, 2026-08-31: a fresh link's
+    chat was flooded with months of old takes, one refused outright): only a plate cut or dropped
+    on THIS link rides its queue — a new link starts clean, and the crate's history stays in the
+    crate. And a preview always fits its take: the decimation deepens past ~3.5 MB instead of
+    letting the route refuse a long take wholesale. And the
     session wears device chrome like every other panel: a counter, a status line, the tape's
     length.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or

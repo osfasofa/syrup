@@ -19,6 +19,7 @@ import { Crate, crateKey, type CrateItem } from './plates/crate';
 import { hasMarks, loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
 import { MemoRecorder, memoToWav } from './spool/memo';
 import { SessionTape } from './spool/stape';
+import { clearIntent, intents, markIntent } from './share/intent';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './plates/store';
@@ -1215,13 +1216,22 @@ function shareLabel(sha: string): string {
 
 /** A mark on a tape becomes a plate: cut, shelved, and sent to the link. */
 /** A cut from a deck: the record is on track 1, at the record's own speed. */
+/** Share a plate ON THIS LINK: the intent is remembered per spool, so only
+ *  what was cut or dropped here queues, retries, and shows as pending —
+ *  never the whole crate's history on a fresh link. */
+function sharePlate(plate: Plate): void {
+  const code = session?.spool.code;
+  if (code) markIntent(code, plate.sha256);
+  pipeline.share(plate);
+}
+
 async function cutDeck(deck: DeckController, region: { start: number; stop: number }, name: string, origin: number, marks: LoopMarks): Promise<void> {
   const device = session?.device ?? 'here';
   const plate: Plate = await cutPlate(deck, region, `${name} · ${session?.who ?? 'here'}`, device, origin, 0b0001);
   if (marks.some((m) => m !== null)) saveMarks(`p:${plate.sha256}`, marks);
   await crate.refresh();
   cratePicker.choose(`p:${plate.sha256}`);
-  pipeline.share(plate);
+  sharePlate(plate);
 }
 uiA.onCut = cutDeck;
 uiB.onCut = cutDeck;
@@ -1230,7 +1240,7 @@ async function cutMark(g: TakeGroup, name: string, deck: DeckController, trackMa
   const device = session?.device ?? 'here';
   const plate: Plate = await cutPlate(deck, g, `${name} · ${session?.who ?? 'here'}`, device, 45, trackMask);
   await crate.refresh();
-  pipeline.share(plate);
+  sharePlate(plate);
 }
 
 const cassette = new Cassette(el('cassette'), {
@@ -1292,9 +1302,11 @@ async function feedAudioOf(entryId: string, sha: string | null): Promise<AudioBu
  *  end of the feed and the timeline at once — your own cut never vanishes
  *  into an upload queue. Once the take winds, the entry takes over. */
 function pendingPlates(): Plate[] {
-  if (!session) return [];
+  const s = session;
+  if (!s) return [];
+  const wanted = intents(s.spool.code);
   return crate.all
-    .filter((pl) => pl.source === 'mine' && !session?.takeOf(pl.sha256))
+    .filter((pl) => pl.source === 'mine' && wanted.includes(pl.sha256) && !s.takeOf(pl.sha256))
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 
@@ -1428,7 +1440,7 @@ async function platifyLoaded(file: File, key: string | null): Promise<string | n
     };
     await putPlate(plate, new Blob([bytes], { type: 'audio/wav' }));
     await crate.refresh();
-    pipeline.share(plate);
+    sharePlate(plate);
   }
   return `p:${sha}`;
 }
@@ -1571,7 +1583,7 @@ function receiveMarks(): void {
         } else plate = crate.all.find((x) => x.sha256 === sha) ?? null;
       }
       if (!plate) return;
-      pipeline.share(plate);
+      sharePlate(plate);
       session?.note(`sharing “${plate.name}”`);
       renderFeed();
     })().catch((err: unknown) => {
@@ -1828,7 +1840,7 @@ el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
       clearPending();
       await crate.refresh();
       cratePicker.choose(`p:${sha}`);
-      pipeline.share(plate);
+      sharePlate(plate);
       renderFeed();
     })().catch((err: unknown) => {
       errEl.textContent = err instanceof Error ? err.message : String(err);
@@ -1901,7 +1913,15 @@ Session.start()
     // (the queue is memory): any plate still without a URL goes back on the
     // queue now that the link is up. Idempotent — shared plates are skipped.
     void crate.refresh().then(() => {
-      for (const plate of crate.all) if (!plate.url) pipeline.share(plate);
+      const code = s.spool.code;
+      for (const sha of intents(code)) {
+        if (s.takeOf(sha)) {
+          clearIntent(code, sha);
+          continue;
+        }
+        const plate = crate.all.find((x) => x.sha256 === sha);
+        if (plate) pipeline.share(plate);
+      }
     });
   })
   .catch((err: unknown) => {

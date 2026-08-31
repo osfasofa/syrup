@@ -7,8 +7,18 @@
 // decoder. Opus would be smaller but needs either MediaRecorder (real-time
 // only) or a muxer; not for v1.
 export const PREVIEW_DECIMATE = 4;
+/** The preview must fit whatever take it is a preview of: past this many
+ *  bytes the decimation deepens (the owner's take 8 was refused wholesale —
+ *  a fixed 4:1 blew the route's cap on a long take). */
+const PREVIEW_TARGET_BYTES = 3.5 * 1024 * 1024;
 
-export async function encodePreview(ctx: BaseAudioContext, wav: ArrayBuffer): Promise<Blob> {
+export interface Preview {
+  blob: Blob;
+  /** The preview's own sample rate — the receiver decodes with this. */
+  rate: number;
+}
+
+export async function encodePreview(ctx: BaseAudioContext, wav: ArrayBuffer): Promise<Preview> {
   const buffer = await ctx.decodeAudioData(wav.slice(0));
   const n = buffer.length;
   const ch = buffer.numberOfChannels;
@@ -17,15 +27,17 @@ export async function encodePreview(ctx: BaseAudioContext, wav: ArrayBuffer): Pr
     const d = buffer.getChannelData(c);
     for (let i = 0; i < n; i += 1) mono[i] = (mono[i] ?? 0) + (d[i] ?? 0) / ch;
   }
-  const outN = Math.floor(n / PREVIEW_DECIMATE);
+  const dec = Math.max(PREVIEW_DECIMATE, Math.ceil((n * 2) / PREVIEW_TARGET_BYTES));
+  const outN = Math.floor(n / dec);
   const pcm = new Int16Array(outN);
   for (let i = 0; i < outN; i += 1) {
     let acc = 0;
-    for (let k = 0; k < PREVIEW_DECIMATE; k += 1) acc += mono[i * PREVIEW_DECIMATE + k] ?? 0;
-    const v = Math.max(-1, Math.min(1, acc / PREVIEW_DECIMATE));
+    for (let k = 0; k < dec; k += 1) acc += mono[i * dec + k] ?? 0;
+    const v = Math.max(-1, Math.min(1, acc / dec));
     pcm[i] = Math.round(v * 32767);
   }
-  return new Blob([wavHeader(outN, Math.round(buffer.sampleRate / PREVIEW_DECIMATE)), pcm], { type: 'audio/wav' });
+  const rate = Math.max(3000, Math.round(buffer.sampleRate / dec));
+  return { blob: new Blob([wavHeader(outN, rate), pcm], { type: 'audio/wav' }), rate };
 }
 
 function wavHeader(frames: number, rate: number): ArrayBuffer {

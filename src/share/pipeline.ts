@@ -2,7 +2,7 @@
 // the plate → wind its pointer. The pointer is never wound before the bytes
 // are confirmed at the URL, so a link never points at nothing. One plate at
 // a time; a failure is a state the crate shows, not a silence.
-import { encodePreview, PREVIEW_DECIMATE } from './preview';
+import { encodePreview } from './preview';
 import { loadMarks } from '../plates/tape-marks';
 import { sha256 } from './sha';
 import { NoStoreError, putBlob } from './upload';
@@ -91,12 +91,12 @@ export class SharePipeline {
       if (!audio) throw new Error('the plate is gone from this device');
       const wav = await audio.arrayBuffer();
       const preview = await encodePreview(this.ctx, wav);
-      const previewSha = await sha256(await preview.arrayBuffer());
+      const previewSha = await sha256(await preview.blob.arrayBuffer());
       const stamp = plate.sha256.slice(0, 12);
-      const up1 = await putBlob(`syrup/preview/${stamp}.wav`, preview, (n) =>
+      const up1 = await putBlob(`syrup/preview/${stamp}.wav`, preview.blob, (n) =>
         this.set(job, { s: 'uploading', what: 'preview', attempt: n }),
       );
-      const previewRate = Math.round(plate.rate / PREVIEW_DECIMATE);
+      const previewRate = preview.rate;
       const take = session.windTake({
         device: session.device,
         who: session.who,
