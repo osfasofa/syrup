@@ -433,7 +433,9 @@
       body.basic .moderow, body.basic #link-status { display: none; }
       /* the basic column sits centred, and on a desk it wears a phone frame */
       body.basic { align-items: center; }
-      body.paged #stage { overflow: hidden; }
+      /* clip a hair INSIDE the stage: the boundary pixel otherwise blends
+         a sliver of the neighbouring page in at fractional widths */
+      body.paged #stage { overflow: hidden; clip-path: inset(0 1px); }
       @media (min-width: 62rem) {
         body.basic main { width: 420px; margin-top: 1rem; border: 1px solid var(--edge); border-bottom: 0; border-radius: 18px 18px 0 0; }
         body.basic #ticklerbar { width: 420px; margin-bottom: 1rem; border: 1px solid var(--edge); border-radius: 0 0 18px 18px; }
