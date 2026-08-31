@@ -70,7 +70,9 @@ export class NoticeTape {
     for (const r of this.runs) r.x -= v * (r.fast ? 4 : 1) * dt;
     this.runs = this.runs.filter((r) => r.x + r.w > 0);
     const cur = this.current;
-    if (cur) {
+    // The new word waits at the wings until every old run has left — two
+    // messages never share the tape.
+    if (cur && !this.runs.some((r) => r.fast)) {
       const live = this.runs.filter((r) => !r.fast && r.text === cur.text);
       const lastRight = live.length > 0 ? Math.max(...live.map((r) => r.x + r.w)) : -Infinity;
       if (lastRight < w - w * GAP_F) {
