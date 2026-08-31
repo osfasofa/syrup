@@ -525,7 +525,9 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     winds as a note but shows OBFUSCATED — a "⇒ code" tunnel chip, never the key-bearing URL —
     and a click goes through, stashing the room among your links as any open does. Amended
     same day: a bare paste does NOT carry you through — it only REMEMBERS the link among your
-    spools (open it there, or share it on); the tunnel is the one door. Your name is the
+    spools (open it there, or share it on); the tunnel is the one door — and /go (or /open,
+    /tunnel) is its command: bare it lists your spools, with a code, alias or link it carries
+    you through. Your name is the
     device's and rides through every tunnel.
 
 ## 7. Open questions

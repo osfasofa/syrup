@@ -2444,6 +2444,40 @@ function handleCommand(raw: string): void {
     }
     return;
   }
+  if (c === 'go' || c === 'open' || c === 'tunnel') {
+    void (async () => {
+      const rows = await deskLinks();
+      if (!arg) {
+        const names = rows
+          .slice(0, 8)
+          .map((r) => r.label ?? r.code)
+          .join(', ');
+        tickerHelp(rows.length > 0 ? `your spools: ${names} — /go <code> tunnels through` : 'no spools yet — paste a link in first');
+        return;
+      }
+      const viaLink = parseSpoolLink(arg);
+      const found = viaLink ?? rows.find((r) => r.code === arg || r.label === arg || r.code.includes(arg));
+      if (!found) {
+        tickerHelp(`no spool called "${arg}" here — /go alone lists them`);
+        return;
+      }
+      if (session && found.code === session.spool.code) {
+        tickerHelp('you are already here');
+        return;
+      }
+      const link = found.link;
+      if (!link) {
+        tickerHelp(`${found.code} has no link on this device`);
+        return;
+      }
+      tickerHelp(`through the tunnel — ${found.code}…`, '#cdbcd9');
+      window.setTimeout(() => {
+        location.href = link;
+        location.reload();
+      }, 350);
+    })();
+    return;
+  }
   if (c === 'spool') {
     const sess = session;
     if (!sess) {
@@ -2464,7 +2498,7 @@ function handleCommand(raw: string): void {
     }
     return;
   }
-  tickerHelp(`no /${c} here — /name, /me, /spool`);
+  tickerHelp(`no /${c} here — /name, /me, /spool, /go`);
 }
 
 function sayIt(): void {
@@ -2486,7 +2520,7 @@ function sayIt(): void {
       return;
     }
     rememberLink(lk.code, lk.link);
-    tickerHelp(`${lk.code} joined your spools — open it there, or share it on`, '#cdbcd9');
+    tickerHelp(`${lk.code} joined your spools — /go ${lk.code} tunnels through`, '#cdbcd9');
     void renderLinksDesk();
     void refreshLinkSpindle();
     return;
@@ -3437,7 +3471,7 @@ noticeTape.onExpand = () => {
   ol.hidden = !ol.hidden;
   paintNoticeLog();
 };
-tickerHelp('the spool desk — /name, /me, /spool; hold a key to fire it', '#8a7a96');
+tickerHelp('the spool desk — /name, /me, /spool, /go; hold a key to fire it', '#8a7a96');
 
 // The fine print rolls instead of sitting: what this release actually is.
 const fineTickler = new Tickler(el<HTMLCanvasElement>('finetickler'), 14);
