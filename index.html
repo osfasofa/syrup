@@ -461,7 +461,7 @@
          take the rest, paginating HORIZONTALLY when tall (never a scroll).
          On the desk the wrappers dissolve (display: contents) and nothing
          here applies. */
-      .zdeck, .zroom { display: contents; }
+      .zdeck, .zroom, .zview { display: contents; }
       .zup { display: none; }
       body.paged #stage .pages > .deck { display: flex; flex-direction: column; overflow: hidden; height: 100%; gap: 0.45rem; }
       body.paged #stage .pages > .deck > * { min-width: 0; flex: 0 0 auto; }
@@ -475,7 +475,8 @@
       body.paged .deck:not(.zoomed-out) .table:not(.strip) .disc { width: auto; height: min(100%, 100cqw, 28rem); max-width: none; max-height: none; margin: 0 auto; }
       body.paged #stage .pages > .deck.zoomed-out > .table { flex: 0 0 auto; }
       /* zone A sits in flow and sets the height; the control room overlays */
-      body.paged #stage .pages > .deck > .controls { flex: 0 0 auto; min-height: 0; position: relative; overflow: hidden; display: block; }
+      body.paged #stage .pages > .deck > .controls { flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+      body.paged .deck .zview { display: block; position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
       body.paged #stage .pages > .deck[data-zone="1"] > .controls { flex: 1 1 auto; }
       body.paged .deck .zdeck { display: flex; flex-direction: column; gap: 0.45rem; transition: transform 0.22s ease-out; transform: translateY(0); }
       body.paged .deck[data-zone="1"] .zdeck { transform: translateY(-102%); }
@@ -529,7 +530,6 @@
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="controls">
-        <div class="zdeck">
         <div class="row transport g-play" data-group="play">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
@@ -539,6 +539,8 @@
           <button class="zoom-in" data-role="zoom-in" title="see less of the record, closer" hidden>+</button>
           <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
+        <div class="zview">
+        <div class="zdeck">
         <div class="row modes" data-role="modes" hidden>
           <button class="mkey on" data-mode="chop">chop</button>
           <button class="mkey" data-mode="loop">loop</button>
@@ -622,6 +624,7 @@
             <button class="lay" data-layout="panel">panel</button>
             <button class="lay" data-layout="rack">rack</button>
           </div>
+        </div>
         </div>
         </div>
         </div>
@@ -733,7 +736,6 @@
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="controls">
-        <div class="zdeck">
         <div class="row transport g-play" data-group="play">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
@@ -743,6 +745,8 @@
           <button class="zoom-in" data-role="zoom-in" title="see less of the record, closer" hidden>+</button>
           <button class="tune" data-role="tune" title="the deck's tuning — trim, the turn, the look">tune</button>
         </div>
+        <div class="zview">
+        <div class="zdeck">
         <div class="row modes" data-role="modes" hidden>
           <button class="mkey on" data-mode="chop">chop</button>
           <button class="mkey" data-mode="loop">loop</button>
@@ -826,6 +830,7 @@
             <button class="lay" data-layout="panel">panel</button>
             <button class="lay" data-layout="rack">rack</button>
           </div>
+        </div>
         </div>
         </div>
         </div>

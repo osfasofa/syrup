@@ -382,8 +382,8 @@ class DeckUI {
       },
     });
     const paintView = (): void => {
-      this.tableEl.classList.toggle('strip', this.stripView);
-      this.rstripEl.hidden = !this.stripView;
+      this.tableEl.classList.toggle('strip', this.stripShowing);
+      this.rstripEl.hidden = !this.stripShowing;
       viewBtn.classList.toggle('on', this.stripView);
       viewBtn.textContent = this.stripView ? 'disc' : 'strip';
       zin.hidden = !this.stripView;
@@ -750,6 +750,11 @@ class DeckUI {
   onShelfDrop: ((key: string) => void) | null = null;
   /** Which zone the phone shows: 0 the deck, 1 the control room. */
   private zone: 0 | 1 = 0;
+
+  /** The strip is on screen: chosen as the view, or as the control room's mini. */
+  private get stripShowing(): boolean {
+    return this.stripView || this.zone === 1;
+  }
 
   setZone(z: 0 | 1): void {
     if (!narrow.matches) z = 0;
@@ -1194,7 +1199,7 @@ class DeckUI {
         level: s.outPeak,
         marks: this.marks(frac),
       });
-      if (this.stripView) {
+      if (this.stripShowing) {
         const toFrames = (m: GrooveMark): StripMark => ({ ...m, at: clip.start + m.at * len });
         this.rstrip.frame(
           {

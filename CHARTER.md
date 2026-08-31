@@ -431,7 +431,9 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     cut-at and the tune rows take the floor. The control room never scrolls either: tall
     content wraps into full-width columns that snap sideways, page by page. A hard swipe down
     or the ▲ by the strip climbs back, and the deck's own view preference survives the trip.
-    Sideways phones put the hero beside the rows instead of above them. The desk sees none of
+    Sideways phones put the hero beside the rows instead of above them. The transport row
+    stays underhand in BOTH zones (owner, 2026-08-31: "the loop with the play and the first
+    row of controls too") — only chops, loops and the room slide. The desk sees none of
     it — the wrappers dissolve to nothing there. Decks only, until the feel earns the cassette.
 
 ## 7. Open questions
