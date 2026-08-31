@@ -708,6 +708,25 @@ class DeckUI {
     return this.recordKey;
   }
 
+  /** Take a new identity for what is on the deck (a plate key, once the
+   *  page has plated it): the key swaps, tape under the old name moves. */
+  adoptKey(key: string, name?: string): void {
+    if (key === this.recordKey) return;
+    const old = this.recordKey;
+    this.recordKey = key;
+    if (name) this.recordName = name;
+    try {
+      localStorage.setItem(`${RECORD_KEY}.${this.root.id}`, key);
+    } catch {
+      /* fine */
+    }
+    if (old && !hasMarks(key)) {
+      const prior = loadMarks(old);
+      if (prior) saveMarks(key, prior);
+    }
+    this.loadLoops();
+  }
+
   /** The page turns whatever lands here into a crate plate; it returns the
    *  plate key so loops live under the content hash. */
   onLoaded: ((file: File, key: string | null) => Promise<string | null>) | null = null;
@@ -1046,20 +1065,7 @@ class DeckUI {
       // its content hash from now on, so its tape can travel by hash.
       if (this.onLoaded) {
         void this.onLoaded(file, this.recordKey).then((key) => {
-          if (!key || key === this.recordKey) return;
-          const old = this.recordKey;
-          this.recordKey = key;
-          try {
-            localStorage.setItem(`${RECORD_KEY}.${this.root.id}`, key);
-          } catch {
-            /* fine */
-          }
-          // Tape saved under the old name moves to the hash.
-          if (old && !hasMarks(key)) {
-            const prior = loadMarks(old);
-            if (prior) saveMarks(key, prior);
-          }
-          this.loadLoops();
+          if (key) this.adoptKey(key);
         });
       }
       this.loadLoops();
@@ -1365,10 +1371,48 @@ async function platifyLoaded(file: File, key: string | null): Promise<string | n
 uiA.onLoaded = platifyLoaded;
 uiB.onLoaded = platifyLoaded;
 
+/**
+ * A record that was on a deck before plates-by-hash existed sits under an
+ * old key (`r:…`, `file:…`) and never reached the crate (the owner: "I'm
+ * still not seeing the records I have with loops in the crate"). Adopt it:
+ * a bank record's own file if the key says which, else the tape rendered
+ * out — then it is a plate like any other and its tape can travel.
+ */
+async function platifyAttached(ui: DeckUI): Promise<void> {
+  const key = ui.loadedKey;
+  const d = ui.deck;
+  const clip = d?.tape.clips[0]?.[0];
+  if (!d || !clip || clip.stop <= clip.start || !key || key.startsWith('p:')) return;
+  let file: File | null = null;
+  let name: string | undefined;
+  if (key.startsWith('r:')) {
+    const it = crate.list().find((x) => x.kind === 'record' && `r:${x.record.id}` === key);
+    if (it) {
+      file = await crate.fileOf(it);
+      name = it.kind === 'record' ? it.record.name : undefined;
+    }
+  } else if (key.startsWith('file:')) {
+    name = key.split(':')[1] ?? undefined;
+  }
+  if (!file) {
+    const r = await d.exportWav(clip.start, clip.stop);
+    file = new File([r.wav as ArrayBuffer], `${name ?? 'record'}.wav`, { type: 'audio/wav' });
+  }
+  const newKey = await platifyLoaded(file, key);
+  if (newKey) ui.adoptKey(newKey, name?.replace(/\.wav$/i, ''));
+  renderCrate();
+}
+
 {
   const timers = new Map<string, number>();
+  let handsTimer = 0;
   const broadcast = (key: string, marks: LoopMarks): void => {
     if (!key.startsWith('p:')) return;
+    // The soft lock: hands on this tape, said over awareness — never a
+    // hard lock, and it fades on its own when the hands come off.
+    session?.setEditing(key.slice(2));
+    clearTimeout(handsTimer);
+    handsTimer = window.setTimeout(() => session?.setEditing(null), 4000);
     clearTimeout(timers.get(key));
     timers.set(
       key,
@@ -1379,6 +1423,20 @@ uiB.onLoaded = platifyLoaded;
   };
   uiA.onMarks = broadcast;
   uiB.onMarks = broadcast;
+}
+
+/** Whose hands are on which tape, shown on the deck holding it and in the
+ *  crate. Soft: information, never a refusal. */
+function renderHands(): void {
+  const peers = session?.peers() ?? [];
+  for (const ui of [uiA, uiB]) {
+    const span = cards.get(ui === uiA ? 'deck-a' : 'deck-b')?.querySelector<HTMLElement>('.loops .hands');
+    if (!span) continue;
+    const key = ui.loadedKey;
+    const hand = key?.startsWith('p:') ? peers.find((pr) => pr.editing === key.slice(2)) : undefined;
+    span.hidden = !hand;
+    if (hand) span.textContent = `✋ ${hand.who} is on this tape`;
+  }
 }
 
 const seenMarks = new Set<string>();
@@ -1392,6 +1450,15 @@ function receiveMarks(): void {
     const key = `p:${d.sha256}`;
     saveMarks(key, d.loops);
     for (const ui of [uiA, uiB]) if (ui.loadedKey === key) ui.applyMarks(d.loops);
+  }
+  for (const e of session.incomingRenames()) {
+    if (seenMarks.has(e.id)) continue;
+    seenMarks.add(e.id);
+    const d = e.data as { sha256?: string; name?: string } | undefined;
+    if (!d?.sha256 || !d.name) continue;
+    if (crate.has(d.sha256)) {
+      void updatePlate(d.sha256, { name: d.name }).then(() => crate.refresh());
+    }
   }
 }
 
@@ -1624,7 +1691,10 @@ Session.start()
     // Presence: say who this device is, and hear who else is here.
     whoami.value = deviceName();
     s.hello();
-    s.onPresence(renderLink);
+    s.onPresence(() => {
+      renderLink();
+      renderHands();
+    });
     renderLink();
     renderFeed();
     incoming.sync(s);
@@ -1849,6 +1919,7 @@ function renderCrate(): void {
                   span.removeEventListener('blur', done);
                   if (name && name !== p.name) {
                     void updatePlate(p.sha256, { name }).then(() => crate.refresh());
+                    if (p.url) session?.windRename(p.sha256, name); // a plate on the link renames everywhere
                   } else void crate.refresh();
                 };
                 span.addEventListener('blur', done);
@@ -1980,6 +2051,10 @@ const bootAll = (async () => {
   uiA.attach(a);
   const b = await bootDeck(ctx, DECK_B, fader.b);
   uiB.attach(b);
+  void crate.refresh().then(async () => {
+    await platifyAttached(uiA).catch(() => undefined);
+    await platifyAttached(uiB).catch(() => undefined);
+  });
   const c = await bootDeck(ctx, DECK_C, ctx.destination);
   fader.out.connect(c.engine.node);
   sources.bus.connect(c.engine.node);

@@ -45,6 +45,7 @@ export const KIND_NOTE = 'note';
 export const KIND_TEMPO = 'tempo';
 export const KIND_GONE = 'take:gone';
 export const KIND_MARKS = 'marks';
+export const KIND_RENAME = 'rename';
 
 export interface MarksData {
   device: string;
@@ -82,6 +83,8 @@ export function setDeviceName(name: string): void {
 export interface Peer {
   device: string;
   who: string;
+  /** The plate whose tape their hands are on, if any (sha256). */
+  editing?: string | null;
 }
 
 /** A stable id for this browser: the author of what it winds. */
@@ -134,8 +137,18 @@ export class Session {
    * presence), encrypted like everything else on the link. `hello` stamps
    * who this device is; the SDK keeps the lease alive while the page lives.
    */
+  private editing: string | null = null;
+
   hello(): void {
-    this.spool.awareness?.setLocalStateField('syrup', { device: this.device, who: this.who });
+    this.spool.awareness?.setLocalStateField('syrup', { device: this.device, who: this.who, editing: this.editing });
+  }
+
+  /** A soft lock, never a hard one: say whose hands are on which tape.
+   *  Ephemeral like the rest of awareness — walk away and it fades. */
+  setEditing(sha256: string | null): void {
+    if (this.editing === sha256) return;
+    this.editing = sha256;
+    this.hello();
   }
 
   /** Everyone else on the link right now. */
@@ -145,8 +158,8 @@ export class Session {
     const out: Peer[] = [];
     for (const [clientId, state] of aw.getStates()) {
       if (clientId === aw.clientID) continue;
-      const p = (state as { syrup?: { device?: string; who?: string } }).syrup;
-      if (p?.device && p.device !== this.device) out.push({ device: p.device, who: p.who ?? p.device });
+      const p = (state as { syrup?: { device?: string; who?: string; editing?: string | null } }).syrup;
+      if (p?.device && p.device !== this.device) out.push({ device: p.device, who: p.who ?? p.device, editing: p.editing ?? null });
     }
     // Two tabs of one device are one person.
     return out.filter((p, i) => out.findIndex((q) => q.device === p.device) === i);
@@ -237,6 +250,15 @@ export class Session {
    *  (owner, 2026-08-31). */
   windMarks(sha256: string, loops: ({ in: number; out: number } | null)[]): void {
     this.spool.wind({ kind: KIND_MARKS, data: { device: this.device, who: this.who, sha256, loops } as unknown as Record<string, unknown> });
+  }
+
+  /** A rename travels: the plate by hash, its new name. Last writer wins. */
+  windRename(sha256: string, name: string): void {
+    this.spool.wind({ kind: KIND_RENAME, data: { device: this.device, who: this.who, sha256, name } });
+  }
+
+  incomingRenames(): Entry[] {
+    return this.spool.entries.filter((e) => e.kind === KIND_RENAME && (e.data as { device?: string } | undefined)?.device !== this.device);
   }
 
   /** Marks entries from other devices, oldest first. */

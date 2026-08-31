@@ -316,6 +316,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     — a bracket drag is one word) and every device holding the same hash applies it, live onto a
     deck if one is playing it; which slot is LIT stays local — the tape travels, the hands do
     not. No locks yet: the last hand wins, by the owner's call.
+38e. **Soft locks and travelling renames** (owner, 2026-08-31). Whose hands are on which tape
+    rides awareness: while someone edits a plate's loops, a deck holding the same hash shows
+    "✋ <who> is on this tape", fading seconds after the hands come off — information, never a
+    refusal; the last hand still wins. A rename of a plate that rode the link winds a `rename`
+    entry by hash and lands on every crate holding it. And a record that was on a deck before
+    plates-by-hash existed is adopted at boot — the bank's own file when the key says which, the
+    tape rendered out when not — so what is on a deck is always in the crate.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still
