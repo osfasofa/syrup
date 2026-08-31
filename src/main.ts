@@ -3019,6 +3019,7 @@ Session.start()
     for (const cb of onSessionReady) cb(s);
     s.onChange(() => {
       renderLink();
+      watchBus();
       renderFeed();
       receiveMarks();
       incoming.sync(s);
@@ -3040,6 +3041,7 @@ Session.start()
     paintStage();
     s.onPresence(() => {
       renderLink();
+      watchPeers();
       void renderLinksDesk();
       renderHands();
       noteLinkMeta();
@@ -3723,6 +3725,51 @@ el('doorlist').addEventListener('click', (e) => {
   }
 });
 
+// ---------------- the bus: the room's happenings, out loud. A public
+// tape above the console's private one — joins, leavings, doings roll by
+// and clear themselves after a quiet spell.
+const busTape = new NoticeTape(el<HTMLCanvasElement>('bustape'), 40);
+let busGen = 0;
+function busSay(text: string, color = '#8a7a96'): void {
+  busTape.say(text, color);
+  const g = (busGen += 1);
+  window.setTimeout(() => {
+    if (busGen === g) busTape.clear();
+  }, 12000);
+}
+let busSeen: Set<string> | null = null;
+function watchBus(): void {
+  const sess = session;
+  if (!sess) return;
+  const entries = sess.feed();
+  if (busSeen === null) {
+    busSeen = new Set(entries.map((e) => e.id));
+    return;
+  }
+  for (const e of entries) {
+    if (busSeen.has(e.id)) continue;
+    busSeen.add(e.id);
+    const d = e.data as { device?: string; who?: string } | undefined;
+    if (d?.device === sess.device) continue;
+    const who = d?.who ?? d?.device ?? 'someone';
+    const color = colorOf(d?.device ?? '?');
+    if (e.kind === 'note') busSay(`${who}: ${e.body.slice(0, 32)}${e.body.length > 32 ? '…' : ''}`, color);
+    else if (e.kind === 'take') busSay(`◉ ${who} sent a voice`, color);
+    else if (e.kind === 'spool') busSay(`${who} opened a door — ${e.body || 'somewhere'}`, color);
+  }
+}
+let busPeers = new Map<string, string>();
+function watchPeers(): void {
+  const sess = session;
+  if (!sess) return;
+  // The unnamed are not yet announced — the gate keeps them silent
+  // anyway, and their arrival lands when their name does.
+  const now = new Map(sess.peers().filter((pr) => pr.who !== pr.device).map((pr) => [pr.device, pr.who]));
+  for (const [dev, who] of now) if (!busPeers.has(dev)) busSay(`${who} is here`, colorOf(dev));
+  for (const [dev, who] of busPeers) if (!now.has(dev)) busSay(`${who} left`, colorOf(dev));
+  busPeers = now;
+}
+
 // The console — say, talk, the pending memo, the presence bar — follows
 // the person in basic: it docks under the stage and stands on every page.
 const consoleEl = el('console');
@@ -4178,6 +4225,7 @@ function frame(nowMs: number): void {
   spPanels.frame(nowMs);
   noticeTape.frame(nowMs);
   fineTickler.frame(nowMs);
+  busTape.frame(nowMs);
   etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
@@ -4213,6 +4261,7 @@ declare global {
       stape: () => SessionTape;
       spindles: { xf: Spindle; links: Spindle; panels: Spindle };
       settingsHelp: () => string;
+      busText: () => string;
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -4250,11 +4299,13 @@ window.__syrup = {
     spPanels.frame(nowMs);
     noticeTape.frame(nowMs);
     fineTickler.frame(nowMs);
+    busTape.frame(nowMs);
     etickler.frame(nowMs);
   },
   stape: () => stape,
   spindles: { xf: spXf, links: spLinks, panels: spPanels },
   settingsHelp: () => noticeTape.text,
+  busText: () => busTape.text,
   stage: {
     paged: (force) => {
       forcePaged = force;

@@ -432,7 +432,7 @@
       #tapeticker { display: block; width: 100%; height: 1.2rem; touch-action: none; cursor: grab; border-bottom: 1px solid var(--edge); padding-bottom: 0.15rem; }
       /* bordered blocks sit a hair in from the page edge, or the stage's
          clip shaves their outline; the tickers stay full-bleed */
-      body.paged #console .sayrow, body.paged #console .talkrow, body.paged #console .memorow, body.paged .session-box .stape-row { padding-left: 3px; padding-right: 3px; }
+      body.paged #console .sayrow, body.paged .session-box .talkrow, body.paged .session-box .memorow, body.paged .session-box .stape-row { padding-left: 3px; padding-right: 3px; }
       /* the global console: everything from "type something" down follows
          the person — in basic it docks under the stage, on every page */
       #console { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
@@ -459,7 +459,9 @@
       .linkslist button + button { margin-left: 0.25rem; }
       /* the settings page's own ticker: who you are, who is here — and the
          helper voice the big keys speak through */
-      #noticetape { display: block; width: 100%; max-width: 30rem; height: 1.2rem; margin: 0 auto 0.4rem; touch-action: none; }
+      #noticetape { display: block; width: 100%; max-width: 30rem; height: 1.2rem; margin: 0 auto 0.1rem; touch-action: none; }
+      /* the bus: the room's happenings — a public tape above the private one */
+      #bustape { display: block; width: 100%; max-width: 30rem; height: 1.05rem; margin: 0 auto; touch-action: none; opacity: 0.85; }
       .noticelog { list-style: none; margin: 0 auto 0.4rem; padding: 0.3rem 0.5rem; max-width: 30rem; max-height: 9rem; overflow-y: auto; border: 1px solid var(--edge); border-radius: 10px; font-size: 0.7rem; color: var(--dim); text-align: left; display: grid; gap: 0.15rem; }
       .noticelog[hidden] { display: none; }
       /* config moves to the console: the fields hide, /name and /spool rule */
@@ -766,19 +768,22 @@
           <button id="stape-zoom-in" title="see less of the tape, closer" aria-label="zoom in">+</button>
         </div>
         <ol class="feed" id="feed" aria-label="the link's back-and-forth"></ol>
-        <div id="console">
         <div class="row memorow" id="memorow" hidden>
           <button id="memo-play">play</button>
           <button id="memo-send">send</button>
           <button id="memo-forget">forget</button>
         </div>
+        <div class="row talkrow" id="talkrow">
+          <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
+        </div>
+        <div id="console">
+        <canvas id="bustape" aria-label="the room's happenings, rolling by"></canvas>
+        <canvas id="noticetape" aria-label="the spool's console — notices roll by once and move on; double-tap for the history"></canvas>
+        <ol id="noticelog" class="noticelog" hidden></ol>
         <div class="row sayhints" id="sayhints" hidden></div>
         <div class="row sayrow">
           <input id="say" type="text" placeholder="type something" maxlength="500" aria-label="type something" />
           <button id="say-send" title="say it (or hit Enter)" aria-label="say it">➤</button>
-        </div>
-        <div class="row talkrow" id="talkrow">
-          <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
         </div>
         <div id="outbar">
           <canvas id="ticker" aria-label="the session's ticker — the transport, the tape, the link, rolling by — drag it, fling it, it keeps rolling"></canvas>
@@ -1030,8 +1035,6 @@
       <div id="ghost"></div>
 
       <footer>
-        <canvas id="noticetape" aria-label="the spool's console — notices roll by once and move on; double-tap for the history"></canvas>
-        <ol id="noticelog" class="noticelog" hidden></ol>
         <div class="arrange">
           <button id="arrange" title="drag cards around like windows; they tile themselves">arrange</button>
           <span class="hiddenlist" id="hiddenlist"></span>

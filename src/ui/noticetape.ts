@@ -49,6 +49,11 @@ export class NoticeTape {
     return this.current?.text ?? '';
   }
 
+  /** Quiet: the current word stops respawning and crawls off. */
+  clear(): void {
+    this.current = null;
+  }
+
   frame(nowMs: number): void {
     const c = this.canvas;
     const dpr = Math.min(2, window.devicePixelRatio || 1);

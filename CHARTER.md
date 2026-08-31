@@ -559,6 +559,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     origin at a grade chosen out loud — everyone here may follow (the key), or only those I
     bring (the door). The child is labelled with its name, joins the key ring, and is left
     after a beat — its first entries ride this device until someone walks in.
+58. **Two tapes over the terminal, and the talk goes home** (owner, 2026-08-31). The global
+    dock is the terminal: the BUS (public — who is here, who left, who said, who opened a
+    door; clears itself after a quiet spell) above the NOTICE tape (private — the console's
+    own answers), then hints, the say input, presence. Hold-to-talk and its memo preview live
+    on the chat page alone, sitting just above the dock. The bus is a little bus: events in,
+    words out, nothing more.
 
 ## 7. Open questions
 
