@@ -580,6 +580,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     Amended same day: the boost is distance-aware, not timed — the tape accelerates all the
     way while the new word rides in, aims it at MID-TAPE with predictive braking, and only
     then do the physics ease it down.
+61. **Anyone may hide a word** (VISION: user-authored triggers; /hide learned with the rest).
+    /hide <word> <gift> winds a kind:'trigger' into the room — the word stored as a hash, the
+    gift SEALED under a key derived from the word itself (AES-GCM), so reading the raw
+    entries reveals nothing; speaking the word is the only way in. A gift is a grantable
+    spell, a key to a spool on the hider's ring, or a whisper. Triggers never show in the
+    feed and never ride the bus; the spoken word posts as any note, so a secret spreads by
+    being said where others stand. Open edges, recorded: a hidden trigger cannot yet be
+    unhidden, and two triggers on one word both answer.
 
 ## 7. Open questions
 

@@ -2505,15 +2505,45 @@ async function openSatchel(create: boolean): Promise<Spool | null> {
   return satchel;
 }
 
-// Words of power: the room's spool can be read by anyone in it, so a
-// trigger is stored as a HASH — speaking the word is the only way in.
-const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch', '/key'] }];
-async function speakTrigger(said: string): Promise<void> {
-  const norm = said.trim().toLowerCase();
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
-  const hex = Array.from(new Uint8Array(buf))
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+async function wordKey(word: string): Promise<CryptoKey> {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`key:${word}`));
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+/** The gift rides SEALED under the word itself: reading the room's raw
+ *  entries reveals nothing — speaking the word is the only way in. */
+async function sealGift(word: string, gift: Record<string, string>): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await wordKey(word), new TextEncoder().encode(JSON.stringify(gift))));
+  const all = new Uint8Array(iv.length + ct.length);
+  all.set(iv);
+  all.set(ct, 12);
+  return btoa(String.fromCharCode(...all));
+}
+async function openGift(word: string, box: string): Promise<{ spell?: string; link?: string; note?: string } | null> {
+  try {
+    const all = Uint8Array.from(atob(box), (ch) => ch.charCodeAt(0));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await wordKey(word), all.slice(12));
+    return JSON.parse(new TextDecoder().decode(pt)) as { spell?: string; link?: string; note?: string };
+  } catch {
+    return null;
+  }
+}
+/** What a hidden word may teach — junk words never enter the vocabulary. */
+const GRANTABLE = ['/world', '/branch', '/key', '/hide'];
+const firedTriggers = new Set<string>();
+
+// Words of power: the room's spool can be read by anyone in it, so a
+// trigger is stored as a HASH — speaking the word is the only way in.
+const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch', '/key', '/hide'] }];
+async function speakTrigger(said: string): Promise<void> {
+  const norm = said.trim().toLowerCase();
+  const hex = await sha256Hex(norm);
   for (const t of TRIGGERS) {
     if (t.hash !== hex) continue;
     const fresh = t.spells.filter((sp) => !hasSpell(sp));
@@ -2521,6 +2551,44 @@ async function speakTrigger(said: string): Promise<void> {
     for (const sp of fresh) learnSpell(sp);
     tickerHelp(`✨ a word of power — you learned ${fresh.join(' and ')}`, '#e0a53d');
     paintStage();
+  }
+  // The room's own hidden words (VISION: user-authored triggers).
+  const sess = session;
+  if (!sess) return;
+  const mhex = await sha256Hex(`match:${norm}`);
+  for (const e of sess.spool.entries) {
+    if (e.kind !== 'trigger') continue;
+    const d = e.data as { match?: string; box?: string } | undefined;
+    if (d?.match !== mhex || !d.box || firedTriggers.has(e.id)) continue;
+    firedTriggers.add(e.id);
+    const gift = await openGift(norm, d.box);
+    if (!gift) continue;
+    if (gift.spell && GRANTABLE.includes(gift.spell)) {
+      if (hasSpell(gift.spell)) {
+        tickerHelp(`the word stirs, but ${gift.spell} is already yours`);
+      } else {
+        learnSpell(gift.spell);
+        tickerHelp(`✨ the word unlocks — you learned ${gift.spell}`, '#e0a53d');
+        paintStage();
+      }
+    } else if (gift.link) {
+      const lk = parseSpoolLink(gift.link);
+      if (lk) {
+        rememberLink(lk.code, lk.link);
+        void openSatchel(true).then((st) => {
+          if (st && !st.entries.some((x) => x.kind === 'item' && (x.data as { link?: string } | undefined)?.link === lk.link)) {
+            st.wind({ kind: 'item', body: `a key to ${lk.code}`, data: { item: 'key', link: lk.link } });
+          }
+        });
+        tickerHelp(`🗝 a hidden key — ${lk.code} is on your ring`, '#7ee787');
+        void renderLinksDesk();
+        void refreshLinkSpindle().then(() => {
+          renderFeed();
+        });
+      }
+    } else if (gift.note) {
+      tickerHelp(`🕯 a whisper: ${gift.note}`, '#cdbcd9');
+    }
   }
 }
 
@@ -2721,6 +2789,44 @@ function handleCommand(raw: string): void {
     sess.windItem(`a key to ${found.label ?? found.code}`, { item: 'key', link: found.link });
     tickerHelp(`🗝 you leave a key to ${found.label ?? found.code} lying here`, '#e0a53d');
     renderFeed();
+    return;
+  }
+  if (c === 'hide' && hasSpell('/hide')) {
+    const sess = session;
+    if (!sess) return;
+    const [word = '', ...restParts] = arg.split(/\s+/);
+    const rest = restParts.join(' ').trim();
+    if (!word || !rest) {
+      const n = sess.spool.entries.filter((e) => e.kind === 'trigger').length;
+      tickerHelp(`hide a secret here: /hide <word> <a /spell, a spool, or a whisper> — this room hides ${String(n)}`);
+      return;
+    }
+    const w = word.toLowerCase();
+    void (async () => {
+      let gift: Record<string, string>;
+      let saidAs: string;
+      if (rest.startsWith('/')) {
+        if (!GRANTABLE.includes(rest)) {
+          tickerHelp(`${rest} is not a spell that can be hidden`);
+          return;
+        }
+        gift = { spell: rest };
+        saidAs = `the spell ${rest}`;
+      } else {
+        const found = spoolRows.find((r) => r.code === rest || r.label === rest || r.code.includes(rest));
+        if (found?.link && linkHasKey(found.link)) {
+          gift = { link: found.link };
+          saidAs = `a key to ${found.label ?? found.code}`;
+        } else {
+          gift = { note: rest };
+          saidAs = 'a whisper';
+        }
+      }
+      const match = await sha256Hex(`match:${w}`);
+      const box = await sealGift(w, gift);
+      sess.spool.wind({ kind: 'trigger', data: { device: sess.device, who: sess.who, match, box } });
+      tickerHelp(`🕯 hidden — speak "${w}" here and ${saidAs} answers`, '#e0a53d');
+    })();
     return;
   }
   if (c === 'world' && hasSpell('/world')) {
