@@ -11,14 +11,17 @@ interface Run {
 }
 
 const GAP_F = 0.35;
-/** The fast-forward: how hard the tape lurches when a new word splices in. */
-const FF = 4;
+/** The fast-forward: what the tape accelerates toward while the new word
+ *  is still riding in. */
+const FF = 6;
 
 export class NoticeTape {
   private runs: Run[] = [];
   private current: { text: string; color: string } | null = null;
   private boost = 1;
   private pendingSplice = false;
+  /** The run still riding in: the boost holds until it reaches mid-tape. */
+  private arriving: Run | null = null;
   private lastMs = 0;
   private lastTap: { x: number; ms: number } | null = null;
   /** Double-tap: show the tape's history. */
@@ -47,7 +50,6 @@ export class NoticeTape {
   say(text: string, color = '#e0a53d'): void {
     if (this.current?.text === text) return;
     this.current = { text, color };
-    this.boost = FF;
     this.pendingSplice = true;
   }
 
@@ -58,6 +60,7 @@ export class NoticeTape {
   /** Quiet: the current word stops respawning and crawls off. */
   clear(): void {
     this.current = null;
+    this.arriving = null;
   }
 
   frame(nowMs: number): void {
@@ -77,9 +80,23 @@ export class NoticeTape {
     g.clearRect(0, 0, w, h);
     g.font = `${String(Math.round(Math.min(h * 0.62, 30 * dpr)))}px ui-monospace, Menlo, monospace`;
     g.textBaseline = 'middle';
-    // One tape, one velocity: the splice's boost eases back to the crawl.
-    this.boost += (1 - this.boost) * (1 - Math.exp(-dt / 0.45));
-    if (this.boost < 1.02) this.boost = 1;
+    // One tape, one velocity. While a word is riding in, the tape
+    // ACCELERATES all the way and aims it at mid-tape, braking just in
+    // time; from there the physics ease it back down to the crawl.
+    if (this.arriving && !this.runs.includes(this.arriving)) this.arriving = null;
+    if (this.arriving) {
+      const dist = this.arriving.x - w * 0.5;
+      const braking = this.speed * dpr * this.boost * 0.35;
+      if (dist > braking) {
+        this.boost += (FF - this.boost) * (1 - Math.exp(-dt / 0.2));
+      } else {
+        this.arriving = null;
+      }
+    }
+    if (!this.arriving) {
+      this.boost += (1 - this.boost) * (1 - Math.exp(-dt / 0.45));
+      if (this.boost < 1.02) this.boost = 1;
+    }
     const v = this.speed * dpr * this.boost;
     for (const r of this.runs) r.x -= v * dt;
     this.runs = this.runs.filter((r) => r.x + r.w > 0);
@@ -90,7 +107,9 @@ export class NoticeTape {
       this.pendingSplice = false;
       const rEdge = this.runs.length > 0 ? Math.max(...this.runs.map((r) => r.x + r.w)) : -Infinity;
       const x = Math.max(w, rEdge + w * GAP_F);
-      this.runs.push({ text: cur.text, color: cur.color, x, w: g.measureText(cur.text).width });
+      const run: Run = { text: cur.text, color: cur.color, x, w: g.measureText(cur.text).width };
+      this.runs.push(run);
+      this.arriving = run;
     } else if (cur) {
       const live = this.runs.filter((r) => r.text === cur.text);
       const lastRight = live.length > 0 ? Math.max(...live.map((r) => r.x + r.w)) : -Infinity;

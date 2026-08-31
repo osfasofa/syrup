@@ -577,6 +577,9 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     no longer waits at the wings: it splices in at the standard gap right behind whatever
     rides the tape, and the WHOLE tape fast-forwards — the old word rushes off, the new rushes
     in at the same speed — then eases back down to the crawl. One tape, one velocity.
+    Amended same day: the boost is distance-aware, not timed — the tape accelerates all the
+    way while the new word rides in, aims it at MID-TAPE with predictive braking, and only
+    then do the physics ease it down.
 
 ## 7. Open questions
 
