@@ -12,11 +12,11 @@ import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
 import { Cassette } from './cassette/cassette';
 import { clampBpm, TempoStore } from './tempo/tempo';
-import { Session, deviceName, setDeviceName } from './spool/session';
+import { Session, deviceName, setDeviceName, type MarksData } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
-import { loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
+import { hasMarks, loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
 import { MemoRecorder, memoToWav } from './spool/memo';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
@@ -703,6 +703,38 @@ class DeckUI {
 
   /** A shelf item dropped on the card (set by the page). */
   onShelfDrop: ((key: string) => void) | null = null;
+  /** What is on this deck, by key (`p:<sha>` once it is a plate). */
+  get loadedKey(): string | null {
+    return this.recordKey;
+  }
+
+  /** The page turns whatever lands here into a crate plate; it returns the
+   *  plate key so loops live under the content hash. */
+  onLoaded: ((file: File, key: string | null) => Promise<string | null>) | null = null;
+
+  /** The page broadcasts a loop edit to the link (debounced there). */
+  onMarks: ((key: string, marks: LoopMarks) => void) | null = null;
+
+  /** The link's word on this record's tape: apply, keeping what is lit if
+   *  its slot survives — a lit loop follows the other hand's edit live. */
+  applyMarks(marks: LoopMarks): void {
+    const clip = this.deck?.tape.clips[0]?.[0];
+    if (!clip) return;
+    for (let i = 0; i < 4; i += 1) {
+      const l = marks[i];
+      this.loops[i] = l ? { in: clip.start + Math.max(0, l.in), out: clip.start + Math.min(clip.stop - clip.start, l.out) } : null;
+    }
+    if (this.loopOn >= 0) {
+      const lit = this.loops[this.loopOn];
+      if (lit) this.latch({ ...lit }, this.slotBtns[this.loopOn] ?? null);
+      else {
+        this.loopOn = -1;
+        this.latch(null, null);
+      }
+    }
+    this.paintLoops();
+  }
+
   /** Cut a plate from this deck (set by the page): the region, a name, the record's cut speed. */
   onCut:
     | ((deck: DeckController, region: { start: number; stop: number }, name: string, origin: number, marks: LoopMarks) => Promise<void>)
@@ -873,7 +905,9 @@ class DeckUI {
   private saveLoops(): void {
     const clip = this.deck?.tape.clips[0]?.[0];
     if (!this.recordKey || !clip) return;
-    saveMarks(this.recordKey, this.loops.map((l) => (l ? { in: l.in - clip.start, out: l.out - clip.start } : null)));
+    const marks = this.loops.map((l) => (l ? { in: l.in - clip.start, out: l.out - clip.start } : null));
+    saveMarks(this.recordKey, marks);
+    this.onMarks?.(this.recordKey, marks);
   }
 
   private loadLoops(): void {
@@ -1008,6 +1042,26 @@ class DeckUI {
     } finally {
       this.dropEl.classList.remove('busy');
       this.printing = false;
+      // Whatever landed here becomes a crate plate: the record's identity is
+      // its content hash from now on, so its tape can travel by hash.
+      if (this.onLoaded) {
+        void this.onLoaded(file, this.recordKey).then((key) => {
+          if (!key || key === this.recordKey) return;
+          const old = this.recordKey;
+          this.recordKey = key;
+          try {
+            localStorage.setItem(`${RECORD_KEY}.${this.root.id}`, key);
+          } catch {
+            /* fine */
+          }
+          // Tape saved under the old name moves to the hash.
+          if (old && !hasMarks(key)) {
+            const prior = loadMarks(old);
+            if (prior) saveMarks(key, prior);
+          }
+          this.loadLoops();
+        });
+      }
       this.loadLoops();
       this.punched();
       this.applySpeed();
@@ -1280,6 +1334,67 @@ function renderFeed(): void {
   feedEl.scrollTop = feedEl.scrollHeight;
 }
 
+// Whatever lands on a deck is saved to the crate as a plate — its identity
+// its content hash — and a loop edit on it goes out on the link (debounced:
+// a bracket drag is one word). The other side applies marks for any plate
+// it holds, and live onto a deck holding the same hash: no locks yet, the
+// last hand wins (owner, 2026-08-31).
+async function platifyLoaded(file: File, key: string | null): Promise<string | null> {
+  if (key?.startsWith('p:')) return key;
+  const bytes = await file.arrayBuffer();
+  const sha = await sha256(bytes);
+  if (!crate.has(sha)) {
+    const buf = await ctx.decodeAudioData(bytes.slice(0));
+    const plate: Plate = {
+      sha256: sha,
+      name: file.name.replace(/\.wav$/i, ''),
+      origin: 45,
+      source: 'mine',
+      device: session?.device ?? 'here',
+      frames: buf.length,
+      rate: Math.round(buf.sampleRate),
+      bytes: bytes.byteLength,
+      createdAt: Date.now(),
+    };
+    await putPlate(plate, new Blob([bytes], { type: 'audio/wav' }));
+    await crate.refresh();
+    pipeline.share(plate);
+  }
+  return `p:${sha}`;
+}
+uiA.onLoaded = platifyLoaded;
+uiB.onLoaded = platifyLoaded;
+
+{
+  const timers = new Map<string, number>();
+  const broadcast = (key: string, marks: LoopMarks): void => {
+    if (!key.startsWith('p:')) return;
+    clearTimeout(timers.get(key));
+    timers.set(
+      key,
+      window.setTimeout(() => {
+        session?.windMarks(key.slice(2), marks);
+      }, 800),
+    );
+  };
+  uiA.onMarks = broadcast;
+  uiB.onMarks = broadcast;
+}
+
+const seenMarks = new Set<string>();
+function receiveMarks(): void {
+  if (!session) return;
+  for (const e of session.incomingMarks()) {
+    if (seenMarks.has(e.id)) continue;
+    seenMarks.add(e.id);
+    const d = e.data as unknown as MarksData;
+    if (!d.sha256 || !Array.isArray(d.loops)) continue;
+    const key = `p:${d.sha256}`;
+    saveMarks(key, d.loops);
+    for (const ui of [uiA, uiB]) if (ui.loadedKey === key) ui.applyMarks(d.loops);
+  }
+}
+
 // Drag a crate item onto the session: share it — the plate goes up (if it
 // has not) and a line in the feed says so. A bank record becomes a plate
 // of itself first, so a friend without the bank still gets the sound.
@@ -1502,8 +1617,10 @@ Session.start()
     s.onChange(() => {
       renderLink();
       renderFeed();
+      receiveMarks();
       incoming.sync(s);
     });
+    receiveMarks();
     // Presence: say who this device is, and hear who else is here.
     whoami.value = deviceName();
     s.hello();
@@ -1685,11 +1802,12 @@ function renderCrate(): void {
       }
       if (it.kind === 'plate') {
         const p = it.plate;
+        const onDeck = uiA.loadedKey === `p:${p.sha256}` ? 'A' : uiB.loadedKey === `p:${p.sha256}` ? 'B' : null;
         const share = shareLabel(p.sha256) || (p.url ? 'on the link' : '');
         return {
           value: it,
           name: p.name,
-          details: `${p.source === 'mine' ? 'cut here' : `from ${p.device}`} · ${fmtTime(p.frames, p.rate)} · ${String(p.origin)}${share ? ` · ${share}` : ''}`,
+          details: `${p.source === 'mine' ? 'cut here' : `from ${p.device}`} · ${fmtTime(p.frames, p.rate)} · ${String(p.origin)}${share ? ` · ${share}` : ''}${onDeck ? ` · on deck ${onDeck}` : ''}`,
           verbs: [
             ...puts,
             {
@@ -1707,6 +1825,7 @@ function renderCrate(): void {
             },
             {
               label: 'forget',
+              enabled: onDeck === null,
               run: () => {
                 // The delete is part of the record: if this plate rode the
                 // link, say so there — struck in the feed, never unwound.
@@ -1718,6 +1837,7 @@ function renderCrate(): void {
             },
             {
               label: 'rename',
+              enabled: onDeck === null,
               run: () => {
                 const span = el('crate').querySelector<HTMLElement>('.pick');
                 if (!span) return;

@@ -308,6 +308,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     local — a rename does not chase a plate across the link). Dragging a crate item onto the
     session shares it: the plate goes up if it has not, and a line in the feed says so; a bank
     record becomes a plate of itself first, so a friend without the bank still gets the sound.
+38d. **One record, one tape, any hands** (owner, 2026-08-31). Whatever lands on a deck is saved
+    to the crate as a plate — its identity its content hash — so the deck's record is always
+    "available there", and tape saved under an older name moves to the hash. While a plate is on
+    a deck the crate treats it as in use: put it on, export it, cut from it, but rename and
+    forget wait until it comes off. A loop edit on a `p:` record goes out on the link (debounced
+    — a bracket drag is one word) and every device holding the same hash applies it, live onto a
+    deck if one is playing it; which slot is LIT stays local — the tape travels, the hands do
+    not. No locks yet: the last hand wins, by the owner's call.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

@@ -44,6 +44,14 @@ export const KIND_WAV = 'take:wav';
 export const KIND_NOTE = 'note';
 export const KIND_TEMPO = 'tempo';
 export const KIND_GONE = 'take:gone';
+export const KIND_MARKS = 'marks';
+
+export interface MarksData {
+  device: string;
+  who?: string;
+  sha256: string;
+  loops: ({ in: number; out: number } | null)[];
+}
 
 export interface TempoAnnounce {
   device: string;
@@ -222,6 +230,18 @@ export class Session {
   /** The take entry a plate rode out on, if it did. */
   takeOf(sha256: string): Entry | null {
     return this.spool.entries.find((e) => e.kind === KIND_TAKE && (e.data as TakeData | undefined)?.sha256 === sha256) ?? null;
+  }
+
+  /** Say a plate's tape changed: its four loops, by content hash. Anybody
+   *  holding the same plate applies them — last writer wins, no locks yet
+   *  (owner, 2026-08-31). */
+  windMarks(sha256: string, loops: ({ in: number; out: number } | null)[]): void {
+    this.spool.wind({ kind: KIND_MARKS, data: { device: this.device, who: this.who, sha256, loops } as unknown as Record<string, unknown> });
+  }
+
+  /** Marks entries from other devices, oldest first. */
+  incomingMarks(): Entry[] {
+    return this.spool.entries.filter((e) => e.kind === KIND_MARKS && (e.data as MarksData | undefined)?.device !== this.device);
   }
 
   /** Say a plate was forgotten here. The audio stays wherever it already is. */
