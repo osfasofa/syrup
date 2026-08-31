@@ -23,6 +23,7 @@ import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
+import { newSpool } from 'spools';
 import { NoticeTape } from './ui/noticetape';
 import { deskLinks, forgetLink, labelLink, readMeta, rememberLink, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
@@ -2424,7 +2425,7 @@ function learnSpell(w: string): void {
 
 // Words of power: the room's spool can be read by anyone in it, so a
 // trigger is stored as a HASH — speaking the word is the only way in.
-const TRIGGERS: { hash: string; spell: string }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spell: '/world' }];
+const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch'] }];
 async function speakTrigger(said: string): Promise<void> {
   const norm = said.trim().toLowerCase();
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
@@ -2432,11 +2433,12 @@ async function speakTrigger(said: string): Promise<void> {
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
   for (const t of TRIGGERS) {
-    if (t.hash === hex && !hasSpell(t.spell)) {
-      learnSpell(t.spell);
-      tickerHelp(`✨ a word of power — you learned ${t.spell}`, '#e0a53d');
-      paintStage();
-    }
+    if (t.hash !== hex) continue;
+    const fresh = t.spells.filter((sp) => !hasSpell(sp));
+    if (fresh.length === 0) continue;
+    for (const sp of fresh) learnSpell(sp);
+    tickerHelp(`✨ a word of power — you learned ${fresh.join(' and ')}`, '#e0a53d');
+    paintStage();
   }
 }
 
@@ -2469,6 +2471,66 @@ function sealLink(link: string): string {
     return u.toString();
   } catch {
     return link;
+  }
+}
+
+/** A branch waiting on its ceremony: who may follow? */
+let pendingBranch: { name: string } | null = null;
+function paintBranchChoice(): void {
+  const pb = pendingBranch;
+  if (!pb) return;
+  sayHints.hidden = false;
+  sayHints.textContent = '';
+  const mk = (label: string, withKey: boolean): void => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      pendingBranch = null;
+      sayHints.hidden = true;
+      sayHints.textContent = '';
+      void doBranch(pb.name, withKey);
+    });
+    sayHints.appendChild(b);
+  };
+  mk(`⇒ ${pb.name} — everyone here may follow`, true);
+  mk(`🔒 ${pb.name} — only those I bring`, false);
+}
+
+/** Branch a new room off this one (VISION phase 3): provenance wound both
+ *  ways — a sealed `home` in the child, an `offshoot` door here at the
+ *  chosen grade. The child is left after a beat; its data rides this
+ *  device until first visited. */
+async function doBranch(name: string, withKey: boolean): Promise<void> {
+  const sess = session;
+  if (!sess) {
+    tickerHelp('no room yet — still starting');
+    return;
+  }
+  try {
+    let relay: string | undefined;
+    try {
+      relay = new URLSearchParams(new URL(sess.link).hash.slice(1)).get('relay') ?? undefined;
+    } catch {
+      relay = undefined;
+    }
+    const child = await newSpool({ author: sess.device, ...(relay ? { relay } : {}) });
+    child.wind({
+      kind: 'spool',
+      body: aliasCache || sess.spool.code,
+      data: { device: sess.device, who: sess.who, link: sealLink(sess.link), role: 'home' },
+    });
+    const childLink = child.share();
+    labelLink(child.code, name);
+    sess.windSpool(name, withKey ? childLink : sealLink(childLink), 'offshoot');
+    tickerHelp(`${name} branched off — its door stands in the chat${withKey ? '' : ', locked'}`, '#cdbcd9');
+    renderFeed();
+    void renderLinksDesk();
+    void refreshLinkSpindle();
+    window.setTimeout(() => {
+      void child.leave().catch(() => undefined);
+    }, 2500);
+  } catch (err: unknown) {
+    tickerHelp(`the branch failed — ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -2545,6 +2607,16 @@ function handleCommand(raw: string): void {
     } else {
       tickerHelp(`you: ${deviceName() || 'unnamed — /name yourself'}`);
     }
+    return;
+  }
+  if (c === 'branch' && hasSpell('/branch')) {
+    if (!arg) {
+      tickerHelp('name the room: /branch <name>');
+      return;
+    }
+    pendingBranch = { name: arg.slice(0, 32) };
+    paintBranchChoice();
+    tickerHelp(`who may follow into ${pendingBranch.name}? the key, or only the door`, '#cdbcd9');
     return;
   }
   if (c === 'world' && hasSpell('/world')) {
@@ -2702,7 +2774,7 @@ function completionsFor(text: string): Comp | null {
   return { items, full: (v) => `${cmd} ${v}`, partial: (v) => `${cmd} ${v}` };
 }
 function paintHints(): void {
-  if (pendingShare) return;
+  if (pendingShare || pendingBranch) return;
   const t = sayInput.value.trimStart();
   const first = t.split(/\s+/)[0]?.toLowerCase() ?? '';
   sayInput.classList.toggle('cmd', commandList().includes(first));
@@ -2726,6 +2798,7 @@ function paintHints(): void {
 }
 sayInput.addEventListener('input', () => {
   pendingShare = null;
+  pendingBranch = null;
   paintHints();
 });
 sayInput.addEventListener('keydown', (e) => {

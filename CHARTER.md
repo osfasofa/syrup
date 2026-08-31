@@ -551,6 +551,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     never the word; the word spreads only by being spoken where others stand). The world is
     a LAZY tree — this room, its doors at their grades, the key ring — drawn without opening
     anything. Spells live in localStorage until the satchel becomes a spool.
+57. **/branch grows the family tree** (VISION phase 3, learned with /world by the same word).
+    A branch is a new room wound with provenance both ways: a sealed `home` reference in the
+    child (it knows where it came from; holding it opens nothing), an `offshoot` door in the
+    origin at a grade chosen out loud — everyone here may follow (the key), or only those I
+    bring (the door). The child is labelled with its name, joins the key ring, and is left
+    after a beat — its first entries ride this device until someone walks in.
 
 ## 7. Open questions
 
