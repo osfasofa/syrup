@@ -385,6 +385,14 @@
       .feed .ftext { flex: 1 1 auto; min-width: 0; overflow: hidden; }
       .feed .chip.tunnel { display: inline-block; color: var(--purple); border-color: var(--purple); margin: 0 0.2rem; }
       .feed .chip.tunnel.locked { color: var(--dim); border-color: var(--edge); border-style: dashed; }
+      /* the world: a lazy tree of this room's doors and your key ring */
+      #worldview { display: flex; flex-direction: column; }
+      .doorlist { list-style: none; margin: 0; padding: 0.3rem 3px; display: grid; gap: 0.35rem; font-size: 0.78rem; text-align: left; overflow-y: auto; align-content: start; }
+      .doorlist li { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; overflow: hidden; min-width: 0; }
+      .doorlist .wpre { color: var(--dim); }
+      .doorlist .chip.tunnel { display: inline-block; color: var(--purple); border-color: var(--purple); }
+      .doorlist .chip.tunnel.locked { color: var(--dim); border-color: var(--edge); border-style: dashed; }
+      body.paged #stage .pages > #worldview .doorlist { flex: 1 1 auto; min-height: 0; }
       /* the console completes like a terminal: chips above the box, Tab on a keyboard */
       .sayhints { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; padding: 0 3px; }
       .sayhints[hidden] { display: none; }
@@ -829,6 +837,10 @@
       <section class="card tapecard" id="tape-links">
         <header><h2>LINKS TAPE</h2></header>
         <div class="tapeslot"></div>
+      </section>
+      <section class="card" id="worldview">
+        <header><h2>WORLD</h2></header>
+        <ol class="doorlist" id="doorlist"></ol>
       </section>
       <section class="card tapecard" id="tape-panels">
         <header><h2>PANELS TAPE</h2></header>

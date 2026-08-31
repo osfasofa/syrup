@@ -545,6 +545,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     data.link, and `role` waits for /branch. The feed draws it as a labeled door; legacy
     URLs inside notes still render as tunnels; forgetting one is the note idiom (dots).
     Old clients that filter kinds simply do not see doors — acceptable while basic rolls.
+56. **The first word of power** (VISION phase 2). The world screen exists and is an Easter
+    egg: /world is not documented, not tabbable, and answers as unknown — until the word
+    xyzzy is spoken in chat, which teaches it (a sha256 trigger: the code ships the hash,
+    never the word; the word spreads only by being spoken where others stand). The world is
+    a LAZY tree — this room, its doors at their grades, the key ring — drawn without opening
+    anything. Spells live in localStorage until the satchel becomes a spool.
 
 ## 7. Open questions
 

@@ -132,5 +132,5 @@ other client sane, and nothing above adds a spec sentence.
 4. ~~`/map`~~ — answered: its own screen, called "world".
 5. Rotation as eviction: what does "changing the locks" look like in a
    world your friends hold pieces of?
-6. The first secret: which word wakes the world screen, and in which room
-   does the first key lie?
+6. ~~The first secret~~ — answered in part: xyzzy wakes /world (phase 2).
+   Where the first key lies is still open.

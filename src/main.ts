@@ -1691,6 +1691,7 @@ function renderFeed(): void {
     feedEl.appendChild(li);
   }
   loopOverflowing(feedEl);
+  renderWorld();
   feedEl.scrollTop = feedEl.scrollHeight;
 }
 
@@ -2400,6 +2401,45 @@ function stampName(raw: string): void {
   renderLink();
   paintPresence();
 }
+// ------------------- the satchel, lite (VISION: spells learned by use;
+// localStorage until the satchel becomes a spool of its own)
+const SPELLS_KEY = 'syrup.spells.v1';
+function spells(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(SPELLS_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+function hasSpell(w: string): boolean {
+  return spells().includes(w);
+}
+function learnSpell(w: string): void {
+  try {
+    localStorage.setItem(SPELLS_KEY, JSON.stringify([...new Set([...spells(), w])]));
+  } catch {
+    /* fine */
+  }
+}
+
+// Words of power: the room's spool can be read by anyone in it, so a
+// trigger is stored as a HASH — speaking the word is the only way in.
+const TRIGGERS: { hash: string; spell: string }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spell: '/world' }];
+async function speakTrigger(said: string): Promise<void> {
+  const norm = said.trim().toLowerCase();
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
+  const hex = Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  for (const t of TRIGGERS) {
+    if (t.hash === hex && !hasSpell(t.spell)) {
+      learnSpell(t.spell);
+      tickerHelp(`✨ a word of power — you learned ${t.spell}`, '#e0a53d');
+      paintStage();
+    }
+  }
+}
+
 /** A spool link, found in pasted or typed text. */
 function parseSpoolLink(text: string): { code: string; link: string } | null {
   const m = /https?:\/\/\S+#spool=\S+/.exec(text);
@@ -2507,6 +2547,12 @@ function handleCommand(raw: string): void {
     }
     return;
   }
+  if (c === 'world' && hasSpell('/world')) {
+    const i = pageNames.indexOf('world');
+    if (i >= 0) goPage(i);
+    else tickerHelp('the world shows on the paged face — narrow the window');
+    return;
+  }
   if (c === 'go' || c === 'open' || c === 'tunnel') {
     void (async () => {
       const rows = await deskLinks();
@@ -2606,6 +2652,7 @@ function sayIt(): void {
     tickerHelp(`how much of ${lk.code} goes along? the key opens it; the door only shows it`, '#cdbcd9');
     return;
   }
+  void speakTrigger(text);
   session.note(text);
   sayInput.value = '';
   renderFeed();
@@ -2625,8 +2672,11 @@ el<HTMLButtonElement>('say-send').addEventListener('click', () => {
 // (owner, 2026-08-31). Typing a command lights the box; chips above it
 // list what could come next; Tab takes the completion — the whole word
 // when one fits, the longest common prefix when several do.
-const COMMANDS = ['/name', '/me', '/spool', '/go', '/open', '/tunnel'];
-let spoolRows: { code: string; label?: string }[] = [];
+const BASE_COMMANDS = ['/name', '/me', '/spool', '/go', '/open', '/tunnel'];
+function commandList(): string[] {
+  return [...BASE_COMMANDS, ...spells()];
+}
+let spoolRows: { code: string; label?: string; link?: string }[] = [];
 const sayHints = el('sayhints');
 
 interface Comp {
@@ -2638,7 +2688,7 @@ function completionsFor(text: string): Comp | null {
   if (!text.startsWith('/')) return null;
   const sp = text.indexOf(' ');
   if (sp === -1) {
-    const items = COMMANDS.filter((cc) => cc.startsWith(text.toLowerCase()));
+    const items = commandList().filter((cc) => cc.startsWith(text.toLowerCase()));
     return { items, full: (v) => `${v} `, partial: (v) => v };
   }
   const cmd = text.slice(0, sp).toLowerCase();
@@ -2655,7 +2705,7 @@ function paintHints(): void {
   if (pendingShare) return;
   const t = sayInput.value.trimStart();
   const first = t.split(/\s+/)[0]?.toLowerCase() ?? '';
-  sayInput.classList.toggle('cmd', COMMANDS.includes(first));
+  sayInput.classList.toggle('cmd', commandList().includes(first));
   const comp = completionsFor(t);
   const items = comp?.items ?? [];
   const done = comp !== null && items.length === 1 && comp.full(items[0] ?? '').trim() === t.trim();
@@ -3391,12 +3441,15 @@ function paintStage(): void {
       const c = cards.get(id);
       if (c) strip.appendChild(c);
     }
+    // The world (a learned page) slips in before the footer.
+    if (basic && hasSpell('/world')) strip.appendChild(worldEl);
     // The footer (the link, the notes) is the last page on a phone: it is
     // not a card anyone arranges.
     strip.appendChild(footer);
     stage.appendChild(strip);
     const names = [
       ...shown.map((id) => (id === 'session' ? sessionPageName() : (CARD_NAMES[id] ?? id))),
+      ...(basic && hasSpell('/world') ? ['world'] : []),
       basic ? 'spool' : 'links',
     ];
     pageNames = names;
@@ -3418,6 +3471,7 @@ function paintStage(): void {
   seatLinksDesk(shown.includes('links') && !narrow.matches);
   seatTapes(shown);
   seatConsole(basic && narrow.matches);
+  renderWorld();
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
     if (layout.hidden.includes(id)) card.remove();
@@ -3568,6 +3622,63 @@ function seatTapes(shown: string[]): void {
   // Canonical order among whatever stayed on the bar.
   for (const [, cv] of TAPE_CANVASES) if (cv.parentElement === spindleBarEl) spindleBarEl.appendChild(cv);
 }
+
+// The world screen: a LAZY tree — this room, the doors wound into it (at
+// their grades), and the key ring. Nothing is opened to draw it; a door
+// beyond one hop stays unknown until walked (the loom priced why).
+const worldEl = el('worldview');
+function renderWorld(): void {
+  if (!hasSpell('/world')) return;
+  const ol = el('doorlist');
+  ol.textContent = '';
+  const row = (prefix: string, label: string, chip?: HTMLElement): void => {
+    const li = document.createElement('li');
+    const pre = document.createElement('span');
+    pre.className = 'wpre';
+    pre.textContent = prefix;
+    li.append(pre, label);
+    if (chip) li.appendChild(chip);
+    ol.appendChild(li);
+  };
+  row('● ', aliasCache || session?.spool.code || 'this room');
+  const doors: { label: string; lk: { code: string; link: string } }[] = [];
+  if (session) {
+    for (const e of session.feed()) {
+      if (Session.goneOf(e)) continue;
+      if (e.kind === 'spool') {
+        const dd = e.data as { link?: string } | undefined;
+        const lk = dd?.link ? parseSpoolLink(dd.link) : null;
+        if (lk) doors.push({ label: e.body || lk.code, lk });
+      } else if (e.kind === 'note') {
+        const lk = parseSpoolLink(e.body);
+        if (lk) doors.push({ label: '', lk });
+      }
+    }
+  }
+  for (const dr of doors) row('├─ ', dr.label ? `${dr.label} ` : '', tunnelChip(dr.lk));
+  if (doors.length === 0) row('├─ ', 'no doors in this room yet — share one into the chat');
+  row('○ ', 'the key ring');
+  for (const r of spoolRows) {
+    if (r.code === session?.spool.code) continue;
+    const lk = r.link ? parseSpoolLink(r.link) : null;
+    if (lk) row('├─ ', r.label ? `${r.label} ` : '', tunnelChip(lk));
+    else row('├─ ', r.label ?? r.code);
+  }
+}
+el('doorlist').addEventListener('click', (e) => {
+  const tun = (e.target as HTMLElement).closest('.tunnel');
+  if (!(tun instanceof HTMLElement)) return;
+  if (tun.getAttribute('data-sealed')) {
+    tickerHelp('that door is locked — the key comes from a person');
+    return;
+  }
+  const link = tun.getAttribute('data-link');
+  if (link) {
+    tickerHelp('through the tunnel…', '#cdbcd9');
+    location.href = link;
+    location.reload();
+  }
+});
 
 // The console — say, talk, the pending memo, the presence bar — follows
 // the person in basic: it docks under the stage and stands on every page.
