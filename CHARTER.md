@@ -529,6 +529,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     /tunnel) is its command: bare it lists your spools, with a code, alias or link it carries
     you through. Your name is the
     device's and rides through every tunnel.
+53. **The console completes itself** (owner, 2026-08-31: "like in a terminal"). Typing a known
+    command lights the box purple; chips above it list what could come next — the commands for
+    a bare slash, your spools (codes and aliases) after /go — and a tap takes one. Tab, on a
+    keyboard, completes: the whole word when one fits, the longest common prefix when several
+    do.
 
 ## 7. Open questions
 

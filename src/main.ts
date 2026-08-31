@@ -2536,9 +2536,87 @@ function sayIt(): void {
   renderFeed();
 }
 sayInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') sayIt();
+  if (e.key === 'Enter') {
+    sayIt();
+    paintHints();
+  }
 });
-el<HTMLButtonElement>('say-send').addEventListener('click', sayIt);
+el<HTMLButtonElement>('say-send').addEventListener('click', () => {
+  sayIt();
+  paintHints();
+});
+
+// ----------------------- the console completes itself, like a terminal
+// (owner, 2026-08-31). Typing a command lights the box; chips above it
+// list what could come next; Tab takes the completion — the whole word
+// when one fits, the longest common prefix when several do.
+const COMMANDS = ['/name', '/me', '/spool', '/go', '/open', '/tunnel'];
+let spoolRows: { code: string; label?: string }[] = [];
+const sayHints = el('sayhints');
+
+interface Comp {
+  items: string[];
+  full: (v: string) => string;
+  partial: (v: string) => string;
+}
+function completionsFor(text: string): Comp | null {
+  if (!text.startsWith('/')) return null;
+  const sp = text.indexOf(' ');
+  if (sp === -1) {
+    const items = COMMANDS.filter((cc) => cc.startsWith(text.toLowerCase()));
+    return { items, full: (v) => `${v} `, partial: (v) => v };
+  }
+  const cmd = text.slice(0, sp).toLowerCase();
+  if (cmd !== '/go' && cmd !== '/open' && cmd !== '/tunnel') return null;
+  const arg = text
+    .slice(sp + 1)
+    .trimStart()
+    .toLowerCase();
+  const names = spoolRows.flatMap((r) => (r.label ? [r.label, r.code] : [r.code]));
+  const items = [...new Set(names)].filter((nn) => nn.toLowerCase().startsWith(arg)).slice(0, 8);
+  return { items, full: (v) => `${cmd} ${v}`, partial: (v) => `${cmd} ${v}` };
+}
+function paintHints(): void {
+  const t = sayInput.value.trimStart();
+  const first = t.split(/\s+/)[0]?.toLowerCase() ?? '';
+  sayInput.classList.toggle('cmd', COMMANDS.includes(first));
+  const comp = completionsFor(t);
+  const items = comp?.items ?? [];
+  const done = comp !== null && items.length === 1 && comp.full(items[0] ?? '').trim() === t.trim();
+  const show = comp !== null && items.length > 0 && !done;
+  sayHints.hidden = !show;
+  sayHints.textContent = '';
+  if (!show || !comp) return;
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.textContent = it;
+    b.addEventListener('click', () => {
+      sayInput.value = comp.full(it);
+      sayInput.focus();
+      paintHints();
+    });
+    sayHints.appendChild(b);
+  }
+}
+sayInput.addEventListener('input', paintHints);
+sayInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const comp = completionsFor(sayInput.value.trimStart());
+  if (!comp || comp.items.length === 0) return;
+  e.preventDefault();
+  if (comp.items.length === 1) {
+    sayInput.value = comp.full(comp.items[0] ?? '');
+  } else {
+    let pre = comp.items[0] ?? '';
+    for (const it of comp.items) {
+      let i = 0;
+      while (i < pre.length && i < it.length && pre[i]?.toLowerCase() === it[i]?.toLowerCase()) i += 1;
+      pre = pre.slice(0, i);
+    }
+    sayInput.value = comp.partial(pre);
+  }
+  paintHints();
+});
 
 // Hold to talk: down starts the mic, up cuts what was said to a plate and
 // sends it. The plate is the crate's newest item, like any other cut.
@@ -3507,6 +3585,7 @@ const spLinks = new Spindle(el<HTMLCanvasElement>('linkspindle'));
 let linkSegs: TickSeg[] = [{ text: 'links…' }];
 async function refreshLinkSpindle(): Promise<void> {
   const rows = await deskLinks();
+  spoolRows = rows;
   const cur = session?.spool.code;
   linkSegs =
     rows.length === 0
