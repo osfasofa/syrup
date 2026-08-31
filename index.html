@@ -454,6 +454,53 @@
       .fine { color: var(--dim); font-size: 0.66rem; text-align: center; margin: 0.3rem 0 0; line-height: 1.4; }
       .empty[hidden] { display: none; }
       footer { color: var(--dim); font-size: 0.7rem; text-align: center; line-height: 1.5; }
+      /* ---------------- the deck's two zones (phone only) ----------------
+         Zone A: the record as hero with transport, chops and loops under
+         it. A hard swipe up snaps to zone B — the control room — where the
+         hero collapses to the mini wheel + strip and the heavy controls
+         take the rest, paginating HORIZONTALLY when tall (never a scroll).
+         On the desk the wrappers dissolve (display: contents) and nothing
+         here applies. */
+      .zdeck, .zroom { display: contents; }
+      .zup { display: none; }
+      body.paged #stage .pages > .deck { display: flex; flex-direction: column; overflow: hidden; height: 100%; gap: 0.45rem; }
+      body.paged #stage .pages > .deck > * { min-width: 0; flex: 0 0 auto; }
+      /* the hero takes whatever zone A's rows leave; its grid row is
+         minmax(0,1fr) so the disc can size to the leftover height */
+      body.paged #stage .pages > .deck > .table { flex: 1 1 auto; min-height: 0; position: relative; }
+      body.paged .deck .table:not(.strip) { grid-template-rows: minmax(0, 1fr); }
+      body.paged .deck:not(.zoomed-out) .table:not(.strip) .disc { width: auto; height: 100%; max-height: 28rem; max-width: 100%; margin: 0 auto; }
+      body.paged #stage .pages > .deck.zoomed-out > .table { flex: 0 0 auto; }
+      /* zone A sits in flow and sets the height; the control room overlays */
+      body.paged #stage .pages > .deck > .controls { flex: 0 0 auto; min-height: 0; position: relative; overflow: hidden; display: block; }
+      body.paged #stage .pages > .deck[data-zone="1"] > .controls { flex: 1 1 auto; }
+      body.paged .deck .zdeck { display: flex; flex-direction: column; gap: 0.45rem; transition: transform 0.22s ease-out; transform: translateY(0); }
+      body.paged .deck[data-zone="1"] .zdeck { transform: translateY(-102%); }
+      /* the control room: rows flow into full-width columns, side by side,
+         snapping page by page — taller content goes sideways, never down */
+      body.paged .deck .zroom { position: absolute; inset: 0; display: flex; flex-flow: column wrap; align-content: flex-start; gap: 0.45rem; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; touch-action: pan-x; transition: transform 0.22s ease-out; transform: translateY(102%); }
+      body.paged .deck[data-zone="1"] .zroom { transform: translateY(0); }
+      body.paged .deck .zroom .g-speed, body.paged .deck .zroom .tuning, body.paged .deck .zroom .tuning[hidden] { display: contents; }
+      body.paged .deck .zroom .row { width: 100%; flex: 0 0 auto; scroll-snap-align: start; box-sizing: border-box; }
+      /* the zones supersede the desk layouts on a phone */
+      body.paged .deck[data-layout] .g-chop, body.paged .deck[data-layout] .g-loop { display: flex; }
+      body.paged .deck[data-layout] .g-speed { display: contents; }
+      body.paged .deck .row.modes, body.paged .deck .transport .tune { display: none; }
+      body.paged .deck.zoomed-out .zup { display: block; position: absolute; top: 0.15rem; right: 0.15rem; z-index: 3; min-height: 34px; min-width: 2.6rem; color: var(--purple); }
+      /* on a sideways phone the hero moves BESIDE the controls — stacked,
+         the rows leave it nothing */
+      @media (orientation: landscape) {
+        body.paged #stage .pages > .deck { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); grid-template-rows: auto auto auto minmax(0, 1fr); column-gap: 0.6rem; }
+        body.paged #stage .pages > .deck > header { grid-column: 2; grid-row: 1; }
+        body.paged #stage .pages > .deck > .table { grid-column: 1; grid-row: 1 / span 4; min-height: 0; }
+        body.paged #stage .pages > .deck > .meter { grid-column: 2; grid-row: 2; }
+        body.paged #stage .pages > .deck > .status { grid-column: 2; grid-row: 3; }
+        body.paged #stage .pages > .deck > .controls { grid-column: 2; grid-row: 4; min-height: 0; }
+        /* the rows compress sideways-phone tight so all three fit beside the hero */
+        body.paged .deck .zdeck { gap: 0.3rem; }
+        body.paged .deck .zdeck .row { gap: 0.25rem; }
+        body.paged .deck .zdeck button { padding: 0.25rem 0.4rem; font-size: 0.7rem; min-height: 30px; }
+      }
     </style>
   </head>
   <body>
@@ -472,12 +519,14 @@
         <div class="table">
           <canvas class="disc" aria-label="platter A — grab it"></canvas>
           <canvas class="rstrip" aria-label="the record as a strip — drag it, double-tap to put the head, drag the lit loop's brackets" hidden></canvas>
+          <button class="zup" aria-label="back up to the record">▲</button>
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="controls">
+        <div class="zdeck">
         <div class="row transport g-play" data-group="play">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
@@ -516,6 +565,8 @@
           <button class="lcut" data-role="cut-plate" title="cut a new plate to the crate — the lit loop, or the whole record">cut</button>
           <span class="hands note" hidden></span>
         </div>
+        </div>
+        <div class="zroom">
         <div class="g-speed" data-group="speed">
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
@@ -568,6 +619,7 @@
             <button class="lay" data-layout="panel">panel</button>
             <button class="lay" data-layout="rack">rack</button>
           </div>
+        </div>
         </div>
         </div>
       </section>
@@ -671,12 +723,14 @@
         <div class="table">
           <canvas class="disc" aria-label="platter B — grab it"></canvas>
           <canvas class="rstrip" aria-label="the record as a strip — drag it, double-tap to put the head, drag the lit loop's brackets" hidden></canvas>
+          <button class="zup" aria-label="back up to the record">▲</button>
           <div class="drop" title="drop a WAV here, or tap to pick one">no record — drop a WAV, or tap to pick one</div>
           <input class="file" type="file" accept="audio/wav,audio/x-wav,.wav" hidden />
         </div>
         <div class="meter"><div></div></div>
         <div class="status"></div>
         <div class="controls">
+        <div class="zdeck">
         <div class="row transport g-play" data-group="play">
           <button class="motor" data-role="motor">motor</button>
           <button class="rev" data-role="reverse">reverse</button>
@@ -715,6 +769,8 @@
           <button class="lcut" data-role="cut-plate" title="cut a new plate to the crate — the lit loop, or the whole record">cut</button>
           <span class="hands note" hidden></span>
         </div>
+        </div>
+        <div class="zroom">
         <div class="g-speed" data-group="speed">
         <div class="row rate" data-role="rate">
           <span class="label">platter — how fast it spins; pitch follows, always</span>
@@ -767,6 +823,7 @@
             <button class="lay" data-layout="panel">panel</button>
             <button class="lay" data-layout="rack">rack</button>
           </div>
+        </div>
         </div>
         </div>
       </section>

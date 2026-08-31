@@ -407,6 +407,40 @@ class DeckUI {
     zout.addEventListener('click', () => this.rstrip.zoomBy(2));
     paintView();
 
+    // The phone's two zones: a hard, mostly-vertical swipe on anything
+    // that is not an instrument snaps between the deck and the control
+    // room; ▲ by the mini strip climbs back up.
+    q<HTMLButtonElement>('.zup').addEventListener('click', () => this.setZone(0));
+    {
+      let z0: { x: number; y: number } | null = null;
+      this.root.addEventListener('pointerdown', (e) => {
+        if (!narrow.matches || arranging) return;
+        const t = e.target as HTMLElement;
+        if (t.closest('button, input, select, textarea, canvas, [draggable="true"]')) return;
+        z0 = { x: e.clientX, y: e.clientY };
+        try {
+          this.root.setPointerCapture(e.pointerId);
+        } catch {
+          /* fine — the swipe just has to stay on the card */
+        }
+      });
+      this.root.addEventListener('pointermove', (e) => {
+        if (!z0) return;
+        const dx = e.clientX - z0.x;
+        const dy = e.clientY - z0.y;
+        if (Math.abs(dy) > 70 && Math.abs(dy) > 2 * Math.abs(dx)) {
+          const goUp = dy < 0;
+          z0 = null;
+          this.setZone(goUp ? 1 : 0);
+        }
+      });
+      const zdone = (): void => {
+        z0 = null;
+      };
+      this.root.addEventListener('pointerup', zdone);
+      this.root.addEventListener('pointercancel', zdone);
+    }
+
     // Layouts: rows (a stack), modes (four keys, one context row), panel
     // (four boxes two by two), rack (platter left, controls right, on a
     // desk). Kept per browser per deck; chosen in the tune menu.
@@ -714,6 +748,25 @@ class DeckUI {
 
   /** A shelf item dropped on the card (set by the page). */
   onShelfDrop: ((key: string) => void) | null = null;
+  /** Which zone the phone shows: 0 the deck, 1 the control room. */
+  private zone: 0 | 1 = 0;
+
+  setZone(z: 0 | 1): void {
+    if (!narrow.matches) z = 0;
+    if (z === this.zone) return;
+    this.zone = z;
+    this.root.dataset['zone'] = String(z);
+    this.root.classList.toggle('zoomed-out', z === 1);
+    if (z === 1) {
+      // the hero collapses to the mini wheel + strip — the minimize
+      this.tableEl.classList.add('strip');
+      this.rstripEl.hidden = false;
+    } else {
+      this.tableEl.classList.toggle('strip', this.stripView);
+      this.rstripEl.hidden = !this.stripView;
+    }
+  }
+
   /** One line for the tickler: the record and what the deck is doing. */
   get tickerText(): string {
     return `${this.recordName} · ${this.statusEl.textContent ?? ''}`;
@@ -2900,7 +2953,7 @@ narrowQuery.addEventListener('change', paintStage);
   stage.addEventListener('pointerdown', (e) => {
     if (!narrow.matches || arranging) return;
     const t = e.target as HTMLElement;
-    if (t.closest('button, input, select, textarea, canvas, [draggable="true"]')) return;
+    if (t.closest('button, input, select, textarea, canvas, [draggable="true"], .zroom')) return;
     x0 = e.clientX;
     y0 = e.clientY;
   });

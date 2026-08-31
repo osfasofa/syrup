@@ -424,6 +424,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still
     caps the rate, so the gain buys reach, not speed.
+39. **Two zones, never a scroll** (owner, 2026-08-31: "each panel should have a swipe
+    mechanism… never scroll"). On a phone a deck page is two snap zones: the record as hero
+    with transport, chops and loops beneath — then a hard swipe up to the control room, where
+    the hero minimizes into the mini wheel + strip (the strip view IS the minimize) and speed,
+    cut-at and the tune rows take the floor. The control room never scrolls either: tall
+    content wraps into full-width columns that snap sideways, page by page. A hard swipe down
+    or the ▲ by the strip climbs back, and the deck's own view preference survives the trip.
+    Sideways phones put the hero beside the rows instead of above them. The desk sees none of
+    it — the wrappers dissolve to nothing there. Decks only, until the feel earns the cassette.
 
 ## 7. Open questions
 
