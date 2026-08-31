@@ -435,6 +435,18 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     stays underhand in BOTH zones (owner, 2026-08-31: "the loop with the play and the first
     row of controls too") — only chops, loops and the room slide. The desk sees none of
     it — the wrappers dissolve to nothing there. Decks only, until the feel earns the cassette.
+40. **Spindles: the bar grows non-looping tapes** (owner, 2026-08-31: the crossfader "should
+    just be a non-looping [tape] that looks like a ticker and is just the playhead… default to
+    the center, which is 0, and A and B" — and the desk "should be a grid that pretty much
+    tries to keep itself filled"). A spindle is the tickler's non-looping cousin: a finite tape,
+    clamped at both ends, no crawl. The crossfader rides one as a gauge — a ruler with A and B
+    at the ends, 0 under a fixed centre playhead, double-tap to go home. The desk's links ride
+    another; every panel rides the third, lit when on the desk and dim when hidden, and a
+    double-tap on a dim name makes the grid seat it. Links get their own card (desk only,
+    hidden on arrival; the phone keeps its footer links page). A saved layout that has never
+    met a card hides it instead of voiding itself. Desk only — the phone's bar stays three
+    tickers tall. The owner's word for these was "reels"; that word is REEL's, so ours is
+    spindles.
 
 ## 7. Open questions
 

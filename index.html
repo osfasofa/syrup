@@ -382,6 +382,10 @@
       #ticklerbar canvas:active { cursor: grabbing; }
       #ticklerbar canvas[hidden] { display: none; }
       #etickler { border-bottom: 1px dashed #3a1c22; }
+      /* the spindles: non-looping tapes with a playhead — desk only */
+      #spindles { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; border-bottom: 1px dashed var(--edge); padding-bottom: 2px; }
+      #spindles canvas { height: 1.15rem; }
+      body.paged #spindles { display: none; }
       #ticker { display: block; width: 100%; height: 1.4rem; touch-action: none; cursor: grab; }
       #ticker:active { cursor: grabbing; }
       #stape-zoom-out, #stape-zoom-in { min-width: 2.6rem; color: var(--dim); }
@@ -723,6 +727,10 @@
           <button id="hamster" title="reverse the fader — cuts on the inward stroke">hamster</button>
         </div>
       </section>
+      <section class="card" id="links">
+        <header><h2>LINKS</h2></header>
+        <div class="linkshome"></div>
+      </section>
 
       <section class="deck card" id="deck-b" data-role="platter" data-deck="b">
         <header><h2>DECK B</h2><span class="counter">0:00.0</span></header>
@@ -933,6 +941,11 @@
       </footer>
     </main>
     <div id="ticklerbar">
+      <div id="spindles">
+        <canvas id="xfspindle" aria-label="the crossfader on a tape — drag it under the playhead; double-tap to centre"></canvas>
+        <canvas id="linkspindle" aria-label="the links this desk knows — double-tap one to open it"></canvas>
+        <canvas id="panelspindle" aria-label="every panel, lit when on the desk — double-tap to bring one up"></canvas>
+      </div>
       <canvas id="etickler" aria-label="the trouble ticker — errors rolling by" hidden></canvas>
       <canvas id="ttickler" aria-label="the tape deck's ticker — the cassette, the listener, the tempo"></canvas>
       <canvas id="gtickler" aria-label="the instrument's ticker — the clock, the decks, the link; double-tap a name to go there"></canvas>

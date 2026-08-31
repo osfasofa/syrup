@@ -22,6 +22,7 @@ import { SessionTape } from './spool/stape';
 import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
+import { Spindle } from './ui/spindle';
 import { deskLinks, forgetLink, readMeta, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
@@ -2724,7 +2725,7 @@ const bootAll = (async () => {
 // another — the zone it would land in is shown as you go. Off, nothing here
 // reacts to a hand.
 
-const CARD_IDS = ['deck-a', 'cassette', 'crate', 'session', 'listener', 'xfade', 'deck-b'];
+const CARD_IDS = ['deck-a', 'cassette', 'crate', 'session', 'listener', 'xfade', 'links', 'deck-b'];
 let arranging = false;
 const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
 const stage = el('stage');
@@ -2737,6 +2738,7 @@ const CARD_NAMES: Record<string, string> = {
   session: 'session',
   listener: 'listener',
   xfade: 'crossfader',
+  links: 'links',
 };
 
 const narrowQuery = matchMedia('(max-width: 61.99rem)');
@@ -2749,7 +2751,8 @@ const main = document.querySelector<HTMLElement>('main') ?? document.body;
 const footer = document.querySelector<HTMLElement>('main > footer') ?? document.createElement('footer');
 
 function paintStage(): void {
-  const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id));
+  // On a phone the links keep their footer page; the links card is a desk thing.
+  const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id) && !(narrow.matches && id === 'links'));
   // Hidden cards leave the tree; a tree with nothing in it shows nothing.
   let tree = layout.tree;
   for (const id of layout.hidden) {
@@ -2790,6 +2793,7 @@ function paintStage(): void {
     else stage.textContent = '';
   }
   paintPagehead();
+  seatLinksDesk(shown.includes('links') && !narrow.matches);
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
     if (layout.hidden.includes(id)) card.remove();
@@ -2857,6 +2861,22 @@ sessionTickler.feed('session', () => {
 
 // Double-tap a tickler's words to GO there: a page on the phone, the card
 // scrolled to on the desk.
+const linksHome = linksDesk.parentElement;
+const linksAnchor = linksDesk.nextSibling;
+function seatLinksDesk(inCard: boolean): void {
+  // The card may be off the stage (hidden cards leave the DOM) — reach it
+  // through the cards map, never by document lookup.
+  const slot = cards.get('links')?.querySelector<HTMLElement>('.linkshome') ?? null;
+  if (inCard && slot && linksDesk.parentElement !== slot) {
+    slot.appendChild(linksDesk);
+    linksDesk.hidden = false;
+    void renderLinksDesk();
+  } else if (!inCard && linksHome && linksDesk.parentElement !== linksHome) {
+    linksHome.insertBefore(linksDesk, linksAnchor);
+    linksDesk.hidden = !linksToggle.classList.contains('on');
+  }
+}
+
 function goToCard(id: string): void {
   if (narrow.matches) {
     const shown = leaves(layout.tree).filter((cid) => !layout.hidden.includes(cid));
@@ -2888,6 +2908,74 @@ const ttickler = new Tickler(el<HTMLCanvasElement>('ttickler'), 18);
 ttickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d', go: () => goToCard('cassette') }, { text: cassette.tickerText, go: () => goToCard('cassette') }], 40);
 ttickler.feed('tempo', () => [{ text: `${String(tempo.get().bpm)} bpm · ${String(tempo.get().meter.beats)}/${String(tempo.get().meter.unit)}`, go: () => goToCard('cassette') }], 14);
 ttickler.feed('listener', () => [{ text: 'L ', color: '#e5533d', go: () => goToCard('listener') }, { text: listenerTickerText(), go: () => goToCard('listener') }], 30);
+
+// ------------------------- the spindles: non-looping tapes with a playhead
+// (owner, 2026-08-31). The crossfader rides the first: A on one end, B on
+// the other, 0 at the centre where the playhead lives. The second carries
+// the desk's links; the third every panel, lit or dim — double-tap a dim
+// one and the grid makes room for it.
+const spXf = new Spindle(el<HTMLCanvasElement>('xfspindle'), {
+  get: () => fader.state.position,
+  set: (v) => {
+    fader.set(v);
+    faderEl.value = String(Math.round(v * 1000));
+  },
+  ends: ['A', 'B'],
+  endColors: ['#a05ad6', '#5bd1ff'],
+});
+
+const spLinks = new Spindle(el<HTMLCanvasElement>('linkspindle'));
+let linkSegs: TickSeg[] = [{ text: 'links…' }];
+async function refreshLinkSpindle(): Promise<void> {
+  const rows = await deskLinks();
+  const cur = session?.spool.code;
+  linkSegs =
+    rows.length === 0
+      ? [{ text: 'no links yet', go: () => goToCard('links') }]
+      : rows.slice(0, 12).flatMap((r, i) => [
+          ...(i > 0 ? [{ text: ' · ', color: '#4a4152' }] : []),
+          {
+            text: r.code,
+            color: r.code === cur ? '#a05ad6' : undefined,
+            go:
+              r.code === cur
+                ? () => goToCard('session')
+                : () => {
+                    if (r.link) {
+                      location.href = r.link;
+                      location.reload();
+                    }
+                  },
+          },
+        ]);
+}
+void refreshLinkSpindle();
+setInterval(() => void refreshLinkSpindle(), 10000);
+spLinks.list(() => linkSegs);
+
+const spPanels = new Spindle(el<HTMLCanvasElement>('panelspindle'));
+spPanels.list(() =>
+  CARD_IDS.flatMap((id, i) => {
+    const name = id === 'deck-a' ? 'A' : id === 'deck-b' ? 'B' : (CARD_NAMES[id] ?? id);
+    const active = !layout.hidden.includes(id);
+    return [
+      ...(i > 0 ? [{ text: '·', color: '#39323f' }] : []),
+      {
+        text: name,
+        color: active ? '#cdbcd9' : '#544a5e',
+        go: (): void => {
+          if (layout.hidden.includes(id)) {
+            layout.hidden = layout.hidden.filter((h) => h !== id);
+            if (!leaves(layout.tree).includes(id)) layout.tree = move(layout.tree, id, leaves(layout.tree)[0] ?? id, 'right');
+            saveLayout(layout);
+            paintStage();
+          }
+          goToCard(id);
+        },
+      },
+    ];
+  }),
+);
 
 function listenerTickerText(): string {
   return cards.get('listener')?.querySelector('.status')?.textContent ?? '';
@@ -3173,6 +3261,9 @@ function frame(nowMs: number): void {
   sessionTickler.frame(nowMs);
   gtickler.frame(nowMs);
   ttickler.frame(nowMs);
+  spXf.frame(nowMs);
+  spLinks.frame(nowMs);
+  spPanels.frame(nowMs);
   etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
@@ -3206,6 +3297,7 @@ declare global {
       player: PlatePlayer;
       stage: { paged: (force: boolean | null) => void; page: () => number; go: (i: number) => void };
       stape: () => SessionTape;
+      spindles: { xf: Spindle; links: Spindle; panels: Spindle };
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -3236,9 +3328,13 @@ window.__syrup = {
     sessionTickler.frame(nowMs);
     gtickler.frame(nowMs);
     ttickler.frame(nowMs);
+    spXf.frame(nowMs);
+    spLinks.frame(nowMs);
+    spPanels.frame(nowMs);
     etickler.frame(nowMs);
   },
   stape: () => stape,
+  spindles: { xf: spXf, links: spLinks, panels: spPanels },
   stage: {
     paged: (force) => {
       forcePaged = force;

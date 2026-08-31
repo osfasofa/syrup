@@ -43,16 +43,23 @@ export interface LayoutState {
 }
 
 export function loadLayout(known: string[]): LayoutState {
-  const fallback: LayoutState = { tree: clone(DEFAULT_LAYOUT), minimised: [], hidden: [] };
+  // A known card the tree does not carry starts hidden (new cards arrive
+  // quietly; the panel spindle lights the way to them).
+  const fallback: LayoutState = {
+    tree: clone(DEFAULT_LAYOUT),
+    minimised: [],
+    hidden: known.filter((k) => !leaves(DEFAULT_LAYOUT).includes(k)),
+  };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fallback;
     const st = JSON.parse(raw) as LayoutState;
     const ids = leaves(st.tree);
-    // Every known card must appear exactly once or be hidden; otherwise start over.
+    // Every known card must appear exactly once; one the save has never
+    // met joins the hidden list rather than voiding the whole layout.
     const seen = new Set(ids);
     if (ids.length !== seen.size) return fallback;
-    for (const id of known) if (!seen.has(id) && !st.hidden.includes(id)) return fallback;
+    for (const id of known) if (!seen.has(id) && !st.hidden.includes(id)) st.hidden = [...st.hidden, id];
     for (const id of ids) if (!known.includes(id)) return fallback;
     return st;
   } catch {
