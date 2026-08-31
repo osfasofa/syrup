@@ -2699,7 +2699,7 @@ function paintStage(): void {
     stage.appendChild(strip);
     const names = [
       ...shown.map((id) => (id === 'session' ? sessionPageName() : (CARD_NAMES[id] ?? id))),
-      'link',
+      'links',
     ];
     pageNames = names;
     // The phone lands on the session: the chat is the front door (owner,

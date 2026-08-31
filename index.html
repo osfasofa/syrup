@@ -606,17 +606,6 @@
         <div class="row talkrow" id="talkrow">
           <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
         </div>
-        <div class="row linksrow">
-          <button id="links-toggle" title="every link this device knows — get back to one, or forget it">links</button>
-          <button id="link-new" title="leave this link where it is and start a fresh one">new link</button>
-        </div>
-        <div id="linksdesk" hidden>
-          <ol class="linkslist" id="linkslist"></ol>
-          <div class="row dangerrow">
-            <button id="burn" class="danger" title="every tape, plate, link and setting on this device — gone">burn everything here</button>
-            <span class="note" id="burn-note"></span>
-          </div>
-        </div>
         <div id="outbar">
           <span id="outbar-status"></span>
           <span class="note" id="feed-count"></span>
@@ -847,6 +836,17 @@
           <input id="whoami" type="text" placeholder="your name" maxlength="24" aria-label="what the link calls you" title="what the link calls you — shown to whoever holds it" />
           <button id="share" title="copy the session link">copy the link</button>
           <span id="link-status" class="note"></span>
+        </div>
+        <div class="row linksrow">
+          <button id="links-toggle" title="every link this device knows — get back to one, or forget it">links</button>
+          <button id="link-new" title="leave this link where it is and start a fresh one">new link</button>
+        </div>
+        <div id="linksdesk" hidden>
+          <ol class="linkslist" id="linkslist"></ol>
+          <div class="row dangerrow">
+            <button id="burn" class="danger" title="every tape, plate, link and setting on this device — gone">burn everything here</button>
+            <span class="note" id="burn-note"></span>
+          </div>
         </div>
         <p class="fine">a shared plate lives in a private store; the link is the only key to it. the relay sees sizes and timing, never sound.</p>
         two turntables and a cassette in your browser. tapes live on this device.
