@@ -534,6 +534,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     a bare slash, your spools (codes and aliases) after /go — and a tap takes one. Tab, on a
     keyboard, completes: the whole word when one fits, the longest common prefix when several
     do.
+54. **Doors have grades, and the grade is chosen out loud** (VISION phase 0; the loom's riff:
+    "every wind of a link is a small ceremony, never a default silently taken"). Sharing a
+    keyed link in chat now asks: with the key, or just the door — the sealed grade strips `k`
+    and the room stays ciphertext to whoever holds it. A sealed tunnel renders as a LOCKED
+    door (dashed, dim, 🔒) that answers a tap with words, never travel; /go on a keyless link
+    says so. The lock is the maze mechanic and the trust mechanic at once.
 
 ## 7. Open questions
 

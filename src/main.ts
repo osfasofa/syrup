@@ -1467,6 +1467,10 @@ feedEl.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const tun = t.closest('.tunnel');
   if (tun instanceof HTMLElement) {
+    if (tun.getAttribute('data-sealed')) {
+      tickerHelp('that door is locked — the key comes from a person');
+      return;
+    }
     const link = tun.getAttribute('data-link');
     if (link) {
       tickerHelp('through the tunnel…', '#cdbcd9');
@@ -2403,6 +2407,52 @@ function parseSpoolLink(text: string): { code: string; link: string } | null {
   }
 }
 
+/** Does a link carry the key, or only the door? */
+function linkHasKey(link: string): boolean {
+  return /[#&]k=/.test(link);
+}
+
+/** The sealed grade: the same door, the key withheld — whoever holds this
+ *  knows the room exists and where it rendezvous, and cannot open it. */
+function sealLink(link: string): string {
+  try {
+    const u = new URL(link);
+    const h = new URLSearchParams(u.hash.slice(1));
+    h.delete('k');
+    u.hash = h.toString() ? `#${h.toString()}` : '';
+    return u.toString();
+  } catch {
+    return link;
+  }
+}
+
+/** A share caught mid-air: the grade must be CHOSEN, never defaulted. */
+let pendingShare: { text: string; link: string; code: string } | null = null;
+function paintShareChoice(): void {
+  const ps = pendingShare;
+  if (!ps) return;
+  sayHints.hidden = false;
+  sayHints.textContent = '';
+  const mk = (label: string, make: () => string): void => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      const out = make();
+      pendingShare = null;
+      sayInput.value = '';
+      sayHints.hidden = true;
+      sayHints.textContent = '';
+      if (session) {
+        session.note(out);
+        renderFeed();
+      }
+    });
+    sayHints.appendChild(b);
+  };
+  mk(`⇒ ${ps.code} — with the key`, () => ps.text);
+  mk(`🔒 ${ps.code} — just the door`, () => ps.text.replace(ps.link, sealLink(ps.link)));
+}
+
 /** A note's body, with any spool link OBFUSCATED into a tunnel chip:
  *  "⇒ code", never the key-bearing URL (owner, 2026-08-31). */
 function noteBodyParts(text: string): (Node | string)[] {
@@ -2414,11 +2464,13 @@ function noteBodyParts(text: string): (Node | string)[] {
     if (i > last) out.push(text.slice(last, i));
     const lk = parseSpoolLink(m[0]);
     if (lk) {
+      const sealed = !linkHasKey(lk.link);
       const b = document.createElement('button');
-      b.className = 'chip tunnel';
-      b.textContent = `⇒ ${lk.code}`;
+      b.className = sealed ? 'chip tunnel locked' : 'chip tunnel';
+      b.textContent = sealed ? `🔒 ${lk.code}` : `⇒ ${lk.code}`;
       b.setAttribute('data-link', lk.link);
-      b.title = 'a tunnel — through to that room';
+      if (sealed) b.setAttribute('data-sealed', '1');
+      b.title = sealed ? 'a locked door — the key comes from a person' : 'a tunnel — through to that room';
       out.push(b);
     } else {
       out.push(m[0]);
@@ -2468,6 +2520,10 @@ function handleCommand(raw: string): void {
       const link = found.link;
       if (!link) {
         tickerHelp(`${found.code} has no link on this device`);
+        return;
+      }
+      if (!linkHasKey(link)) {
+        tickerHelp(`${found.code} is a locked door — you hold no key`);
         return;
       }
       tickerHelp(`through the tunnel — ${found.code}…`, '#cdbcd9');
@@ -2531,6 +2587,14 @@ function sayIt(): void {
     return;
   }
   if (!session) return;
+  // A keyed link among words is a SHARE, and the grade is a choice made
+  // out loud (VISION; the loom's riff): the key, or just the door.
+  if (lk && linkHasKey(lk.link)) {
+    pendingShare = { text, link: lk.link, code: lk.code };
+    paintShareChoice();
+    tickerHelp(`how much of ${lk.code} goes along? the key opens it; the door only shows it`, '#cdbcd9');
+    return;
+  }
   session.note(text);
   sayInput.value = '';
   renderFeed();
@@ -2577,6 +2641,7 @@ function completionsFor(text: string): Comp | null {
   return { items, full: (v) => `${cmd} ${v}`, partial: (v) => `${cmd} ${v}` };
 }
 function paintHints(): void {
+  if (pendingShare) return;
   const t = sayInput.value.trimStart();
   const first = t.split(/\s+/)[0]?.toLowerCase() ?? '';
   sayInput.classList.toggle('cmd', COMMANDS.includes(first));
@@ -2598,7 +2663,10 @@ function paintHints(): void {
     sayHints.appendChild(b);
   }
 }
-sayInput.addEventListener('input', paintHints);
+sayInput.addEventListener('input', () => {
+  pendingShare = null;
+  paintHints();
+});
 sayInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
   const comp = completionsFor(sayInput.value.trimStart());
