@@ -499,6 +499,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     out with "forgotten by <who>" and offers NO play — and text notes are trashable exactly
     like takes: your own, one tap, no ceremony. Amended same day: forgotten content does not
     linger crossed-out — three dots stand where it was ("… · forgotten by <who>").
+48. **A chat row wakes when touched** (owner, 2026-08-31). The trash hides until you tap its
+    row — the tap wakes the row (lit, trash showing), a tap anywhere else puts it back to
+    sleep. A looping row's tape is grabbable: hold and it follows the finger (the crawl
+    pauses), let go and it rolls on — so the marquee is frame-driven now, not a CSS animation,
+    and its place survives re-renders.
 
 ## 7. Open questions
 

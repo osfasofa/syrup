@@ -384,9 +384,12 @@
       .feed .chip { flex: 0 0 auto; }
       .feed .ftext { flex: 1 1 auto; min-width: 0; overflow: hidden; }
       .feed .ftrack { display: inline-flex; gap: 28px; }
-      .feed .ftext.loop { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); }
-      .feed .ftext.loop .ftrack { animation: feedloop var(--loopt, 9s) linear infinite; }
-      @keyframes feedloop { to { transform: translateX(calc(-1 * var(--loopw, 300px))); } }
+      .feed .ftext.loop { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); touch-action: pan-y; cursor: grab; }
+      .feed .ftext.loop:active { cursor: grabbing; }
+      /* a row wakes when tapped: only then does its trash show */
+      .feed .chip.trash { display: none; }
+      .feed li.active { background: #191221; border-radius: 6px; }
+      .feed li.active .chip.trash { display: inline-block; }
       .session-box .feed li.playing { background: #191221; border-radius: 6px; }
       #outbar { border-top: 1px solid var(--edge); padding: 0.25rem 0 0; }
       /* the global tickler: a thin tape at the foot of everything */

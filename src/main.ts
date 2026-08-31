@@ -1394,7 +1394,18 @@ function feedLine(li: HTMLElement, ...parts: (Node | string)[]): void {
   li.appendChild(wrap);
 }
 
+// The marquee is frame-driven so a finger can grab it: hold a looping
+// row and the tape follows your drag; let go and the crawl resumes.
+let feedLoops: { key: string; track: HTMLElement; w: number; off: number }[] = [];
+let feedGrab: { key: string; x: number; moved: number } | null = null;
+let feedMoved = 0;
+let feedLoopMs = 0;
+/** Which chat row is awake (its trash showing); survives re-renders. */
+let activeRowId: string | null = null;
+
 function loopOverflowing(root: HTMLElement): void {
+  const prev = new Map(feedLoops.map((l) => [l.key, l.off]));
+  feedLoops = [];
   for (const wrap of Array.from(root.querySelectorAll<HTMLElement>('.ftext'))) {
     const track = wrap.querySelector<HTMLElement>('.ftrack');
     const inner = track?.querySelector<HTMLElement>('.fscroll');
@@ -1405,11 +1416,71 @@ function loopOverflowing(root: HTMLElement): void {
       copy.setAttribute('aria-hidden', 'true');
       track.appendChild(copy);
       wrap.classList.add('loop');
-      track.style.setProperty('--loopw', `${String(w)}px`);
-      track.style.setProperty('--loopt', `${String(Math.max(6, Math.round(w / 40)))}s`);
+      const key = wrap.closest('li')?.getAttribute('data-fid') ?? '';
+      feedLoops.push({ key, track, w, off: prev.get(key) ?? 0 });
     }
   }
 }
+
+function feedLoopsFrame(nowMs: number): void {
+  const dtRaw = feedLoopMs === 0 ? 1 / 60 : (nowMs - feedLoopMs) / 1000;
+  const dt = Number.isFinite(dtRaw) ? Math.min(0.25, Math.max(0, dtRaw)) : 1 / 60;
+  feedLoopMs = nowMs;
+  for (const l of feedLoops) {
+    if (feedGrab?.key !== l.key) l.off += 36 * dt;
+    l.off = ((l.off % l.w) + l.w) % l.w;
+    l.track.style.transform = `translateX(${String(-l.off)}px)`;
+  }
+}
+
+feedEl.addEventListener('pointerdown', (e) => {
+  const t = e.target as HTMLElement;
+  const wrap = t.closest('.ftext.loop');
+  const li = t.closest('li');
+  const key = li instanceof HTMLElement ? (li.getAttribute('data-fid') ?? '') : '';
+  if (!(wrap instanceof HTMLElement) || !key) return;
+  feedGrab = { key, x: e.clientX, moved: 0 };
+  try {
+    wrap.setPointerCapture(e.pointerId);
+  } catch {
+    /* synthetic */
+  }
+});
+feedEl.addEventListener('pointermove', (e) => {
+  const gr = feedGrab;
+  if (!gr) return;
+  const l = feedLoops.find((x) => x.key === gr.key);
+  const dx = e.clientX - gr.x;
+  gr.x = e.clientX;
+  gr.moved += Math.abs(dx);
+  if (l) l.off -= dx;
+});
+const feedGrabEnd = (): void => {
+  feedMoved = feedGrab?.moved ?? 0;
+  feedGrab = null;
+};
+feedEl.addEventListener('pointerup', feedGrabEnd);
+feedEl.addEventListener('pointercancel', feedGrabEnd);
+feedEl.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (t.closest('button')) return;
+  if (feedMoved > 8) {
+    feedMoved = 0;
+    return;
+  }
+  const li = t.closest('#feed li');
+  if (!(li instanceof HTMLElement)) return;
+  const key = li.getAttribute('data-fid');
+  activeRowId = activeRowId === key ? null : key;
+  for (const row of feedEl.querySelectorAll('li')) row.classList.toggle('active', activeRowId !== null && row.getAttribute('data-fid') === activeRowId);
+});
+// A tap anywhere else puts the woken row back to sleep.
+document.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest?.('#feed li')) return;
+  if (activeRowId === null) return;
+  activeRowId = null;
+  for (const row of feedEl.querySelectorAll('li.active')) row.classList.remove('active');
+});
 
 function renderFeed(): void {
   if (!session) return;
@@ -1420,6 +1491,8 @@ function renderFeed(): void {
   feedCount.textContent = n ? `${String(n)} on the link` : 'nobody has said anything yet';
   for (const e of items) {
     const li = document.createElement('li');
+    li.setAttribute('data-fid', e.id);
+    if (activeRowId === e.id) li.classList.add('active');
     const d = e.data as { device?: string; who?: string; name?: string; sha256?: string } | undefined;
     const who = document.createElement('b');
     who.textContent = `${d?.who ?? d?.device ?? '?'}`;
@@ -1532,6 +1605,8 @@ function renderFeed(): void {
   }
   for (const pl of pending) {
     const li = document.createElement('li');
+    li.setAttribute('data-fid', `pv:${pl.sha256}`);
+    if (activeRowId === `pv:${pl.sha256}`) li.classList.add('active');
     const who = document.createElement('b');
     who.textContent = session.who;
     who.style.color = colorOf(session.device);
@@ -3590,6 +3665,7 @@ function frame(nowMs: number): void {
   paintStapeRow();
   sessionTickler.frame(nowMs);
   tapeTickler.frame(nowMs);
+  feedLoopsFrame(nowMs);
   gtickler.frame(nowMs);
   ttickler.frame(nowMs);
   spXf.frame(nowMs);
@@ -3660,6 +3736,7 @@ window.__syrup = {
     paintStapeRow();
     sessionTickler.frame(nowMs);
     tapeTickler.frame(nowMs);
+    feedLoopsFrame(nowMs);
     gtickler.frame(nowMs);
     ttickler.frame(nowMs);
     spXf.frame(nowMs);
