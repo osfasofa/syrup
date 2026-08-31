@@ -404,7 +404,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     track needed the same pinning: content-sized, it let the strip ignore the stage's height and
     the talk line and output bar fell off an iPhone's bottom. The phone page is a derived
     column now — header and error line take their rows, the stage gets the rest — no guessed
-    constants anywhere in its height.
+    constants anywhere in its height. And the output bar is a TICKER (owner, 2026-08-31):
+    everything it knows — the transport, the tape, the link count, the notices with their
+    coloured names, who is here — rolling by on a seamless loop that never stops. A finger
+    grabs it: drag, fling, let go, and it eases back to its constant crawl. Information as
+    tape, like everything else here.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

@@ -2766,6 +2766,115 @@ function goPage(i: number): void {
   paintPagehead();
 }
 
+// ------------------------------------------------------------------ the ticker
+//
+// The output bar is a ticker tape: everything the bar knows — the
+// transport, the tape, the link, the notices — rolling by on a loop that
+// never stops. A finger grabs it like a reel: drag, fling, let go, and it
+// eases back to its constant crawl.
+const tickerEl = el<HTMLCanvasElement>('ticker');
+const TICKER_BASE = 24; // px/s at 1x dpr
+let tickerPos = 0;
+let tickerVel = TICKER_BASE;
+let tickerGrab: { x: number; lastMs: number } | null = null;
+let tickerLastMs = 0;
+
+function tickerSegments(): { text: string; color: string }[] {
+  const segs: { text: string; color: string }[] = [];
+  const dim = '#8a7a96';
+  if (outbarStatusEl.textContent) segs.push({ text: outbarStatusEl.textContent, color: dim });
+  if (feedCount.textContent) segs.push({ text: feedCount.textContent, color: dim });
+  for (const n of Array.from(outbarNoteEl.childNodes)) {
+    const text = n.textContent ?? '';
+    if (!text) continue;
+    segs.push({ text, color: n instanceof HTMLElement && n.style.color ? n.style.color : '#e0a53d' });
+  }
+  if (session) {
+    segs.push({ text: 'you: ', color: dim });
+    segs.push({ text: session.who, color: colorOf(session.device) });
+    for (const pr of session.peers()) {
+      segs.push({ text: ' · here: ', color: dim });
+      segs.push({ text: pr.who, color: colorOf(pr.device) });
+    }
+  }
+  return segs;
+}
+
+function drawTicker(nowMs: number): void {
+  const c = tickerEl;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(c.clientWidth * dpr));
+  const h = Math.max(1, Math.round(c.clientHeight * dpr));
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+  const g = c.getContext('2d');
+  if (!g) return;
+  const dtRaw = tickerLastMs === 0 ? 1 / 60 : (nowMs - tickerLastMs) / 1000;
+  const dt = Number.isFinite(dtRaw) ? Math.min(0.25, Math.max(0, dtRaw)) : 1 / 60;
+  tickerLastMs = nowMs;
+  if (!tickerGrab) {
+    // the reel eases back to its crawl, whichever way it was flung
+    tickerVel += (TICKER_BASE * dpr - tickerVel) * (1 - Math.exp(-dt / 0.6));
+    tickerPos += tickerVel * dt;
+  }
+  g.clearRect(0, 0, w, h);
+  g.font = `${String(Math.round(h * 0.62))}px ui-monospace, Menlo, monospace`;
+  g.textBaseline = 'middle';
+  const segs = tickerSegments();
+  if (segs.length === 0) return;
+  const sep = '   ···   ';
+  const sepW = g.measureText(sep).width;
+  const widths = segs.map((sg) => g.measureText(sg.text).width);
+  const total = widths.reduce((a, b) => a + b, 0) + sepW;
+  if (total <= 0) return;
+  let start = -(((tickerPos % total) + total) % total);
+  const y = h / 2;
+  while (start < w) {
+    let x = start;
+    for (let i = 0; i < segs.length; i += 1) {
+      const sg = segs[i];
+      const sw = widths[i] ?? 0;
+      if (sg && x + sw > 0 && x < w) {
+        g.fillStyle = sg.color;
+        g.fillText(sg.text, x, y);
+      }
+      x += sw;
+    }
+    g.fillStyle = '#4a4152';
+    if (x + sepW > 0 && x < w) g.fillText(sep, x, y);
+    start += total;
+  }
+}
+
+{
+  tickerEl.addEventListener('pointerdown', (e) => {
+    tickerGrab = { x: e.clientX, lastMs: performance.now() };
+    tickerVel = 0;
+    try {
+      tickerEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic */
+    }
+  });
+  tickerEl.addEventListener('pointermove', (e) => {
+    if (!tickerGrab) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - tickerGrab.lastMs) / 1000;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dx = (e.clientX - tickerGrab.x) * dpr;
+    tickerPos -= dx; // drag right, tape rolls back
+    tickerVel = -dx / dt;
+    tickerGrab = { x: e.clientX, lastMs: now };
+  });
+  const off = (): void => {
+    tickerGrab = null; // the fling carries, then the crawl resumes
+  };
+  tickerEl.addEventListener('pointerup', off);
+  tickerEl.addEventListener('pointercancel', off);
+}
+
 /** The session page wears the spool's own name — "amber ember", not
  *  "session" — so the front door says WHICH room this is. */
 function sessionPageName(): string {
@@ -3008,6 +3117,7 @@ function frame(nowMs: number): void {
   player.frame();
   stape.frame();
   paintStapeRow();
+  drawTicker(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
     lastStapeDir = stape.dir;
@@ -3066,6 +3176,7 @@ window.__syrup = {
     cassette.frame(nowMs);
     stape.frame();
     drawStape();
+    drawTicker(nowMs);
   },
   stape: () => stape,
   stage: {
