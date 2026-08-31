@@ -446,7 +446,10 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     hidden on arrival; the phone keeps its footer links page). A saved layout that has never
     met a card hides it instead of voiding itself. Desk only — the phone's bar stays three
     tickers tall. The owner's word for these was "reels"; that word is REEL's, so ours is
-    spindles.
+    spindles. Amended same day: the tapes stack on a phone (the crossfader runs the whole
+    screen; landscape keeps one row), and each tape is also a CARD — summon it from the panels
+    spindle or the footer and drag it about the grid like anything else; its canvas leaves the
+    bar, fills whatever space the column gives it, and comes home when hidden.
 
 ## 7. Open questions
 

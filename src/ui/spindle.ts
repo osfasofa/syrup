@@ -132,7 +132,7 @@ export class Spindle {
       this.push(this.vel * dt);
     }
     g.clearRect(0, 0, w, h);
-    g.font = `${String(Math.round(h * 0.62))}px ui-monospace, Menlo, monospace`;
+    g.font = `${String(Math.round(Math.min(h * 0.62, 30 * dpr)))}px ui-monospace, Menlo, monospace`;
     g.textBaseline = 'middle';
     const y = h / 2;
     if (this.gauge) {

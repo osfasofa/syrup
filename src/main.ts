@@ -2725,7 +2725,7 @@ const bootAll = (async () => {
 // another — the zone it would land in is shown as you go. Off, nothing here
 // reacts to a hand.
 
-const CARD_IDS = ['deck-a', 'cassette', 'crate', 'session', 'listener', 'xfade', 'links', 'deck-b'];
+const CARD_IDS = ['deck-a', 'cassette', 'crate', 'session', 'listener', 'xfade', 'links', 'tape-xfade', 'tape-links', 'tape-panels', 'deck-b'];
 let arranging = false;
 const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
 const stage = el('stage');
@@ -2739,6 +2739,9 @@ const CARD_NAMES: Record<string, string> = {
   listener: 'listener',
   xfade: 'crossfader',
   links: 'links',
+  'tape-xfade': 'fader tape',
+  'tape-links': 'links tape',
+  'tape-panels': 'panels tape',
 };
 
 const narrowQuery = matchMedia('(max-width: 61.99rem)');
@@ -2752,7 +2755,9 @@ const footer = document.querySelector<HTMLElement>('main > footer') ?? document.
 
 function paintStage(): void {
   // On a phone the links keep their footer page; the links card is a desk thing.
-  const shown = leaves(layout.tree).filter((id) => !layout.hidden.includes(id) && !(narrow.matches && id === 'links'));
+  const shown = leaves(layout.tree).filter(
+    (id) => !layout.hidden.includes(id) && !(narrow.matches && (id === 'links' || id.startsWith('tape-'))),
+  );
   // Hidden cards leave the tree; a tree with nothing in it shows nothing.
   let tree = layout.tree;
   for (const id of layout.hidden) {
@@ -2794,6 +2799,7 @@ function paintStage(): void {
   }
   paintPagehead();
   seatLinksDesk(shown.includes('links') && !narrow.matches);
+  seatTapes(shown);
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
     if (layout.hidden.includes(id)) card.remove();
@@ -2877,9 +2883,37 @@ function seatLinksDesk(inCard: boolean): void {
   }
 }
 
+// The tapes can leave the bar for the grid: a seated tape's canvas is
+// ADOPTED into its card and fills the space the column gives it; hidden
+// again, it returns to the bar in canonical order.
+const spindleBarEl = el('spindles');
+const TAPE_CANVASES: [string, HTMLCanvasElement][] = [
+  ['tape-xfade', el<HTMLCanvasElement>('xfspindle')],
+  ['tape-links', el<HTMLCanvasElement>('linkspindle')],
+  ['tape-panels', el<HTMLCanvasElement>('panelspindle')],
+];
+function seatTapes(shown: string[]): void {
+  for (const [id, cv] of TAPE_CANVASES) {
+    const slot = cards.get(id)?.querySelector<HTMLElement>('.tapeslot');
+    if (!narrow.matches && shown.includes(id)) {
+      if (slot && cv.parentElement !== slot) slot.appendChild(cv);
+    } else if (cv.parentElement !== spindleBarEl) {
+      spindleBarEl.appendChild(cv);
+    }
+  }
+  // Canonical order among whatever stayed on the bar.
+  for (const [, cv] of TAPE_CANVASES) if (cv.parentElement === spindleBarEl) spindleBarEl.appendChild(cv);
+}
+
 function goToCard(id: string): void {
   if (narrow.matches) {
-    const shown = leaves(layout.tree).filter((cid) => !layout.hidden.includes(cid));
+    // The links live on the footer page here, and the page list never
+    // carries a links card — mirror paintStage's roster exactly.
+    if (id === 'links') {
+      goPage(pageNames.length - 1);
+      return;
+    }
+    const shown = leaves(layout.tree).filter((cid) => !layout.hidden.includes(cid) && cid !== 'links');
     const i = shown.indexOf(id);
     if (i >= 0) goPage(i);
     return;
