@@ -20,6 +20,7 @@ import { hasMarks, loadMarks, saveMarks, type LoopMarks } from './plates/tape-ma
 import { MemoRecorder, memoToWav } from './spool/memo';
 import { SessionTape } from './spool/stape';
 import { clearIntent, intents, markIntent } from './share/intent';
+import { colorOf } from './ui/who';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './plates/store';
@@ -1322,6 +1323,7 @@ function renderFeed(): void {
     const d = e.data as { device?: string; who?: string; name?: string; sha256?: string } | undefined;
     const who = document.createElement('b');
     who.textContent = `${d?.who ?? d?.device ?? '?'}`;
+    who.style.color = colorOf(d?.device ?? '?');
     li.appendChild(who);
     const dd = e.data as { voice?: boolean; frames?: number; rate?: number } | undefined;
     const gone = e.kind === 'note' ? null : Session.goneOf(e);
@@ -1377,6 +1379,7 @@ function renderFeed(): void {
     const li = document.createElement('li');
     const who = document.createElement('b');
     who.textContent = session.who;
+    who.style.color = colorOf(session.device);
     const name = document.createElement('span');
     name.className = 'faint';
     name.textContent = pl.voice ? `voice · ${fmtTime(pl.frames, pl.rate)}` : pl.name;
@@ -1511,7 +1514,10 @@ function renderHands(): void {
     const key = ui.loadedKey;
     const hand = key?.startsWith('p:') ? peers.find((pr) => pr.editing === key.slice(2)) : undefined;
     span.hidden = !hand;
-    if (hand) span.textContent = `✋ ${hand.who} is on this tape`;
+    if (hand) {
+      span.textContent = `✋ ${hand.who} is on this tape`;
+      span.style.color = colorOf(hand.device);
+    }
   }
 }
 
@@ -1626,6 +1632,7 @@ function rebuildStape(): void {
           sha: d.sha256 ?? null,
           name: d.name,
           who: d.who ?? d.device,
+          device: d.device,
           voice: d.voice === true,
           secs: d.frames > 0 && d.rate > 0 ? d.frames / d.rate : 0,
           mine: d.device === session?.device,
@@ -1640,6 +1647,7 @@ function rebuildStape(): void {
             sha: pl.sha256,
             name: pl.name,
             who: session?.who ?? 'here',
+            device: session?.device ?? 'here',
             voice: pl.voice === true,
             secs: pl.frames > 0 && pl.rate > 0 ? pl.frames / pl.rate : 0,
             mine: true,
@@ -1680,8 +1688,10 @@ function drawStape(): void {
   for (const clip of stape.clips) {
     const x0 = xOf(clip.at);
     const x1 = xOf(clip.at + clip.secs);
-    g.fillStyle = clip.mine ? 'rgba(160, 90, 214, 0.45)' : 'rgba(91, 209, 255, 0.4)';
+    g.globalAlpha = 0.55;
+    g.fillStyle = colorOf(clip.device);
     g.fillRect(x0 + 1, h * 0.14, Math.max(1, x1 - x0 - 2), h * 0.72);
+    g.globalAlpha = 1;
     if (clip.voice) {
       g.fillStyle = 'rgba(224, 165, 61, 0.9)';
       g.fillRect(x0 + 1, h * 0.14, Math.max(1, x1 - x0 - 2), Math.max(1, h * 0.06));
@@ -1855,15 +1865,28 @@ function renderLink(): void {
   }
   const here = session.peers();
   const takes = session.incoming().length;
-  linkStatus.textContent = [
-    `you: ${session.who}`,
-    session.status,
-    here.length ? `here now: ${here.map((p) => p.who).join(', ')}` : null,
-    takes ? `${String(takes)} from friends` : null,
-    pipeline.busy ? 'sending…' : null,
-  ]
-    .filter((x) => x !== null)
-    .join(' · ');
+  linkStatus.textContent = '';
+  const add = (text: string, color?: string): void => {
+    const sp = document.createElement('span');
+    sp.textContent = text;
+    if (color) {
+      sp.style.color = color;
+      sp.style.fontWeight = '700';
+    }
+    linkStatus.appendChild(sp);
+  };
+  add('you: ');
+  add(session.who, colorOf(session.device));
+  add(` · ${session.status}`);
+  if (here.length) {
+    add(' · here now: ');
+    here.forEach((pr, i) => {
+      if (i) add(', ');
+      add(pr.who, colorOf(pr.device));
+    });
+  }
+  if (takes) add(` · ${String(takes)} from friends`);
+  if (pipeline.busy) add(' · sending…');
 }
 
 const whoami = el<HTMLInputElement>('whoami');
@@ -2047,7 +2070,13 @@ function renderHistory(items: CrateItem[]): void {
     const key = crateKey(it);
     li.classList.toggle('on', chosen !== null && crateKey(chosen) === key);
     const dot = document.createElement('i');
-    dot.className = `dot ${it.kind === 'record' ? 'record' : it.kind === 'ghost' || (it.kind === 'plate' && it.plate.source === 'link') ? 'link' : 'mine'}`;
+    dot.className = 'dot';
+    dot.style.background =
+      it.kind === 'record'
+        ? '#4a4152'
+        : it.kind === 'ghost'
+          ? colorOf(it.incoming.data.device)
+          : colorOf(it.plate.source === 'mine' ? (session?.device ?? it.plate.device) : it.plate.device);
     const name = document.createElement('span');
     name.className = 'hname';
     name.textContent =
@@ -2056,7 +2085,7 @@ function renderHistory(items: CrateItem[]): void {
     when.className = 'hwhen';
     when.textContent =
       it.kind === 'plate'
-        ? `${it.plate.voice ? 'voice · ' : ''}${it.plate.source === 'mine' ? 'cut here' : `from ${it.plate.device}`}`
+        ? `${it.plate.voice ? 'voice · ' : ''}${it.plate.source === 'mine' ? 'cut here' : `from ${it.plate.who ?? it.plate.device}`}`
         : it.kind === 'ghost'
           ? 'on its way'
           : 'record';
@@ -2096,7 +2125,7 @@ function renderCrate(): void {
         return {
           value: it,
           name: p.name,
-          details: `${p.source === 'mine' ? 'cut here' : `from ${p.device}`} · ${fmtTime(p.frames, p.rate)} · ${String(p.origin)}${share ? ` · ${share}` : ''}${onDeck ? ` · on deck ${onDeck}` : ''}`,
+          details: `${p.source === 'mine' ? 'cut here' : `from ${p.who ?? p.device}`} · ${fmtTime(p.frames, p.rate)} · ${String(p.origin)}${share ? ` · ${share}` : ''}${onDeck ? ` · on deck ${onDeck}` : ''}`,
           verbs: [
             ...puts,
             {

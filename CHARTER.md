@@ -290,7 +290,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     per browser); the name rides on takes, notes and cut plates in place of the hex id, and
     presence rides the spool's awareness — ephemeral by the SDK's design (a quiet writer expires
     in ~30 s, never persisted), encrypted like the rest of the link. No accounts: a name is
-    self-declared, per browser, and only as trustworthy as the person holding the link.
+    self-declared, per browser, and only as trustworthy as the person holding the link. Each
+    person wears one colour (owner, 2026-08-31): the device id hashes to a hue, so every browser
+    paints the same person the same colour with nothing to sync — on feed names, the presence
+    line, the timeline's blocks, the crate's dots and the hands note. Colours key on the id, so
+    a rename keeps its colour.
 35. **The tape travels with the plate** (owner, 2026-08-30). A plate that goes out on the link
     carries its four kept loops (frames from its start), and a cut carries the marks that fit
     inside its region, re-based. An arriving plate brings the sender's tape — unless this device

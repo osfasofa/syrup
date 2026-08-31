@@ -16,6 +16,8 @@ export interface STapeClip {
   sha: string | null;
   name: string;
   who: string;
+  /** The cutter's device id — colours key on this. */
+  device: string;
   voice: boolean;
   /** Seconds, from the take's declared frames/rate. */
   secs: number;

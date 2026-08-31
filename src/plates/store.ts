@@ -15,8 +15,10 @@ export interface Plate {
   /** rpm the plate was cut at: 33 or 45. */
   origin: number;
   source: PlateSource;
-  /** Which device cut it. */
+  /** Which device cut it (the id — colours key on this). */
   device: string;
+  /** What that device called itself, for display. */
+  who?: string;
   frames: number;
   rate: number;
   bytes: number;
