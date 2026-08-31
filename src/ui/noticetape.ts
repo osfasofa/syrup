@@ -8,14 +8,17 @@ interface Run {
   color: string;
   x: number;
   w: number;
-  fast: boolean;
 }
 
 const GAP_F = 0.35;
+/** The fast-forward: how hard the tape lurches when a new word splices in. */
+const FF = 4;
 
 export class NoticeTape {
   private runs: Run[] = [];
   private current: { text: string; color: string } | null = null;
+  private boost = 1;
+  private pendingSplice = false;
   private lastMs = 0;
   private lastTap: { x: number; ms: number } | null = null;
   /** Double-tap: show the tape's history. */
@@ -38,11 +41,14 @@ export class NoticeTape {
     });
   }
 
-  /** The new word: old runs fast-forward off and are not seen again. */
+  /** The new word SPLICES in at the standard gap behind whatever rides
+   *  the tape; the whole tape fast-forwards — the old word rushes off,
+   *  the new rushes in at the same speed — then slows to the crawl. */
   say(text: string, color = '#e0a53d'): void {
     if (this.current?.text === text) return;
     this.current = { text, color };
-    for (const r of this.runs) r.fast = true;
+    this.boost = FF;
+    this.pendingSplice = true;
   }
 
   get text(): string {
@@ -71,17 +77,25 @@ export class NoticeTape {
     g.clearRect(0, 0, w, h);
     g.font = `${String(Math.round(Math.min(h * 0.62, 30 * dpr)))}px ui-monospace, Menlo, monospace`;
     g.textBaseline = 'middle';
-    const v = this.speed * dpr;
-    for (const r of this.runs) r.x -= v * (r.fast ? 4 : 1) * dt;
+    // One tape, one velocity: the splice's boost eases back to the crawl.
+    this.boost += (1 - this.boost) * (1 - Math.exp(-dt / 0.45));
+    if (this.boost < 1.02) this.boost = 1;
+    const v = this.speed * dpr * this.boost;
+    for (const r of this.runs) r.x -= v * dt;
     this.runs = this.runs.filter((r) => r.x + r.w > 0);
     const cur = this.current;
-    // The new word waits at the wings until every old run has left — two
-    // messages never share the tape.
-    if (cur && !this.runs.some((r) => r.fast)) {
-      const live = this.runs.filter((r) => !r.fast && r.text === cur.text);
+    if (cur && this.pendingSplice) {
+      // Right behind the last thing on tape, at the standard gap — even if
+      // that is beyond the wing: it rides in on the fast-forward.
+      this.pendingSplice = false;
+      const rEdge = this.runs.length > 0 ? Math.max(...this.runs.map((r) => r.x + r.w)) : -Infinity;
+      const x = Math.max(w, rEdge + w * GAP_F);
+      this.runs.push({ text: cur.text, color: cur.color, x, w: g.measureText(cur.text).width });
+    } else if (cur) {
+      const live = this.runs.filter((r) => r.text === cur.text);
       const lastRight = live.length > 0 ? Math.max(...live.map((r) => r.x + r.w)) : -Infinity;
       if (lastRight < w - w * GAP_F) {
-        this.runs.push({ text: cur.text, color: cur.color, x: w, w: g.measureText(cur.text).width, fast: false });
+        this.runs.push({ text: cur.text, color: cur.color, x: w, w: g.measureText(cur.text).width });
       }
     }
     const y = h / 2;

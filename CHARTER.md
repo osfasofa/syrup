@@ -573,6 +573,10 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     taker's satchel, and every sealed door to that room OPENS on sight, because tunnelChip now
     checks the ring before drawing the lock. Taking does not consume: each solver gets the
     key; the dropper can cross it out like anything else.
+60. **The tape splices** (owner, 2026-08-31, amending the notice tape's manners). A new word
+    no longer waits at the wings: it splices in at the standard gap right behind whatever
+    rides the tape, and the WHOLE tape fast-forwards — the old word rushes off, the new rushes
+    in at the same speed — then eases back down to the crawl. One tape, one velocity.
 
 ## 7. Open questions
 
