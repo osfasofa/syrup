@@ -1600,10 +1600,13 @@ const stape = new SessionTape(
 
 function rebuildStape(): void {
   if (!session) return;
+  // Voice only (owner, 2026-08-31): the timeline is the conversation's
+  // tape — spoken takes in order. Cuts and plates stay in the feed and
+  // the crate; they do not ride here.
   stape.rebuild(
     session
       .feed()
-      .filter((e) => e.kind === 'take' && !Session.goneOf(e))
+      .filter((e) => e.kind === 'take' && !Session.goneOf(e) && (e.data as unknown as TakeData).voice === true)
       .map((e) => {
         const d = e.data as unknown as TakeData;
         return {
@@ -1619,6 +1622,7 @@ function rebuildStape(): void {
       .filter((c) => c.secs > 0)
       .concat(
         pendingPlates()
+          .filter((pl) => pl.voice === true)
           .map((pl) => ({
             id: `pv:${pl.sha256}`,
             sha: pl.sha256,
@@ -1641,8 +1645,8 @@ function paintStapeRow(): void {
   el('stape-counter').textContent = fmtTime(Math.round(stape.head * 48000), 48000);
   el('stape-status').textContent =
     stape.total > 0
-      ? `${stape.dir > 0 ? 'playing ▸' : stape.dir < 0 ? 'playing ◂' : 'stopped'} · ${String(stape.clips.length)} take${stape.clips.length === 1 ? '' : 's'} · ${fmtTime(Math.round(stape.total * 48000), 48000)} of tape`
-      : 'nothing on the tape yet — takes land here as they are sent';
+      ? `${stape.dir > 0 ? 'playing ▸' : stape.dir < 0 ? 'playing ◂' : 'stopped'} · ${String(stape.clips.length)} voice take${stape.clips.length === 1 ? '' : 's'} · ${fmtTime(Math.round(stape.total * 48000), 48000)} of tape`
+      : 'nothing on the tape yet — voice lands here as it is sent';
   el('stape-note').textContent =
     stape.total > 0 && clip ? `under the head: ${clip.voice ? 'voice · ' : ''}${clip.who}` : '';
 }

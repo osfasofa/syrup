@@ -340,8 +340,9 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
 38f. **The session's timeline** (owner, 2026-08-31). Every take on the link, laid end to end in
     the order it was wound — a tape of REFERENCES, in memory, never a tape file: the clips are
     plates this device already holds (or their previews, or their declared length as silence
-    while the bytes travel). Only what rode the link lives on it — synced audio is the sole
-    resident, by the owner's word — and what was forgotten is off it. Derived from the same
+    while the bytes travel). Only VOICE that rode the link lives on it (owner, 2026-08-31): the
+    timeline is the conversation's tape, spoken takes in order; cuts and plates stay in the feed
+    and the crate. What was forgotten is off it. Derived from the same
     entries on every device, so it is synced by construction, saved with the project because the
     spool IS the project. The transport is small on purpose: play forward, play backward, stop,
     and a hand that drags the head, silent — this tape has no varispeed; the decks are for that.
