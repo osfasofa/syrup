@@ -74,7 +74,11 @@
         /* The phone page is a fixed-height column: the header and the error
            line take their rows, the stage gets the REST — no guessed
            constants, so nothing falls off the bottom of an iPhone. */
-        body.paged main { width: 100vw; height: 100dvh; min-height: 100dvh; box-sizing: border-box; padding: 0.4rem 0.4rem calc(var(--ticklerbar-h, 2.8rem) + 0.4rem); display: flex; flex-direction: column; gap: 0.3rem; overflow: hidden; }
+        /* On a phone the bar is NOT a floating footer: the body is a column
+           of main + bar, the tickers own their rows, nothing slides behind. */
+        body.paged { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+        body.paged main { width: 100vw; flex: 1 1 auto; min-height: 0; height: auto; box-sizing: border-box; padding: 0.4rem; display: flex; flex-direction: column; gap: 0.3rem; overflow: hidden; }
+        body.paged #ticklerbar { position: static; flex: 0 0 auto; }
         body.paged main > * { flex: 0 0 auto; min-width: 0; }
         body.paged #err { min-height: 0; }
         body.paged main > header { display: none; }
