@@ -1373,6 +1373,22 @@ function renderFeed(): void {
         });
       });
       li.appendChild(chip);
+      // Yours to take back: winds the forget (struck everywhere) and drops
+      // the local plate — unless a deck is playing it, then the audio stays.
+      if (!gone && d?.device === session.device && d.sha256) {
+        const sha = d.sha256;
+        const trash = document.createElement('button');
+        trash.className = 'chip trash';
+        trash.textContent = 'trash';
+        trash.addEventListener('click', () => {
+          session?.windGone(e);
+          const onDeck = uiA.loadedKey === `p:${sha}` || uiB.loadedKey === `p:${sha}`;
+          if (!onDeck) void deletePlate(sha).then(() => crate.refresh());
+          renderFeed();
+          rebuildStape();
+        });
+        li.appendChild(trash);
+      }
     }
     feedEl.appendChild(li);
   }
@@ -1414,7 +1430,18 @@ function renderFeed(): void {
     const state = document.createElement('span');
     state.className = 'faint';
     state.textContent = ` · ${shareLabel(pl.sha256) || 'sending…'}`;
-    li.append(chip, state);
+    const trash = document.createElement('button');
+    trash.className = 'chip trash';
+    trash.textContent = 'trash';
+    trash.addEventListener('click', () => {
+      const code = session?.spool.code;
+      if (code) clearIntent(code, pl.sha256);
+      const onDeck = uiA.loadedKey === `p:${pl.sha256}` || uiB.loadedKey === `p:${pl.sha256}`;
+      if (!onDeck) void deletePlate(pl.sha256).then(() => crate.refresh());
+      renderFeed();
+      rebuildStape();
+    });
+    li.append(chip, state, trash);
     feedEl.appendChild(li);
   }
   feedEl.scrollTop = feedEl.scrollHeight;
@@ -2511,6 +2538,7 @@ const narrowQuery = matchMedia('(max-width: 61.99rem)');
 let forcePaged: boolean | null = null;
 const narrow = { get matches(): boolean { return forcePaged ?? narrowQuery.matches; } };
 let page = 0;
+let landedOnSession = false;
 const main = document.querySelector<HTMLElement>('main') ?? document.body;
 const footer = document.querySelector<HTMLElement>('main > footer') ?? document.createElement('footer');
 
@@ -2540,6 +2568,13 @@ function paintStage(): void {
     bar.textContent = '';
     const names = [...shown.map((id) => CARD_NAMES[id] ?? id), 'link'];
     pageNames = names;
+    // The phone lands on the session: the chat is the front door (owner,
+    // 2026-08-31). Once — after that, the page is wherever you left it.
+    if (!landedOnSession) {
+      landedOnSession = true;
+      const si = shown.indexOf('session');
+      if (si >= 0) page = si;
+    }
     page = Math.min(page, names.length - 1);
     names.forEach((name, i) => {
       const b = document.createElement('button');

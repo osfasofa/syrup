@@ -370,6 +370,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     whole bench: every tape, plate, link and setting on this device — the OPFS trees, the
     IndexedDB databases, the syrup keys — then boots clean. Nothing reaches past this device:
     a burn is housekeeping, never a recall.
+38h. **The chat is the front door** (owner, 2026-08-31). On a phone the pages land on the
+    session — once; after that the page is wherever you left it. A voice entry of YOURS wears a
+    trash beside its play: it winds the forget (struck everywhere, as ever) and drops the local
+    plate unless a deck is playing it; an unsent one just goes, intent and all. And the page
+    installs to a home screen (a web manifest, standalone display, its own icons): installed,
+    it takes the whole screen with no browser chrome — the nearest a web page gets to being an
+    app, honestly labelled as exactly that.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still
