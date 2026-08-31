@@ -71,15 +71,23 @@
       /* body.paged is only set at phone width (main.ts), so no media guard here. */
         /* A page is the whole screen: no title, the full width, the card
            filling the height above the bar and scrolling inside itself. */
-        body.paged main { width: 100vw; min-height: 100dvh; box-sizing: border-box; padding: 0.4rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom)); gap: 0.3rem; }
+        /* The phone page is a fixed-height column: the header and the error
+           line take their rows, the stage gets the REST — no guessed
+           constants, so nothing falls off the bottom of an iPhone. */
+        body.paged main { width: 100vw; height: 100dvh; min-height: 100dvh; box-sizing: border-box; padding: 0.4rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.3rem; overflow: hidden; }
+        body.paged main > * { flex: 0 0 auto; min-width: 0; }
+        body.paged #err { min-height: 0; }
         body.paged main > header { display: none; }
-        body.paged #stage { overflow: hidden; }
+        /* the ROW track needs the same pinning as the column: an implicit
+           row is content-sized and lets the strip ignore the stage height */
+        body.paged #stage { overflow: hidden; flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+        body.paged #stage .pages { height: 100%; }
         body.paged #stage .pages { display: flex; width: 100%; transition: transform 0.22s ease-out; }
         body.paged #stage .pages > .card,
         body.paged #stage .pages > footer { flex: 0 0 100%; width: 100%; box-sizing: border-box; }
         body.paged #stage .pages > .card > * { min-width: 0; max-width: 100%; }
-        body.paged #stage .pages > .card { min-width: 0; align-content: start; max-height: calc(100dvh - 3.6rem - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
-        body.paged #stage .pages > footer { padding: 1rem 0.6rem; }
+        body.paged #stage .pages > .card { min-width: 0; align-content: start; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+        body.paged #stage .pages > footer { padding: 1rem 0.6rem; max-height: 100%; overflow-y: auto; box-sizing: border-box; }
         /* A disc is square, so a landscape phone caps it by its height. */
         body.paged .disc { width: 100%; max-width: min(28rem, calc(100dvh - 15rem)); margin: 0 auto; }
         /* where you are, at the top — the bottom bar is a long reach on a narrow screen */
@@ -353,7 +361,7 @@
       .session-box { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
       .session-box > * { min-width: 0; }
       body.paged .session-box > header { display: none; }
-      body.paged #stage .pages > .session-box { height: calc(100dvh - 3.6rem - env(safe-area-inset-bottom)); display: flex; }
+      body.paged #stage .pages > .session-box { height: 100%; display: flex; }
       .session-box .feed { flex: 1 1 auto; min-height: 6rem; max-height: 22rem; }
       body.paged .session-box .feed { max-height: none; }
       #talk { width: 100%; min-height: 44px; }

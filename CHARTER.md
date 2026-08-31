@@ -400,7 +400,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     given name, renameable from the chat, can layer on later — the spools stash already keeps
     labels.) And the stage's grid track is pinned minmax(0,1fr): an implicit column is
     max-content sized, so one wide child laid every page out wider than the screen — the owner's
-    "headers and footers do not shrink" — with everything riding off the right edge.
+    "headers and footers do not shrink" — with everything riding off the right edge. The ROW
+    track needed the same pinning: content-sized, it let the strip ignore the stage's height and
+    the talk line and output bar fell off an iPhone's bottom. The phone page is a derived
+    column now — header and error line take their rows, the stage gets the rest — no guessed
+    constants anywhere in its height.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still
