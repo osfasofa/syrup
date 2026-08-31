@@ -1516,7 +1516,7 @@ function renderFeed(): void {
     li.appendChild(who);
     const dd = e.data as { voice?: boolean; frames?: number; rate?: number } | undefined;
     const gone = Session.goneOf(e);
-    if (e.kind === 'note') {
+    if (e.kind === 'note' || e.kind === 'spool') {
       const body = document.createElement('span');
       if (gone) body.className = 'faint';
       // A forgotten message is GONE: three dots stand where it was.
@@ -1526,6 +1526,12 @@ function renderFeed(): void {
         g.className = 'faint';
         g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
         feedLine(li, body, g);
+      } else if (e.kind === 'spool') {
+        const dd2 = e.data as { link?: string } | undefined;
+        const parts: (Node | string)[] = e.body ? [`${e.body} `] : [];
+        const lk2 = dd2?.link ? parseSpoolLink(dd2.link) : null;
+        if (lk2) parts.push(tunnelChip(lk2));
+        feedLine(li, ...parts);
       } else {
         feedLine(li, ...noteBodyParts(e.body));
       }
@@ -2433,24 +2439,36 @@ function paintShareChoice(): void {
   if (!ps) return;
   sayHints.hidden = false;
   sayHints.textContent = '';
-  const mk = (label: string, make: () => string): void => {
+  const words = ps.text.replace(ps.link, '').replace(/\s+/g, ' ').trim();
+  const mk = (label: string, link: string): void => {
     const b = document.createElement('button');
     b.textContent = label;
     b.addEventListener('click', () => {
-      const out = make();
       pendingShare = null;
       sayInput.value = '';
       sayHints.hidden = true;
       sayHints.textContent = '';
       if (session) {
-        session.note(out);
+        session.windSpool(words, link);
         renderFeed();
       }
     });
     sayHints.appendChild(b);
   };
-  mk(`⇒ ${ps.code} — with the key`, () => ps.text);
-  mk(`🔒 ${ps.code} — just the door`, () => ps.text.replace(ps.link, sealLink(ps.link)));
+  mk(`⇒ ${ps.code} — with the key`, ps.link);
+  mk(`🔒 ${ps.code} — just the door`, sealLink(ps.link));
+}
+
+/** One door, drawn: the chip wears its grade. */
+function tunnelChip(lk: { code: string; link: string }): HTMLButtonElement {
+  const sealed = !linkHasKey(lk.link);
+  const b = document.createElement('button');
+  b.className = sealed ? 'chip tunnel locked' : 'chip tunnel';
+  b.textContent = sealed ? `🔒 ${lk.code}` : `⇒ ${lk.code}`;
+  b.setAttribute('data-link', lk.link);
+  if (sealed) b.setAttribute('data-sealed', '1');
+  b.title = sealed ? 'a locked door — the key comes from a person' : 'a tunnel — through to that room';
+  return b;
 }
 
 /** A note's body, with any spool link OBFUSCATED into a tunnel chip:
@@ -2464,14 +2482,7 @@ function noteBodyParts(text: string): (Node | string)[] {
     if (i > last) out.push(text.slice(last, i));
     const lk = parseSpoolLink(m[0]);
     if (lk) {
-      const sealed = !linkHasKey(lk.link);
-      const b = document.createElement('button');
-      b.className = sealed ? 'chip tunnel locked' : 'chip tunnel';
-      b.textContent = sealed ? `🔒 ${lk.code}` : `⇒ ${lk.code}`;
-      b.setAttribute('data-link', lk.link);
-      if (sealed) b.setAttribute('data-sealed', '1');
-      b.title = sealed ? 'a locked door — the key comes from a person' : 'a tunnel — through to that room';
-      out.push(b);
+      out.push(tunnelChip(lk));
     } else {
       out.push(m[0]);
     }

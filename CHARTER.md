@@ -540,6 +540,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     and the room stays ciphertext to whoever holds it. A sealed tunnel renders as a LOCKED
     door (dashed, dim, 🔒) that answers a tap with words, never travel; /go on a keyless link
     says so. The lock is the maze mechanic and the trust mechanic at once.
+55. **Doors are entries now** (VISION phase 1). A shared link winds as the loom's kind:'spool'
+    — the words around it become the petname body, the link (at its chosen grade) rides
+    data.link, and `role` waits for /branch. The feed draws it as a labeled door; legacy
+    URLs inside notes still render as tunnels; forgetting one is the note idiom (dots).
+    Old clients that filter kinds simply do not see doors — acceptable while basic rolls.
 
 ## 7. Open questions
 

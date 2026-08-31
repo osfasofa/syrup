@@ -46,6 +46,8 @@ export const KIND_TEMPO = 'tempo';
 export const KIND_GONE = 'take:gone';
 export const KIND_MARKS = 'marks';
 export const KIND_RENAME = 'rename';
+/** The loom's spools-of-spools convention: a spool wound onto a spool. */
+export const KIND_SPOOL = 'spool';
 
 export interface MarksData {
   device: string;
@@ -189,6 +191,13 @@ export class Session {
     this.spool.wind({ kind: KIND_NOTE, body, data: { device: this.device, who: this.who } });
   }
 
+  /** Wind another spool into this one — a door in the room (VISION phase 1).
+   *  `body` is the petname; the link travels at whatever grade it carries;
+   *  `role` is the loom's small open vocabulary (home, next, prev, offshoot). */
+  windSpool(body: string, link: string, role?: string): void {
+    this.spool.wind({ kind: KIND_SPOOL, body, data: { device: this.device, who: this.who, link, ...(role ? { role } : {}) } });
+  }
+
   /** Say what tempo this page runs at; the other side chooses to match. */
   windTempo(bpm: number): void {
     this.spool.wind({ kind: KIND_TEMPO, data: { device: this.device, who: this.who, bpm } as unknown as Record<string, unknown> });
@@ -215,7 +224,7 @@ export class Session {
 
   /** The back-and-forth: every note and take on the link, oldest first. */
   feed(): Entry[] {
-    return this.spool.entries.filter((e) => e.kind === KIND_TAKE || e.kind === KIND_NOTE);
+    return this.spool.entries.filter((e) => e.kind === KIND_TAKE || e.kind === KIND_NOTE || e.kind === KIND_SPOOL);
   }
 
   /** Takes wound by other devices, newest last. */
