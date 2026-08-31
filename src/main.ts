@@ -12,12 +12,13 @@ import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
 import { Cassette } from './cassette/cassette';
 import { clampBpm, TempoStore } from './tempo/tempo';
-import { Session, deviceName, setDeviceName, type MarksData } from './spool/session';
+import { Session, deviceName, setDeviceName, type MarksData, type TakeData } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
 import { hasMarks, loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
 import { MemoRecorder, memoToWav } from './spool/memo';
+import { SessionTape } from './spool/stape';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './plates/store';
@@ -1525,6 +1526,119 @@ function receiveMarks(): void {
   });
 }
 
+// The session's timeline: every take on the link end to end — a tape of
+// references, in memory, derived from the same entries on every device, so
+// it is synced by construction. Only what rode the link lives on it; what
+// was forgotten is off it. Play it either way; drag the head (silent).
+const stapeEl = el<HTMLCanvasElement>('stape');
+const stape = new SessionTape(
+  ctx,
+  {
+    audioOf: async (sha) => {
+      const b = await plateAudio(sha);
+      if (b) return ctx.decodeAudioData(await b.arrayBuffer());
+      const row = incoming.list().find((r) => r.plateSha === sha);
+      return row?.previewBuffer ?? null;
+    },
+  },
+  () => paintStapeRow(),
+);
+
+function rebuildStape(): void {
+  if (!session) return;
+  stape.rebuild(
+    session
+      .feed()
+      .filter((e) => e.kind === 'take' && !Session.goneOf(e))
+      .map((e) => {
+        const d = e.data as unknown as TakeData;
+        return {
+          id: e.id,
+          sha: d.sha256 ?? null,
+          name: d.name,
+          who: d.who ?? d.device,
+          voice: d.voice === true,
+          secs: d.frames > 0 && d.rate > 0 ? d.frames / d.rate : 0,
+          mine: d.device === session?.device,
+        };
+      })
+      .filter((c) => c.secs > 0),
+  );
+  paintStapeRow();
+}
+
+function paintStapeRow(): void {
+  el('stape-play').classList.toggle('on', stape.dir > 0);
+  el('stape-back').classList.toggle('on', stape.dir < 0);
+  const clip = stape.clips.find((c) => stape.head >= c.at && stape.head < c.at + c.secs) ?? null;
+  el('stape-note').textContent =
+    stape.total > 0
+      ? `${fmtTime(Math.round(stape.head * 48000), 48000)} / ${fmtTime(Math.round(stape.total * 48000), 48000)}${clip ? ` · ${clip.voice ? 'voice · ' : ''}${clip.who}` : ''}`
+      : 'nothing on the link yet';
+}
+
+function drawStape(): void {
+  const c = stapeEl;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(c.clientWidth * dpr));
+  const h = Math.max(1, Math.round(c.clientHeight * dpr));
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+  const g = c.getContext('2d');
+  if (!g) return;
+  g.clearRect(0, 0, w, h);
+  if (stape.total <= 0) return;
+  const xOf = (t: number): number => (t / stape.total) * w;
+  for (const clip of stape.clips) {
+    const x0 = xOf(clip.at);
+    const x1 = xOf(clip.at + clip.secs);
+    g.fillStyle = clip.mine ? 'rgba(160, 90, 214, 0.45)' : 'rgba(91, 209, 255, 0.4)';
+    g.fillRect(x0 + 1, h * 0.14, Math.max(1, x1 - x0 - 2), h * 0.72);
+    if (clip.voice) {
+      g.fillStyle = 'rgba(224, 165, 61, 0.9)';
+      g.fillRect(x0 + 1, h * 0.14, Math.max(1, x1 - x0 - 2), Math.max(1, h * 0.06));
+    }
+  }
+  g.fillStyle = '#ffffff';
+  g.fillRect(Math.round(xOf(stape.head)) - 1, 0, 2, h);
+}
+
+{
+  let dragging = false;
+  const seekTo = (clientX: number): void => {
+    const r = stapeEl.getBoundingClientRect();
+    stape.seek(((clientX - r.left) / Math.max(1, r.width)) * stape.total);
+  };
+  stapeEl.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    seekTo(e.clientX);
+    try {
+      stapeEl.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic */
+    }
+  });
+  stapeEl.addEventListener('pointermove', (e) => {
+    if (dragging) seekTo(e.clientX);
+  });
+  const up = (): void => {
+    dragging = false;
+  };
+  stapeEl.addEventListener('pointerup', up);
+  stapeEl.addEventListener('pointercancel', up);
+  el('stape-play').addEventListener('click', () => {
+    resume();
+    stape.play(1);
+  });
+  el('stape-back').addEventListener('click', () => {
+    resume();
+    stape.play(-1);
+  });
+  el('stape-stop').addEventListener('click', () => stape.stop());
+}
+
 // Say something: a note on the link, from the session card.
 el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !session) return;
@@ -1695,8 +1809,10 @@ Session.start()
       renderFeed();
       receiveMarks();
       incoming.sync(s);
+      rebuildStape();
     });
     receiveMarks();
+    rebuildStape();
     // Presence: say who this device is, and hear who else is here.
     whoami.value = deviceName();
     s.hello();
@@ -2422,6 +2538,9 @@ function frame(nowMs: number): void {
   cassette.frame();
   listener.frame();
   player.frame();
+  stape.frame();
+  if (stape.dir !== 0) paintStapeRow();
+  drawStape();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -2447,6 +2566,7 @@ declare global {
       session: () => Session | null;
       player: PlatePlayer;
       stage: { paged: (force: boolean | null) => void; page: () => number; go: (i: number) => void };
+      stape: () => SessionTape;
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -2471,7 +2591,10 @@ window.__syrup = {
     uiA.frame(nowMs);
     uiB.frame(nowMs);
     cassette.frame(nowMs);
+    stape.frame();
+    drawStape();
   },
+  stape: () => stape,
   stage: {
     paged: (force) => {
       forcePaged = force;

@@ -352,6 +352,11 @@
       .session-box.over { border-color: var(--purple); }
       .feed .gone { text-decoration: line-through; opacity: 0.6; }
       .pick[contenteditable='true'] { outline: 1px solid var(--purple); border-radius: 6px; padding: 0 0.3rem; }
+      #stape { width: 100%; height: 3.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: grab; }
+      #stape:active { cursor: grabbing; }
+      .stape-row { align-items: center; }
+      .stape-row .note { font-size: 0.7rem; color: var(--dim); }
+      .stape-row button.on { color: var(--purple); border-color: var(--purple); }
       .session-box .feed { list-style: none; margin: 0; padding: 0.1rem 0.2rem; max-height: 15rem; min-height: 4rem; overflow-y: auto; display: grid; gap: 0.35rem; align-content: start; font-size: 0.78rem; text-align: left; }
       .session-box .feed li { line-height: 1.4; }
       .session-box .feed b { color: var(--purple); font-weight: 700; margin-right: 0.35rem; }
@@ -547,6 +552,13 @@
 
       <section class="session-box card" id="session" data-role="session">
         <header><h2>SESSION</h2><span class="note" id="feed-count"></span></header>
+        <canvas id="stape" aria-label="the session's timeline — every take on the link, end to end; drag to move the head"></canvas>
+        <div class="row stape-row">
+          <button id="stape-back" title="play the timeline backwards">◀ play</button>
+          <button id="stape-play" title="play the timeline">play ▶</button>
+          <button id="stape-stop">stop</button>
+          <span class="note" id="stape-note"></span>
+        </div>
         <ol class="feed" id="feed" aria-label="the link's back-and-forth"></ol>
         <div class="row talkrow">
           <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>

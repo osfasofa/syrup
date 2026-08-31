@@ -337,6 +337,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     entry by hash and lands on every crate holding it. And a record that was on a deck before
     plates-by-hash existed is adopted at boot — the bank's own file when the key says which, the
     tape rendered out when not — so what is on a deck is always in the crate.
+38f. **The session's timeline** (owner, 2026-08-31). Every take on the link, laid end to end in
+    the order it was wound — a tape of REFERENCES, in memory, never a tape file: the clips are
+    plates this device already holds (or their previews, or their declared length as silence
+    while the bytes travel). Only what rode the link lives on it — synced audio is the sole
+    resident, by the owner's word — and what was forgotten is off it. Derived from the same
+    entries on every device, so it is synced by construction, saved with the project because the
+    spool IS the project. The transport is small on purpose: play forward, play backward, stop,
+    and a hand that drags the head, silent — this tape has no varispeed; the decks are for that.
+    Clip boundaries cross on the frame clock: a reel, not a sampler.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still
