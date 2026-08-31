@@ -565,6 +565,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     own answers), then hints, the say input, presence. Hold-to-talk and its memo preview live
     on the chat page alone, sitting just above the dock. The bus is a little bus: events in,
     words out, nothing more.
+59. **The satchel is a spool, and keys lie where they are left** (VISION). The satchel is a
+    real spool of your own — spells wind into it as they are learned, its link stays on this
+    device (localStorage stays the fast cache), and it never shows on the shelves, the ring or
+    the lists. /key <spool> (learned with the others) leaves a key lying in the room: a
+    kind:'item' entry anyone may TAKE — taking remembers the link, winds the key into the
+    taker's satchel, and every sealed door to that room OPENS on sight, because tunnelChip now
+    checks the ring before drawing the lock. Taking does not consume: each solver gets the
+    key; the dropper can cross it out like anything else.
 
 ## 7. Open questions
 

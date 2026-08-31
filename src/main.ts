@@ -23,7 +23,7 @@ import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
-import { newSpool } from 'spools';
+import { newSpool, openSpool, type Spool } from 'spools';
 import { NoticeTape } from './ui/noticetape';
 import { deskLinks, forgetLink, labelLink, readMeta, rememberLink, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
@@ -1517,7 +1517,7 @@ function renderFeed(): void {
     li.appendChild(who);
     const dd = e.data as { voice?: boolean; frames?: number; rate?: number } | undefined;
     const gone = Session.goneOf(e);
-    if (e.kind === 'note' || e.kind === 'spool') {
+    if (e.kind === 'note' || e.kind === 'spool' || e.kind === 'item') {
       const body = document.createElement('span');
       if (gone) body.className = 'faint';
       // A forgotten message is GONE: three dots stand where it was.
@@ -1527,6 +1527,37 @@ function renderFeed(): void {
         g.className = 'faint';
         g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
         feedLine(li, body, g);
+      } else if (e.kind === 'item') {
+        feedLine(li, `🗝 ${e.body || 'something'}`);
+        const di = e.data as { link?: string } | undefined;
+        const lk3 = di?.link ? parseSpoolLink(di.link) : null;
+        const held = lk3 ? spoolRows.some((r) => r.code === lk3.code && r.link && linkHasKey(r.link)) : false;
+        if (lk3 && !held) {
+          const take = document.createElement('button');
+          take.className = 'chip keytake';
+          take.textContent = 'take';
+          take.addEventListener('click', () => {
+            rememberLink(lk3.code, lk3.link);
+            void openSatchel(true).then((st) => {
+              if (st && !st.entries.some((x) => x.kind === 'item' && (x.data as { link?: string } | undefined)?.link === lk3.link)) {
+                st.wind({ kind: 'item', body: e.body || `a key to ${lk3.code}`, data: { item: 'key', link: lk3.link } });
+              }
+            });
+            tickerHelp(`🗝 ${e.body || 'the key'} is on your ring now`, '#7ee787');
+            void renderLinksDesk();
+            // The ring refresh is what flips every sealed door to this
+            // room — repaint the feed once it lands.
+            void refreshLinkSpindle().then(() => {
+              renderFeed();
+            });
+          });
+          li.appendChild(take);
+        } else if (lk3 && held) {
+          const got = document.createElement('span');
+          got.className = 'faint';
+          got.textContent = ' on your ring';
+          li.appendChild(got);
+        }
       } else if (e.kind === 'spool') {
         const dd2 = e.data as { link?: string } | undefined;
         const parts: (Node | string)[] = e.body ? [`${e.body} `] : [];
@@ -2187,7 +2218,7 @@ function noteLinkMeta(): void {
 
 async function renderLinksDesk(): Promise<void> {
   if (linksDesk.hidden) return;
-  const rows = await deskLinks();
+  const rows = (await deskLinks()).filter((r) => r.code !== satchelCode());
   linksList.textContent = '';
   const now = Date.now();
   for (const row of rows.slice(0, 12)) {
@@ -2415,17 +2446,68 @@ function spells(): string[] {
 function hasSpell(w: string): boolean {
   return spells().includes(w);
 }
-function learnSpell(w: string): void {
+function learnSpellLocal(w: string): void {
   try {
     localStorage.setItem(SPELLS_KEY, JSON.stringify([...new Set([...spells(), w])]));
   } catch {
     /* fine */
   }
 }
+function learnSpell(w: string): void {
+  learnSpellLocal(w);
+  void openSatchel(true).then((st) => {
+    if (st && !st.entries.some((e) => e.kind === 'spell' && e.body === w)) st.wind({ kind: 'spell', body: w, data: {} });
+  });
+}
+
+// The satchel as a SPOOL (VISION): spells and keys, yours, rewindable.
+// Its link stays on this device; localStorage remains the fast cache.
+const SATCHEL_LINK_KEY = 'syrup.satchel.v1';
+let satchel: Spool | null = null;
+function satchelCode(): string | null {
+  try {
+    const l = localStorage.getItem(SATCHEL_LINK_KEY);
+    return l ? (parseSpoolLink(l)?.code ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+async function openSatchel(create: boolean): Promise<Spool | null> {
+  if (satchel) return satchel;
+  let link: string | null = null;
+  try {
+    link = localStorage.getItem(SATCHEL_LINK_KEY);
+  } catch {
+    /* fine */
+  }
+  try {
+    if (link) satchel = await openSpool(link, { author: deviceName() || 'me' });
+    else if (create) {
+      satchel = await newSpool({ author: deviceName() || 'me' });
+      try {
+        localStorage.setItem(SATCHEL_LINK_KEY, satchel.share());
+      } catch {
+        /* fine */
+      }
+    }
+  } catch {
+    return null;
+  }
+  if (satchel) {
+    // Spells wound elsewhere (another device, a gift) come home to the cache.
+    const inSatchel = satchel.entries.filter((e) => e.kind === 'spell').map((e) => e.body);
+    const fresh = inSatchel.filter((w) => !hasSpell(w));
+    if (fresh.length > 0) {
+      for (const w of fresh) learnSpellLocal(w);
+      paintStage();
+    }
+  }
+  return satchel;
+}
 
 // Words of power: the room's spool can be read by anyone in it, so a
 // trigger is stored as a HASH — speaking the word is the only way in.
-const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch'] }];
+const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch', '/key'] }];
 async function speakTrigger(said: string): Promise<void> {
   const norm = said.trim().toLowerCase();
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
@@ -2562,7 +2644,12 @@ function paintShareChoice(): void {
 }
 
 /** One door, drawn: the chip wears its grade. */
-function tunnelChip(lk: { code: string; link: string }): HTMLButtonElement {
+function tunnelChip(lk0: { code: string; link: string }): HTMLButtonElement {
+  let lk = lk0;
+  if (!linkHasKey(lk.link)) {
+    const ring = spoolRows.find((r) => r.code === lk.code && r.link && linkHasKey(r.link));
+    if (ring?.link) lk = { code: lk.code, link: ring.link };
+  }
   const sealed = !linkHasKey(lk.link);
   const b = document.createElement('button');
   b.className = sealed ? 'chip tunnel locked' : 'chip tunnel';
@@ -2617,6 +2704,23 @@ function handleCommand(raw: string): void {
     pendingBranch = { name: arg.slice(0, 32) };
     paintBranchChoice();
     tickerHelp(`who may follow into ${pendingBranch.name}? the key, or only the door`, '#cdbcd9');
+    return;
+  }
+  if (c === 'key' && hasSpell('/key')) {
+    const sess = session;
+    if (!sess) return;
+    if (!arg) {
+      tickerHelp('leave a key lying here: /key <spool name or code>');
+      return;
+    }
+    const found = spoolRows.find((r) => r.code === arg || r.label === arg || r.code.includes(arg));
+    if (!found?.link || !linkHasKey(found.link)) {
+      tickerHelp(`no key to "${arg}" on your ring`);
+      return;
+    }
+    sess.windItem(`a key to ${found.label ?? found.code}`, { item: 'key', link: found.link });
+    tickerHelp(`🗝 you leave a key to ${found.label ?? found.code} lying here`, '#e0a53d');
+    renderFeed();
     return;
   }
   if (c === 'world' && hasSpell('/world')) {
@@ -3864,7 +3968,11 @@ const spXf = new Spindle(el<HTMLCanvasElement>('xfspindle'), {
 const spLinks = new Spindle(el<HTMLCanvasElement>('linkspindle'));
 let linkSegs: TickSeg[] = [{ text: 'links…' }];
 async function refreshLinkSpindle(): Promise<void> {
-  const rows = await deskLinks();
+  // The registry keeps fragment-only links (#spool=…); everything above it
+  // wants a whole URL — absolutise once, here.
+  const rows = (await deskLinks())
+    .filter((r) => r.code !== satchelCode())
+    .map((r) => (r.link?.startsWith('#') ? { ...r, link: `${location.origin}${location.pathname}${r.link}` } : r));
   spoolRows = rows;
   const cur = session?.spool.code;
   linkSegs =
@@ -4271,6 +4379,8 @@ declare global {
     };
   }
 }
+void openSatchel(false);
+
 window.__syrup = {
   ctx,
   decks: () => ({ a: uiA.deck, b: uiB.deck }),
