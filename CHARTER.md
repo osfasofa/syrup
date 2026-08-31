@@ -361,6 +361,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     letting the route refuse a long take wholesale. And the
     session wears device chrome like every other panel: a counter, a status line, the tape's
     length.
+38g. **The links desk, and the match** (owner, 2026-08-31: "clean them up on my drive"). The
+    session card lists every link this device knows — the spools SDK's own stash, with our
+    metadata beside it: who was there, how many takes, when — to reopen one, or forget it.
+    Forgetting a link removes THIS device's copy (its local database, metadata, share intents);
+    peers' copies are their own, and the plates it carried stay in the crate. `new link` starts
+    fresh without forgetting anything. And `burn everything here`, two taps apart, takes the
+    whole bench: every tape, plate, link and setting on this device — the OPFS trees, the
+    IndexedDB databases, the syrup keys — then boots clean. Nothing reaches past this device:
+    a burn is housekeeping, never a recall.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

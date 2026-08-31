@@ -21,6 +21,7 @@ import { MemoRecorder, memoToWav } from './spool/memo';
 import { SessionTape } from './spool/stape';
 import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
+import { deskLinks, forgetLink, readMeta, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './plates/store';
@@ -1744,6 +1745,156 @@ function drawStape(): void {
   stapeStopBtn.addEventListener('click', () => stape.stop());
 }
 
+// -------------------------------------------------------------- the links desk
+//
+// Every link this device knows (the spools SDK keeps the spools; we keep
+// who was there and how much tape beside them): get back to one, forget
+// one, start fresh — and, for a testing bench drowning in leftovers, burn
+// everything on this device. Forgetting is per device, never per peer.
+const linksDesk = el('linksdesk');
+const linksList = el('linkslist');
+const linksToggle = el<HTMLButtonElement>('links-toggle');
+const burnBtn = el<HTMLButtonElement>('burn');
+const burnNote = el('burn-note');
+
+function noteLinkMeta(): void {
+  const s = session;
+  if (!s) return;
+  const meta = readMeta(s.spool.code) ?? { who: [], takes: 0, lastSeen: 0 };
+  const names = new Set(meta.who);
+  names.add(s.who);
+  for (const pr of s.peers()) names.add(pr.who);
+  writeMeta(s.spool.code, {
+    who: Array.from(names).slice(-8),
+    takes: s.feed().filter((e) => e.kind === 'take').length,
+    lastSeen: Date.now(),
+  });
+}
+
+async function renderLinksDesk(): Promise<void> {
+  if (linksDesk.hidden) return;
+  const rows = await deskLinks();
+  linksList.textContent = '';
+  const now = Date.now();
+  for (const row of rows.slice(0, 12)) {
+    const li = document.createElement('li');
+    const code = document.createElement('span');
+    code.className = 'lcode';
+    code.textContent = row.code;
+    li.appendChild(code);
+    if (session && row.code === session.spool.code) {
+      const here = document.createElement('span');
+      here.className = 'lhere';
+      here.textContent = 'this one';
+      li.appendChild(here);
+    }
+    const who = document.createElement('span');
+    who.className = 'lwho';
+    const m = row.meta;
+    const ago = m ? Math.round((now - m.lastSeen) / 60000) : null;
+    who.textContent = m
+      ? `${m.who.join(', ')} · ${String(m.takes)} take${m.takes === 1 ? '' : 's'}${ago !== null ? ` · ${ago < 60 ? `${String(ago)}m` : `${String(Math.round(ago / 60))}h`} ago` : ''}`
+      : 'never opened here';
+    li.appendChild(who);
+    if (row.link && (!session || row.code !== session.spool.code)) {
+      const open = document.createElement('button');
+      open.textContent = 'open';
+      open.addEventListener('click', () => {
+        location.href = row.link ?? '';
+        location.reload();
+      });
+      li.appendChild(open);
+    }
+    const forget = document.createElement('button');
+    forget.textContent = 'forget';
+    forget.addEventListener('click', () => {
+      void (async () => {
+        if (session && row.code === session.spool.code) {
+          // Forgetting the link under our feet: leave it, drop its local
+          // copy, and start fresh. Peers keep theirs.
+          await session.spool.leave();
+          session = null;
+          await forgetLink(row.code);
+          location.replace(location.pathname);
+          return;
+        }
+        await forgetLink(row.code);
+        await renderLinksDesk();
+      })().catch((err: unknown) => {
+        errEl.textContent = err instanceof Error ? err.message : String(err);
+      });
+    });
+    li.appendChild(forget);
+    linksList.appendChild(li);
+  }
+  if (rows.length === 0) linksList.textContent = 'no links known here';
+}
+
+linksToggle.addEventListener('click', () => {
+  linksDesk.hidden = !linksDesk.hidden;
+  linksToggle.classList.toggle('on', !linksDesk.hidden);
+  void renderLinksDesk();
+});
+el<HTMLButtonElement>('link-new').addEventListener('click', () => {
+  noteLinkMeta();
+  location.replace(location.pathname);
+});
+
+// Burn everything on this device: two taps, then the tapes, the plates,
+// the links and every syrup setting go — the OPFS trees, the IndexedDB
+// databases, the localStorage keys. Peers' copies are their own.
+let burnArmed = 0;
+burnBtn.addEventListener('click', () => {
+  const now = Date.now();
+  if (now - burnArmed > 6000) {
+    burnArmed = now;
+    burnBtn.classList.add('armed');
+    burnBtn.textContent = 'sure? tap again to burn it all';
+    burnNote.textContent = 'every tape, plate, link and setting on THIS device';
+    setTimeout(() => {
+      burnBtn.classList.remove('armed');
+      burnBtn.textContent = 'burn everything here';
+      burnNote.textContent = '';
+    }, 6000);
+    return;
+  }
+  burnBtn.disabled = true;
+  burnBtn.textContent = 'burning…';
+  void (async () => {
+    // Let go of the tapes first: the OPFS handles are exclusive.
+    for (const d of [uiA.deck, uiB.deck, cassette.deck, listener.deck]) if (d) releaseDeck(d);
+    await session?.spool.leave().catch(() => undefined);
+    session = null;
+    await new Promise((r) => setTimeout(r, 300));
+    try {
+      const root = await navigator.storage.getDirectory();
+      await root.removeEntry('v1', { recursive: true }).catch(() => undefined);
+    } catch {
+      /* fine */
+    }
+    const dbs = (await indexedDB.databases?.()) ?? [];
+    await Promise.all(
+      dbs.map(
+        (db) =>
+          new Promise<void>((resolve) => {
+            if (!db.name) {
+              resolve();
+              return;
+            }
+            const req = indexedDB.deleteDatabase(db.name);
+            req.onsuccess = req.onerror = req.onblocked = () => resolve();
+          }),
+      ),
+    );
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith('syrup.') || k.startsWith('spool')) localStorage.removeItem(k);
+    }
+    location.replace(location.pathname);
+  })().catch(() => {
+    location.replace(location.pathname);
+  });
+});
+
 // Say something: a note on the link, from the session card.
 el<HTMLInputElement>('say').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || !session) return;
@@ -1928,6 +2079,7 @@ Session.start()
       receiveMarks();
       incoming.sync(s);
       rebuildStape();
+      noteLinkMeta();
     });
     receiveMarks();
     rebuildStape();
@@ -1937,7 +2089,9 @@ Session.start()
     s.onPresence(() => {
       renderLink();
       renderHands();
+      noteLinkMeta();
     });
+    noteLinkMeta();
     renderLink();
     renderFeed();
     incoming.sync(s);

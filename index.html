@@ -354,6 +354,19 @@
       .stape-row { align-items: center; }
       .stape-row .note { font-size: 0.7rem; color: var(--dim); }
       .stape-row button.on { color: var(--purple); border-color: var(--purple); }
+      .linksrow button, .dangerrow button { font-size: 0.72rem; color: var(--dim); }
+      #links-toggle.on { color: var(--purple); border-color: var(--purple); }
+      #linksdesk[hidden] { display: none; }
+      .linkslist { list-style: none; margin: 0; padding: 0.1rem 0.2rem; display: grid; gap: 0.25rem; font-size: 0.74rem; text-align: left; max-height: 12rem; overflow-y: auto; }
+      .linkslist li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.4rem; border: 1px solid var(--edge); border-radius: 8px; }
+      .linkslist .lcode { font-weight: 700; color: var(--ink); }
+      .linkslist .lwho { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .linkslist .lhere { color: var(--purple); }
+      .linkslist button { margin-left: auto; font-size: 0.7rem; min-height: 28px; padding: 0.1rem 0.5rem; }
+      .linkslist button + button { margin-left: 0.25rem; }
+      #burn { color: var(--warn); border-color: var(--warn); }
+      #burn.armed { background: #3a1c22; }
+      .dangerrow .note { font-size: 0.68rem; color: var(--dim); }
       .session-box .feed { list-style: none; margin: 0; padding: 0.1rem 0.2rem; max-height: 15rem; min-height: 4rem; overflow-y: auto; display: grid; gap: 0.35rem; align-content: start; font-size: 0.78rem; text-align: left; }
       .session-box .feed li { line-height: 1.4; }
       .session-box .feed b { color: var(--purple); font-weight: 700; margin-right: 0.35rem; }
@@ -561,6 +574,17 @@
         <div class="row talkrow">
           <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
           <input id="say" type="text" placeholder="say something" maxlength="120" aria-label="say something" />
+        </div>
+        <div class="row linksrow">
+          <button id="links-toggle" title="every link this device knows — get back to one, or forget it">links</button>
+          <button id="link-new" title="leave this link where it is and start a fresh one">new link</button>
+        </div>
+        <div id="linksdesk" hidden>
+          <ol class="linkslist" id="linkslist"></ol>
+          <div class="row dangerrow">
+            <button id="burn" class="danger" title="every tape, plate, link and setting on this device — gone">burn everything here</button>
+            <span class="note" id="burn-note"></span>
+          </div>
         </div>
         <div class="row memorow" id="memorow" hidden>
           <span class="note" id="memo-note"></span>
