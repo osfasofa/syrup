@@ -24,7 +24,7 @@ import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
 import { NoticeTape } from './ui/noticetape';
-import { deskLinks, forgetLink, labelLink, readMeta, writeMeta } from './spool/links';
+import { deskLinks, forgetLink, labelLink, readMeta, rememberLink, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './plates/store';
@@ -2475,8 +2475,9 @@ function sayIt(): void {
     sayInput.value = '';
     return;
   }
-  // No URL bar in the app: a BARE pasted spool link is a door — open it.
-  // A link among words is a tunnel shared into the chat instead.
+  // No URL bar in the app: a BARE pasted spool link is REMEMBERED — it
+  // joins your spools, ready to open or share on. Only a tunnel in the
+  // chat actually carries you through (owner, 2026-08-31).
   const lk = parseSpoolLink(text);
   if (lk && text === lk.link) {
     sayInput.value = '';
@@ -2484,11 +2485,10 @@ function sayIt(): void {
       tickerHelp('that link is this room — you are already here');
       return;
     }
-    tickerHelp(`a spool link — opening ${lk.code}…`, '#cdbcd9');
-    window.setTimeout(() => {
-      location.href = lk.link;
-      location.reload();
-    }, 350);
+    rememberLink(lk.code, lk.link);
+    tickerHelp(`${lk.code} joined your spools — open it there, or share it on`, '#cdbcd9');
+    void renderLinksDesk();
+    void refreshLinkSpindle();
     return;
   }
   if (!deviceName().trim()) {

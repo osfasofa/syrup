@@ -42,6 +42,21 @@ export async function deskLinks(): Promise<DeskLink[]> {
   return rows.map((r) => ({ ...r, meta: readMeta(r.code) }));
 }
 
+/** Remember a link WITHOUT opening it: a registry row among the spools,
+ *  ready to be opened or shared on (owner, 2026-08-31). The SDK's `touch`
+ *  does exactly this but is not exported, so this mirrors its write — the
+ *  same key, the same row shape (worth an upstream ask: stash.remember). */
+export function rememberLink(code: string, link: string): void {
+  try {
+    const raw = localStorage.getItem('spools:stash');
+    const reg = (raw ? JSON.parse(raw) : {}) as Record<string, Record<string, unknown>>;
+    reg[code] = { ...reg[code], lastOpened: Date.now(), link };
+    localStorage.setItem('spools:stash', JSON.stringify(reg));
+  } catch {
+    /* fine */
+  }
+}
+
 /** Give a spool a name of this device's own. */
 export function labelLink(code: string, label: string): void {
   stash.label(code, label);

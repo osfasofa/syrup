@@ -523,7 +523,10 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     links… you don't have a URL bar"). The console reads what lands in it: a BARE spool link
     pasted into the chat box opens that room (your own link just says so); a link among words
     winds as a note but shows OBFUSCATED — a "⇒ code" tunnel chip, never the key-bearing URL —
-    and a click goes through, stashing the room among your links as any open does.
+    and a click goes through, stashing the room among your links as any open does. Amended
+    same day: a bare paste does NOT carry you through — it only REMEMBERS the link among your
+    spools (open it there, or share it on); the tunnel is the one door. Your name is the
+    device's and rides through every tunnel.
 
 ## 7. Open questions
 
