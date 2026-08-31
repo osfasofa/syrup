@@ -2138,6 +2138,9 @@ function paintPresence(): void {
  *  it is stamped (owner, 2026-08-31). The first words typed ARE the name. */
 function stampName(raw: string): void {
   setDeviceName(raw);
+  // The name came in through the chat box — clear it, or the next send
+  // would say it out loud.
+  sayInput.value = '';
   whoami.value = deviceName();
   session?.hello();
   renderLink();
