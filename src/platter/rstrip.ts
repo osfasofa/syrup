@@ -190,7 +190,8 @@ export class RecordStrip {
   }
 
   private sendScrub(): void {
-    const v = Math.max(-2, Math.min(2, this.scrubRate));
+    // The hand's reach, like the disc's: ±4; the tape rides its own ceiling.
+    const v = Math.max(-4, Math.min(4, this.scrubRate));
     if (Math.abs(v - this.scrubSent) < 1e-3) return;
     this.scrubSent = v;
     this.ev.onScrub(v);

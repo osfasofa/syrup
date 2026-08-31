@@ -36,6 +36,12 @@ import { RecordStrip, type StripMark } from './platter/rstrip';
 import { waveformOf } from './platter/waveform';
 import { SPEED_MAX } from '@sk/audio/tape-fmt.gen';
 
+/** How fast a HAND may spin the record — flings, drags, the strip's scrub.
+ *  The tape itself still tops out at the engine's ±SPEED_MAX (2x, upstream
+ *  T-034 territory): past that the platter turns and the sound rides the
+ *  ceiling. Owner, 2026-08-31: the drag's reach doubles to 4x. */
+const SCRATCH_MAX = 4;
+
 function el<T extends HTMLElement = HTMLElement>(id: string): T {
   const e = document.getElementById(id);
   if (e === null) throw new Error(`missing #${id}`);
@@ -203,7 +209,7 @@ class DeckUI {
     // The platter owns the deck's speed. The deck rolls while anything moves
     // the platter and stops when the motor is off and the record has come to
     // rest — the platter, not a button, is the transport.
-    this.platter = new Platter(q<HTMLCanvasElement>('.disc'), SPEED_MAX, {
+    this.platter = new Platter(q<HTMLCanvasElement>('.disc'), SCRATCH_MAX, {
       onSpeed: (r) => {
         const d = this.deck;
         if (!d || this.printing) return;
@@ -218,7 +224,7 @@ class DeckUI {
         const parked = s.state === XPORT.STOPPED || s.state === XPORT.BRAKING;
         const canRoll = (r > 0 && s.pos < s.lengthFrames) || (r < 0 && s.pos > 0);
         if (parked && canRoll && Math.abs(r) > 1e-3) d.play();
-        d.speed(r);
+        d.speed(Math.max(-SPEED_MAX, Math.min(SPEED_MAX, r)));
       },
       onEngage: () => {
         if (!this.deck || this.printing) return;
