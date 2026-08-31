@@ -76,6 +76,8 @@ function resume(): void {
 // else ever does. A file picked or dropped after that first touch then boots
 // audio without a second ceremony.
 document.addEventListener('pointerdown', resume, { passive: true });
+// Typing is being here too: a keyboard-only visitor still wakes the audio.
+document.addEventListener('keydown', resume, { passive: true });
 
 // ------------------------------------------------------------------ the fader
 
@@ -1856,18 +1858,43 @@ function receiveMarks(): void {
 // it is synced by construction. Only what rode the link lives on it; what
 // was forgotten is off it. Play it either way; drag the head (silent).
 const stapeEl = el<HTMLCanvasElement>('stape');
-const stape = new SessionTape(
-  ctx,
-  {
-    audioOf: async (sha) => {
-      const b = await plateAudio(sha);
-      if (b) return ctx.decodeAudioData(await b.arrayBuffer());
-      const row = incoming.list().find((r) => r.plateSha === sha);
-      return row?.previewBuffer ?? null;
-    },
-  },
-  () => paintStapeRow(),
-);
+async function stapeAudio(sha: string): Promise<AudioBuffer | null> {
+  const b = await plateAudio(sha);
+  if (b) return ctx.decodeAudioData(await b.arrayBuffer());
+  const row = incoming.list().find((r) => r.plateSha === sha);
+  return row?.previewBuffer ?? null;
+}
+
+const stape = new SessionTape(ctx, { audioOf: (sha) => stapeAudio(sha) }, () => paintStapeRow());
+
+// An arrival wants to be HEARD, not just seen — but its sound is usually
+// still downloading when the entry lands, and a suspended context cannot
+// roll. So the play is queued: it fires the moment the audio is here and
+// the context runs, retrying for half a minute while the app is visible.
+// A tape already mid-listen is never hijacked.
+let pendingAutoplay: { id: string; sha: string; until: number } | null = null;
+function tryAutoplay(): void {
+  const want = pendingAutoplay;
+  if (!want || Date.now() > want.until) {
+    pendingAutoplay = null;
+    return;
+  }
+  if (stape.dir !== 0) {
+    pendingAutoplay = null;
+    return;
+  }
+  resume();
+  void stapeAudio(want.sha).then((buf) => {
+    if (pendingAutoplay?.id !== want.id) return;
+    if (buf && stape.dir === 0 && ctx.state === 'running' && document.visibilityState === 'visible') {
+      pendingAutoplay = null;
+      stape.playClip(want.id);
+      renderFeed();
+      return;
+    }
+    window.setTimeout(tryAutoplay, 700);
+  });
+}
 
 function rebuildStape(): void {
   if (!session) return;
@@ -1921,10 +1948,12 @@ function rebuildStape(): void {
       if (seenClipIds.has(cl.id) || cl.mine) continue;
       stapeGrowing = { id: cl.id, startMs: performance.now(), secs: cl.secs, at: cl.at };
       outbarMsg = { text: '◉ new voice from ', who: cl.who, device: cl.device, until: Date.now() + 6000 };
-      // And it PLAYS as it grows in (owner, 2026-08-31) — the message heard
-      // as it lands. Only onto an idle tape, and only with audio allowed:
-      // a tape mid-listen is not hijacked, a suspended context cannot roll.
-      if (stape.dir === 0 && ctx.state === 'running') stape.playClip(cl.id);
+      // And it PLAYS as it lands (owner, 2026-08-31) — queued until its
+      // sound has actually arrived and the context runs; see tryAutoplay.
+      if (stape.dir === 0 && cl.sha) {
+        pendingAutoplay = { id: cl.id, sha: cl.sha, until: Date.now() + 30000 };
+        tryAutoplay();
+      }
     }
     if (!stapeGrowing) stapeViewTarget = Math.max(stape.total, Math.min(stapeWindow(), stape.total));
   }

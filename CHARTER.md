@@ -513,6 +513,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     over to the chat… an infinite loop back and forth"). Swiping past either end wraps to the
     other, and the slide keeps the finger's direction: the strip rotates for one silent frame,
     glides a single step, and rebuilds its canonical order just as quietly.
+51. **An arrival is heard, not just seen** (owner, 2026-08-31: "if you're in the app and
+    active, and you get a new message come in live, it should play it live in the timeline
+    automatically"). The auto-play no longer fires blind into a still-downloading take: it is
+    QUEUED, and fires the moment the sound is actually here, the context runs and the app is
+    visible — retrying for half a minute. A tape mid-listen is never hijacked, and typing now
+    wakes the audio context the way a touch always has.
 
 ## 7. Open questions
 
