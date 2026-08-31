@@ -488,6 +488,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     chat box — /name (or /me) and /spool set, bare they read onto the tape — the input fields
     hide in basic. Three tapes stand in basic: the tape's context above the timeline, presence
     at the chat's foot, and the notices on the spool page.
+46. **The console follows the person** (owner, 2026-08-31: "anything under and including the
+    type something [input] — that's our global console"). In basic, everything from the say
+    input down — hold-to-talk, the pending memo, and the presence bar beneath — docks under
+    the stage and stands on EVERY page: you can talk, type and command from the spool page as
+    well as the chat. Full mode keeps the console at the session card's foot.
 
 ## 7. Open questions
 

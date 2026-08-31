@@ -2973,6 +2973,7 @@ function paintStage(): void {
   paintPagehead();
   seatLinksDesk(shown.includes('links') && !narrow.matches);
   seatTapes(shown);
+  seatConsole(basic && narrow.matches);
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
     if (layout.hidden.includes(id)) card.remove();
@@ -3089,6 +3090,18 @@ function seatTapes(shown: string[]): void {
   }
   // Canonical order among whatever stayed on the bar.
   for (const [, cv] of TAPE_CANVASES) if (cv.parentElement === spindleBarEl) spindleBarEl.appendChild(cv);
+}
+
+// The console — say, talk, the pending memo, the presence bar — follows
+// the person in basic: it docks under the stage and stands on every page.
+const consoleEl = el('console');
+function seatConsole(dock: boolean): void {
+  const home = cards.get('session');
+  if (dock) {
+    if (consoleEl.parentElement !== main) main.appendChild(consoleEl);
+  } else if (home && consoleEl.parentElement !== home) {
+    home.appendChild(consoleEl);
+  }
 }
 
 function goToCard(id: string): void {
