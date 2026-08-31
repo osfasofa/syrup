@@ -74,7 +74,12 @@ Everything is entries in two spools, and every mechanic is a wind:
 
 **The satchel** — your personal spool (the shelf pattern: private, synced
 across your devices, rewindable). It is at once your spellbook, your
-inventory and your permission manifest:
+inventory and your permission manifest — and the manifest is best said
+plainly: **it is your key ring** (owner, 2026-08-31). Your reach is exactly
+the keys you carry; a sealed reference is a door you have seen but cannot
+open, riding the same ring. Two ways it bends from a metal one: a key given
+is a key copied (capability physics — you cannot hand a key back), and
+changing the locks (rotation) is how a key is ever taken away:
 
 - `kind: 'spell'` — a command you know. `body` is the word (`/world`),
   `data` may carry where it came from. The console's vocabulary = the base
