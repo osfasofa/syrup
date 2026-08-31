@@ -3586,41 +3586,11 @@ function snapStrip(): void {
 window.addEventListener('resize', snapStrip);
 
 function goPage(i: number): void {
+  // The pages CLAMP at their ends (owner, 2026-08-31: the loop was too
+  // much and janky — charter 50, reversed same day).
   const strip = stage.querySelector<HTMLElement>('.pages');
   const n = strip?.children.length ?? 1;
-  if (!strip || n <= 1) {
-    page = 0;
-    snapStrip();
-    paintPagehead();
-    return;
-  }
-  const target = ((i % n) + n) % n;
-  // Off either end the pages LOOP (owner, 2026-08-31), and the slide keeps
-  // the finger's direction: rotate the strip for one silent frame, glide a
-  // single step, then rebuild the canonical order just as quietly.
-  const wrapFwd = i >= n && page === n - 1 && target === 0;
-  const wrapBack = i < 0 && page === 0 && target === n - 1;
-  if (wrapFwd || wrapBack) {
-    const w = stage.clientWidth;
-    strip.style.transition = 'none';
-    if (wrapFwd) {
-      strip.appendChild(strip.children[0] as HTMLElement);
-      strip.style.transform = `translateX(${String(-Math.round((n - 2) * w))}px)`;
-    } else {
-      strip.insertBefore(strip.children[n - 1] as HTMLElement, strip.children[0] ?? null);
-      strip.style.transform = `translateX(${String(-Math.round(w))}px)`;
-    }
-    void strip.offsetWidth;
-    strip.style.transition = '';
-    strip.style.transform = `translateX(${String(-Math.round((wrapFwd ? n - 1 : 0) * w))}px)`;
-    page = target;
-    paintPagehead();
-    window.setTimeout(() => {
-      paintStage();
-    }, 280);
-    return;
-  }
-  page = target;
+  page = Math.max(0, Math.min(n - 1, i));
   snapStrip();
   paintPagehead();
 }
