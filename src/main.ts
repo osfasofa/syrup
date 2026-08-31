@@ -25,6 +25,9 @@ import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
 import { newSpool, openSpool, type Spool } from 'spools';
 import { NoticeTape } from './ui/noticetape';
+import { LanesView } from './world/lanes';
+import { RecordView } from './world/record';
+import type { TapestryModel, TapestryView, WalkTarget } from './world/tapestry-model';
 import { deskLinks, forgetLink, labelLink, readMeta, rememberLink, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
@@ -2711,13 +2714,18 @@ function paintShareChoice(): void {
   mk(`🔒 ${ps.code} — just the door`, sealLink(ps.link));
 }
 
+/** A sealed reference opens on sight when the ring holds its key. */
+function ringFlip(lk0: { code: string; link: string }): { code: string; link: string } {
+  if (!linkHasKey(lk0.link)) {
+    const ring = spoolRows.find((r) => r.code === lk0.code && r.link && linkHasKey(r.link));
+    if (ring?.link) return { code: lk0.code, link: ring.link };
+  }
+  return lk0;
+}
+
 /** One door, drawn: the chip wears its grade. */
 function tunnelChip(lk0: { code: string; link: string }): HTMLButtonElement {
-  let lk = lk0;
-  if (!linkHasKey(lk.link)) {
-    const ring = spoolRows.find((r) => r.code === lk.code && r.link && linkHasKey(r.link));
-    if (ring?.link) lk = { code: lk.code, link: ring.link };
-  }
+  const lk = ringFlip(lk0);
   const sealed = !linkHasKey(lk.link);
   const b = document.createElement('button');
   b.className = sealed ? 'chip tunnel locked' : 'chip tunnel';
@@ -3884,6 +3892,12 @@ function seatTapes(shown: string[]): void {
 const worldEl = el('worldview');
 function renderWorld(): void {
   if (!hasSpell('/world')) return;
+  const m = tapestryModel();
+  if (m) {
+    lastTapestry = m;
+    recView.setModel(m);
+    lanesView.setModel(m);
+  }
   const ol = el('doorlist');
   ol.textContent = '';
   const row = (prefix: string, label: string, chip?: HTMLElement): void => {
@@ -3920,6 +3934,87 @@ function renderWorld(): void {
     else row('├─ ', r.label ?? r.code);
   }
 }
+// ---------------- the Tapestry: one model, two projections (VISION).
+const tapestryCanvas = el<HTMLCanvasElement>('tapestry');
+const recView = new RecordView(tapestryCanvas);
+const lanesView = new LanesView(tapestryCanvas);
+let worldViewName: 'disc' | 'lanes' = ((): 'disc' | 'lanes' => {
+  try {
+    return localStorage.getItem('syrup.worldview.v1') === 'lanes' ? 'lanes' : 'disc';
+  } catch {
+    return 'disc';
+  }
+})();
+let lastTapestry: TapestryModel | null = null;
+function activeView(): TapestryView {
+  return worldViewName === 'lanes' ? lanesView : recView;
+}
+function paintWorldToggle(): void {
+  el('wv-disc').classList.toggle('on', worldViewName === 'disc');
+  el('wv-lanes').classList.toggle('on', worldViewName === 'lanes');
+  recView.active = worldViewName === 'disc';
+  lanesView.active = worldViewName === 'lanes';
+}
+for (const [id, name] of [
+  ['wv-disc', 'disc'],
+  ['wv-lanes', 'lanes'],
+] as const) {
+  el(id).addEventListener('click', () => {
+    worldViewName = name;
+    try {
+      localStorage.setItem('syrup.worldview.v1', name);
+    } catch {
+      /* fine */
+    }
+    paintWorldToggle();
+  });
+}
+paintWorldToggle();
+const walkThrough = (t: WalkTarget): void => {
+  if (t.sealed) {
+    tickerHelp('that door is locked — the key comes from a person');
+    return;
+  }
+  tickerHelp('through the tunnel…', '#cdbcd9');
+  location.href = t.link;
+  location.reload();
+};
+recView.onWalk = walkThrough;
+lanesView.onWalk = walkThrough;
+
+function tapestryModel(): TapestryModel | null {
+  const sess = session;
+  if (!sess) return null;
+  const beads: TapestryModel['beads'] = [];
+  const spurs: TapestryModel['spurs'] = [];
+  let t0 = Number.POSITIVE_INFINITY;
+  for (const e of sess.feed()) {
+    const d = e.data as { device?: string; link?: string; role?: string; frames?: number; rate?: number } | undefined;
+    const gone = Session.goneOf(e) !== null;
+    const color = colorOf(d?.device ?? '?');
+    const at = e.createdAt;
+    t0 = Math.min(t0, at);
+    if (e.kind === 'take') {
+      const dur = d?.frames && d.rate ? (d.frames / d.rate) * 1000 : 2000;
+      beads.push({ at, kind: 'take', dur, color, gone });
+    } else if (e.kind === 'spool') {
+      beads.push({ at, kind: 'door', color, gone });
+      const lk0 = d?.link ? parseSpoolLink(d.link) : null;
+      if (lk0 && !gone) {
+        const lk = ringFlip(lk0);
+        spurs.push({ at, code: lk.code, label: e.body || lk.code, link: lk.link, sealed: !linkHasKey(lk.link), dir: d?.role === 'home' ? 'home' : 'child' });
+      }
+    } else if (e.kind === 'item') {
+      beads.push({ at, kind: 'glint', color, gone });
+    } else {
+      beads.push({ at, kind: 'tick', color, gone });
+    }
+  }
+  const t1 = Date.now();
+  if (!Number.isFinite(t0)) t0 = t1 - 60000;
+  return { t0, t1, room: aliasCache || sess.spool.code, beads, spurs };
+}
+
 el('doorlist').addEventListener('click', (e) => {
   const tun = (e.target as HTMLElement).closest('.tunnel');
   if (!(tun instanceof HTMLElement)) return;
@@ -4440,6 +4535,7 @@ function frame(nowMs: number): void {
   noticeTape.frame(nowMs);
   fineTickler.frame(nowMs);
   busTape.frame(nowMs);
+  if (hasSpell('/world')) activeView().frame(nowMs);
   etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
@@ -4476,6 +4572,8 @@ declare global {
       spindles: { xf: Spindle; links: Spindle; panels: Spindle };
       settingsHelp: () => string;
       busText: () => string;
+      tapestry: () => { view: string; beads: number; spurs: number };
+      tapestryHits: () => { x: number; y: number; code: string; sealed: boolean }[];
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -4516,12 +4614,15 @@ window.__syrup = {
     noticeTape.frame(nowMs);
     fineTickler.frame(nowMs);
     busTape.frame(nowMs);
+    if (hasSpell('/world')) activeView().frame(nowMs);
     etickler.frame(nowMs);
   },
   stape: () => stape,
   spindles: { xf: spXf, links: spLinks, panels: spPanels },
   settingsHelp: () => noticeTape.text,
   busText: () => busTape.text,
+  tapestry: () => ({ view: worldViewName, beads: lastTapestry?.beads.length ?? 0, spurs: lastTapestry?.spurs.length ?? 0 }),
+  tapestryHits: () => activeView().walkPoints(),
   stage: {
     paged: (force) => {
       forcePaged = force;

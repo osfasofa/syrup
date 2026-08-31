@@ -142,6 +142,10 @@ with the same grab-and-fling physics as every tape here:
   history left of the split); a rejoin curves them back into one — the
   merge, drawn as tape. The Tapestry is the standing argument for /splice.
 
+V1 SHIPPED as two projections of one model — the RECORD (play-order
+groove, edge → label event horizon, satellite discs for doors, spinning
+and scrubbable) and the LANES — toggled on the world page.
+
 Lazy and honest, per the loom's pricing: v1 beads only the current room's
 thread plus the spurs it knows (all local, zero network); v2 unrolls a held
 thread on request; v3 draws splices when /splice lands. It is the world

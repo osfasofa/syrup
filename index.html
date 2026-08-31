@@ -394,6 +394,10 @@
       .doorlist .chip.tunnel { display: inline-block; color: var(--purple); border-color: var(--purple); }
       .doorlist .chip.tunnel.locked { color: var(--dim); border-color: var(--edge); border-style: dashed; }
       body.paged #stage .pages > #worldview .doorlist { flex: 1 1 auto; min-height: 0; }
+      #tapestry { display: block; width: 100%; height: clamp(11rem, 40vh, 18rem); touch-action: none; cursor: grab; flex: 0 0 auto; }
+      #tapestry:active { cursor: grabbing; }
+      .worldtoggle button { font-size: 0.72rem; min-height: 30px; padding: 0.15rem 0.6rem; color: var(--dim); }
+      .worldtoggle button.on { color: var(--purple); border-color: var(--purple); }
       /* the console completes like a terminal: chips above the box, Tab on a keyboard */
       .sayhints { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; padding: 0 3px; }
       .sayhints[hidden] { display: none; }
@@ -846,6 +850,11 @@
       </section>
       <section class="card" id="worldview">
         <header><h2>WORLD</h2></header>
+        <div class="row worldtoggle">
+          <button id="wv-disc">disc</button>
+          <button id="wv-lanes">lanes</button>
+        </div>
+        <canvas id="tapestry" aria-label="the room's history and its doors — a record or lanes; drag it, pinch it, tap a door to walk"></canvas>
         <ol class="doorlist" id="doorlist"></ol>
       </section>
       <section class="card tapecard" id="tape-panels">

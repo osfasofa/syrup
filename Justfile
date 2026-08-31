@@ -62,6 +62,13 @@ deploy: build-wasm-release bank
     npx -y vercel deploy --prebuilt --prod --yes
 
 # A preview deploy (its own URL), same recipe.
+# Stage: a preview deploy pinned to ONE fixed URL — prod untouched.
+# Experimental work ships here; `just deploy` stays the blessed path.
+stage: build-wasm-release bank
+    npm run typecheck
+    SK_DSP_WASM=target/wasm-opt/sk_dsp.wasm npx -y vercel build --yes
+    url=$(npx -y vercel deploy --prebuilt --yes) && npx -y vercel alias set "$url" prometheizz-tapestry.vercel.app
+
 deploy-preview: build-wasm-release bank
     npm run typecheck
     SK_DSP_WASM=target/wasm-opt/sk_dsp.wasm npx -y vercel build --yes

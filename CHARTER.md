@@ -588,6 +588,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     feed and never ride the bus; the spoken word posts as any note, so a secret spreads by
     being said where others stand. Open edges, recorded: a hidden trigger cannot yet be
     unhidden, and two triggers on one word both answer.
+62. **The Tapestry: one model, two projections** (VISION; owner chose both). The world page
+    draws the room's history above its door list — as THE RECORD (an Archimedean groove wound
+    in play order from the outer edge in toward the label, the event horizon; doors peel off
+    tangentially to satellite discs orbiting the rim — solid and walkable when held, dashed
+    silhouettes when sealed; it spins, a hand scrubs it) or as THE LANES (threads through
+    time, spurs curving off at their timestamps). One shared model from the room's entries
+    (createdAt is real wall-clock); a toggle above the canvas, remembered per device. And from
+    this day experimental work ships to the staging alias (just stage →
+    prometheizz-tapestry.vercel.app); just deploy touches production only on the owner's word.
 
 ## 7. Open questions
 
