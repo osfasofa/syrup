@@ -2560,12 +2560,10 @@ function paintStage(): void {
       const c = cards.get(id);
       if (c) strip.appendChild(c);
     }
-    // The footer (the link, the notes) is the last page on a phone: it
-    // cannot sit under the bar, and it is not a card anyone arranges.
+    // The footer (the link, the notes) is the last page on a phone: it is
+    // not a card anyone arranges.
     strip.appendChild(footer);
     stage.appendChild(strip);
-    const bar = el('pager');
-    bar.textContent = '';
     const names = [...shown.map((id) => CARD_NAMES[id] ?? id), 'link'];
     pageNames = names;
     // The phone lands on the session: the chat is the front door (owner,
@@ -2576,13 +2574,6 @@ function paintStage(): void {
       if (si >= 0) page = si;
     }
     page = Math.min(page, names.length - 1);
-    names.forEach((name, i) => {
-      const b = document.createElement('button');
-      b.textContent = name;
-      b.classList.toggle('on', i === page);
-      b.addEventListener('click', () => goPage(i));
-      bar.appendChild(b);
-    });
     strip.style.transform = `translateX(${String(-page * 100)}%)`;
   } else {
     if (footer.parentElement !== main) main.appendChild(footer);
@@ -2627,9 +2618,6 @@ function goPage(i: number): void {
   page = Math.max(0, Math.min(pages - 1, i));
   const strip = stage.querySelector<HTMLElement>('.pages');
   if (strip) strip.style.transform = `translateX(${String(-page * 100)}%)`;
-  el('pager')
-    .querySelectorAll('button')
-    .forEach((b, k) => b.classList.toggle('on', k === page));
   paintPagehead();
 }
 

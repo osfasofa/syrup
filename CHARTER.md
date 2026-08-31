@@ -166,9 +166,9 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     per browser, one reset back to the desk. Only with the footer's `arrange` on — off, no card
     reacts to a hand, so a platter is always a platter. Moving a card never changes what it is.
 18. **A phone shows one card at a time** (owner, 2026-08-29). Below 62rem the stage is a strip of
-    pages, one card each, with a bottom bar naming them; a sticky header at the top says where
-    you are and steps either way (owner, 2026-08-31: the bottom bar is a long reach on a narrow
-    screen). A swipe anywhere that is not an instrument turns the page — anything interactive (a
+    pages, one card each; a sticky header at the top says where you are and steps either way,
+    and that is the whole chrome — the bottom bar is gone (owner, 2026-08-31: it took space and
+    sat over the chat). A swipe anywhere that is not an instrument turns the page — anything interactive (a
     button, a slider, a canvas, a draggable pick) keeps its hand, and a platter under a finger is
     a platter. The tiling above is
     the desk's; a phone has no room to arrange, so `arrange` is not offered there. The footer
