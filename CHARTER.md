@@ -504,6 +504,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     sleep. A looping row's tape is grabbable: hold and it follows the finger (the crawl
     pauses), let go and it rolls on — so the marquee is frame-driven now, not a CSS animation,
     and its place survives re-renders.
+49. **The room you are in shows who is in it** (owner, 2026-08-31, a bug and a re-stack). The
+    links list's current row carries LIVE presence — "here now: you, them" in their colours —
+    and repaints when presence changes; stale metadata is for the other rows. The spool page's
+    keys re-stack: copy-the-link and new-link side by side, burn-everything full-width beneath.
+    The fine print rolls on a ticker with words true to this release, not the instrument's.
 
 ## 7. Open questions
 

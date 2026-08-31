@@ -2154,11 +2154,32 @@ async function renderLinksDesk(): Promise<void> {
     }
     const who = document.createElement('span');
     who.className = 'lwho';
-    const m = row.meta;
-    const ago = m ? Math.round((now - m.lastSeen) / 60000) : null;
-    who.textContent = m
-      ? `${m.who.join(', ')} · ${String(m.takes)} take${m.takes === 1 ? '' : 's'}${ago !== null ? ` · ${ago < 60 ? `${String(ago)}m` : `${String(Math.round(ago / 60))}h`} ago` : ''}`
-      : 'never opened here';
+    if (session && row.code === session.spool.code) {
+      // The room you are IN shows its live presence, not stale metadata.
+      const add = (t: string, c?: string): void => {
+        const sp = document.createElement('span');
+        sp.textContent = t;
+        if (c) {
+          sp.style.color = c;
+          sp.style.fontWeight = '700';
+        }
+        who.appendChild(sp);
+      };
+      add('here now: ');
+      add(session.who, colorOf(session.device));
+      for (const pr of session.peers()) {
+        add(', ');
+        add(pr.who, colorOf(pr.device));
+      }
+      const takes = row.meta?.takes ?? 0;
+      if (takes) add(` · ${String(takes)} take${takes === 1 ? '' : 's'}`);
+    } else {
+      const m = row.meta;
+      const ago = m ? Math.round((now - m.lastSeen) / 60000) : null;
+      who.textContent = m
+        ? `${m.who.join(', ')} · ${String(m.takes)} take${m.takes === 1 ? '' : 's'}${ago !== null ? ` · ${ago < 60 ? `${String(ago)}m` : `${String(Math.round(ago / 60))}h`} ago` : ''}`
+        : 'never opened here';
+    }
     li.appendChild(who);
     if (row.link && (!session || row.code !== session.spool.code)) {
       const open = document.createElement('button');
@@ -2611,6 +2632,7 @@ Session.start()
     paintStage();
     s.onPresence(() => {
       renderLink();
+      void renderLinksDesk();
       renderHands();
       noteLinkMeta();
     });
@@ -3290,6 +3312,16 @@ noticeTape.onExpand = () => {
 };
 tickerHelp('the spool desk — /name, /me, /spool; hold a key to fire it', '#8a7a96');
 
+// The fine print rolls instead of sitting: what this release actually is.
+const fineTickler = new Tickler(el<HTMLCanvasElement>('finetickler'), 14);
+fineTickler.feed('fine', () => [
+  { text: 'say it or send it — the room hears words and voice' },
+  { text: '  ·  ', color: '#4a4152' },
+  { text: 'a take lives in a private store; the link is the only key' },
+  { text: '  ·  ', color: '#4a4152' },
+  { text: 'everything stays on this device until you burn it' },
+]);
+
 const ttickler = new Tickler(el<HTMLCanvasElement>('ttickler'), 18);
 ttickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d', go: () => goToCard('cassette') }, { text: cassette.tickerText, go: () => goToCard('cassette') }], 40);
 ttickler.feed('tempo', () => [{ text: `${String(tempo.get().bpm)} bpm · ${String(tempo.get().meter.beats)}/${String(tempo.get().meter.unit)}`, go: () => goToCard('cassette') }], 14);
@@ -3672,6 +3704,7 @@ function frame(nowMs: number): void {
   spLinks.frame(nowMs);
   spPanels.frame(nowMs);
   noticeTape.frame(nowMs);
+  fineTickler.frame(nowMs);
   etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
@@ -3743,6 +3776,7 @@ window.__syrup = {
     spLinks.frame(nowMs);
     spPanels.frame(nowMs);
     noticeTape.frame(nowMs);
+    fineTickler.frame(nowMs);
     etickler.frame(nowMs);
   },
   stape: () => stape,

@@ -459,6 +459,10 @@
       .holdrow { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; max-width: 30rem; margin: 0.5rem auto; }
       .holdrow button { min-height: 46px; font-size: 0.78rem; width: 100%; }
       .holdrow button.arming { border-color: var(--purple); color: var(--ink); }
+      .burnrow { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 30rem; margin: 0.1rem auto 0.2rem; }
+      .burnrow button { min-height: 46px; font-size: 0.78rem; width: 100%; }
+      .burnrow button.arming { border-color: #e5533d; color: #e5533d; }
+      #finetickler { display: block; width: 100%; max-width: 30rem; height: 1.05rem; margin: 0.1rem auto 0; touch-action: none; cursor: grab; opacity: 0.75; }
       #burn.arming { border-color: #e5533d; color: #e5533d; }
       /* basic keeps the settings page plain: no mode key, status on the ticker */
       body.basic .moderow, body.basic #link-status { display: none; }
@@ -1018,17 +1022,18 @@
         </div>
         <div class="row linksrow">
           <button id="links-toggle" title="every link this device knows — get back to one, or forget it">links</button>
-          <button id="link-new" title="leave this link where it is and start a fresh one">new link</button>
         </div>
         <div id="linksdesk" hidden>
           <ol class="linkslist" id="linkslist"></ol>
         </div>
         <div class="row holdrow">
           <button id="share" title="hold to copy the session link">copy the link</button>
+          <button id="link-new" title="leave this link where it is and start a fresh one">new link</button>
+        </div>
+        <div class="row burnrow">
           <button id="burn" class="danger" title="hold — every tape, plate, link and setting on this device, gone">burn everything here</button>
         </div>
-        <p class="fine">a shared plate lives in a private store; the link is the only key to it. the relay sees sizes and timing, never sound.</p>
-        two turntables and a cassette in your browser. tapes live on this device.
+        <canvas id="finetickler" aria-label="the fine print, rolling by"></canvas>
       </footer>
     </main>
     <div id="ticklerbar">
