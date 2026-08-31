@@ -1658,16 +1658,25 @@ function rebuildStape(): void {
   paintStapeRow();
 }
 
+// Bound once: a hidden card's elements leave the DOM, so a lookup by id
+// mid-render throws (the owner's "missing #chistory") — references survive.
+const stapePlayBtn = el<HTMLButtonElement>('stape-play');
+const stapeBackBtn = el<HTMLButtonElement>('stape-back');
+const stapeStopBtn = el<HTMLButtonElement>('stape-stop');
+const stapeCounterEl = el('stape-counter');
+const stapeStatusEl = el('stape-status');
+const stapeNoteEl = el('stape-note');
+
 function paintStapeRow(): void {
-  el('stape-play').classList.toggle('on', stape.dir > 0);
-  el('stape-back').classList.toggle('on', stape.dir < 0);
+  stapePlayBtn.classList.toggle('on', stape.dir > 0);
+  stapeBackBtn.classList.toggle('on', stape.dir < 0);
   const clip = stape.clips.find((c) => stape.head >= c.at && stape.head < c.at + c.secs) ?? null;
-  el('stape-counter').textContent = fmtTime(Math.round(stape.head * 48000), 48000);
-  el('stape-status').textContent =
+  stapeCounterEl.textContent = fmtTime(Math.round(stape.head * 48000), 48000);
+  stapeStatusEl.textContent =
     stape.total > 0
       ? `${stape.dir > 0 ? 'playing ▸' : stape.dir < 0 ? 'playing ◂' : 'stopped'} · ${String(stape.clips.length)} voice take${stape.clips.length === 1 ? '' : 's'} · ${fmtTime(Math.round(stape.total * 48000), 48000)} of tape`
       : 'nothing on the tape yet — voice lands here as it is sent';
-  el('stape-note').textContent =
+  stapeNoteEl.textContent =
     stape.total > 0 && clip ? `under the head: ${clip.voice ? 'voice · ' : ''}${clip.who}` : '';
 }
 
@@ -1724,15 +1733,15 @@ function drawStape(): void {
   };
   stapeEl.addEventListener('pointerup', up);
   stapeEl.addEventListener('pointercancel', up);
-  el('stape-play').addEventListener('click', () => {
+  stapePlayBtn.addEventListener('click', () => {
     resume();
     stape.play(1);
   });
-  el('stape-back').addEventListener('click', () => {
+  stapeBackBtn.addEventListener('click', () => {
     resume();
     stape.play(-1);
   });
-  el('stape-stop').addEventListener('click', () => stape.stop());
+  stapeStopBtn.addEventListener('click', () => stape.stop());
 }
 
 // Say something: a note on the link, from the session card.
@@ -2061,8 +2070,10 @@ function crateItemShown(it: CrateItem): boolean {
 
 /** The history: the newest five of what the filter shows, each wearing its
  *  provenance — purple cut here, blue from the link, grey a bank record. */
+const chistoryEl = el('chistory');
+
 function renderHistory(items: CrateItem[]): void {
-  const listEl = el('chistory');
+  const listEl = chistoryEl;
   listEl.textContent = '';
   const chosen = cratePicker.chosen;
   for (const it of items.slice(0, 5)) {
