@@ -413,8 +413,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     sources plug in as feeds, each a function producing coloured text, each owning a slice of
     the tape in characters — words swap in and out, the tape's length holds steady, the loop
     never stops, and a finger can always grab it. The session's bar is one tickler with one
-    feed; a GLOBAL one runs at the foot of the whole instrument — the clock, deck A, deck B,
-    the cassette and the link, each on its own slice. A status is a tape too.
+    feed; ticklers STACK at the foot of the instrument like little bars: the global one (the
+    clock, deck A, deck B, the link), the tape deck's (the cassette, the tempo, the listener),
+    and the trouble ticker — the last few errors, timestamped, hidden until there is something
+    to confess. Words on a tickler can carry a PLACE: underlined, and a double-tap travels
+    there (a page on the phone, the card scrolled to on a desk). The page keeps clear of the
+    stack by measurement, not constants — a bar appearing pushes the room, not the content off
+    it. A status is a tape too.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

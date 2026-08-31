@@ -2797,22 +2797,78 @@ sessionTickler.feed('session', () => {
   return segs;
 });
 
-// The GLOBAL tickler: a thin serial bar at the foot of the whole page —
-// the clock, both decks, the cassette and the link, each a feed with its
-// own slice of tape, everywhere on the instrument.
+// Double-tap a tickler's words to GO there: a page on the phone, the card
+// scrolled to on the desk.
+function goToCard(id: string): void {
+  if (narrow.matches) {
+    const shown = leaves(layout.tree).filter((cid) => !layout.hidden.includes(cid));
+    const i = shown.indexOf(id);
+    if (i >= 0) goPage(i);
+    return;
+  }
+  cards.get(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// The GLOBAL tickler: the clock, both decks and the link, each a feed with
+// its own slice of tape, at the foot of the whole instrument.
 const gtickler = new Tickler(el<HTMLCanvasElement>('gtickler'), 20);
 gtickler.feed('clock', () => [{ text: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), color: '#e8dcef' }], 9);
-gtickler.feed('deck-a', () => [{ text: 'A ', color: '#a05ad6' }, { text: uiA.tickerText }], 34);
-gtickler.feed('deck-b', () => [{ text: 'B ', color: '#5bd1ff' }, { text: uiB.tickerText }], 34);
-gtickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d' }, { text: cassette.tickerText }], 30);
+gtickler.feed('deck-a', () => [{ text: 'A ', color: '#a05ad6', go: () => goToCard('deck-a') }, { text: uiA.tickerText, go: () => goToCard('deck-a') }], 34);
+gtickler.feed('deck-b', () => [{ text: 'B ', color: '#5bd1ff', go: () => goToCard('deck-b') }, { text: uiB.tickerText, go: () => goToCard('deck-b') }], 34);
 gtickler.feed('link', () => {
+  const go = (): void => goPage(pageNames.length - 1);
   if (!session) return [{ text: 'no link yet' }];
-  const segs: TickSeg[] = [{ text: session.spool.code.split('-').slice(0, 2).join(' '), color: '#e8dcef' }];
+  const segs: TickSeg[] = [{ text: session.spool.code.split('-').slice(0, 2).join(' '), color: '#e8dcef', go }];
   const here = session.peers();
   for (const pr of here) segs.push({ text: ' · ' }, { text: pr.who, color: colorOf(pr.device) });
   if (pipeline.busy) segs.push({ text: ' · sending…', color: '#e0a53d' });
   return segs;
 }, 40);
+
+// The TAPE DECK's tickler: the cassette, the listener and the tempo.
+const ttickler = new Tickler(el<HTMLCanvasElement>('ttickler'), 18);
+ttickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d', go: () => goToCard('cassette') }, { text: cassette.tickerText, go: () => goToCard('cassette') }], 40);
+ttickler.feed('tempo', () => [{ text: `${String(tempo.get().bpm)} bpm · ${String(tempo.get().meter.beats)}/${String(tempo.get().meter.unit)}`, go: () => goToCard('cassette') }], 14);
+ttickler.feed('listener', () => [{ text: 'L ', color: '#e5533d', go: () => goToCard('listener') }, { text: listenerTickerText(), go: () => goToCard('listener') }], 30);
+
+function listenerTickerText(): string {
+  return cards.get('listener')?.querySelector('.status')?.textContent ?? '';
+}
+
+// The page keeps clear of the bar by measurement, not by constants: the
+// stack grows a bar when trouble shows, and the padding follows.
+{
+  const bar = el('ticklerbar');
+  const setH = (): void => {
+    document.documentElement.style.setProperty('--ticklerbar-h', `${String(Math.ceil(bar.getBoundingClientRect().height))}px`);
+  };
+  new ResizeObserver(setH).observe(bar);
+  setH();
+}
+
+// The TROUBLE tickler: the last few errors, timestamped, rolling — hidden
+// while there is nothing to confess.
+const errLog: { at: string; text: string }[] = [];
+const eticklerEl = el<HTMLCanvasElement>('etickler');
+const etickler = new Tickler(eticklerEl, 16);
+etickler.feed('errors', () => {
+  eticklerEl.hidden = errLog.length === 0;
+  return errLog.flatMap((er): TickSeg[] => [
+    { text: `${er.at} `, color: '#4a4152' },
+    { text: er.text, color: '#e5533d' },
+    { text: '   ' },
+  ]);
+});
+function logTrouble(text: string): void {
+  const t = text.trim();
+  if (!t) return;
+  if (errLog[errLog.length - 1]?.text === t) return;
+  errLog.push({ at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), text: t.slice(0, 120) });
+  if (errLog.length > 4) errLog.shift();
+}
+new MutationObserver(() => logTrouble(errEl.textContent ?? '')).observe(errEl, { childList: true, characterData: true, subtree: true });
+window.addEventListener('error', (e) => logTrouble(e.message));
+window.addEventListener('unhandledrejection', (e) => logTrouble(String((e as PromiseRejectionEvent).reason ?? 'a promise failed')));
 
 /** The session page wears the spool's own name — "amber ember", not
  *  "session" — so the front door says WHICH room this is. */
@@ -3058,6 +3114,8 @@ function frame(nowMs: number): void {
   paintStapeRow();
   sessionTickler.frame(nowMs);
   gtickler.frame(nowMs);
+  ttickler.frame(nowMs);
+  etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
     lastStapeDir = stape.dir;
@@ -3119,6 +3177,8 @@ window.__syrup = {
     paintStapeRow();
     sessionTickler.frame(nowMs);
     gtickler.frame(nowMs);
+    ttickler.frame(nowMs);
+    etickler.frame(nowMs);
   },
   stape: () => stape,
   stage: {
