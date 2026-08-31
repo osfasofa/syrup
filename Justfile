@@ -67,7 +67,7 @@ deploy: build-wasm-release bank
 stage: build-wasm-release bank
     npm run typecheck
     SK_DSP_WASM=target/wasm-opt/sk_dsp.wasm npx -y vercel build --yes
-    url=$(npx -y vercel deploy --prebuilt --yes) && npx -y vercel alias set "$url" prometheizz-tapestry.vercel.app
+    url=$(npx -y vercel deploy --prebuilt --yes 2>/dev/null | grep -Eo 'https://[a-z0-9.-]+\.vercel\.app' | tail -1) && test -n "$url" && npx -y vercel alias set "$url" prometheizz-tapestry.vercel.app
 
 deploy-preview: build-wasm-release bank
     npm run typecheck
