@@ -42,6 +42,11 @@ export async function deskLinks(): Promise<DeskLink[]> {
   return rows.map((r) => ({ ...r, meta: readMeta(r.code) }));
 }
 
+/** Give a spool a name of this device's own. */
+export function labelLink(code: string, label: string): void {
+  stash.label(code, label);
+}
+
 /** Forget one link on this device: its local database, its metadata, its
  *  share intents. The audio plates it carried stay in the crate. */
 export async function forgetLink(code: string): Promise<void> {

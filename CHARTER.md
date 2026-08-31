@@ -466,6 +466,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     first words typed are the name, stamped by enter, the send arrow or the key itself. Until
     then nothing talks: no notes, no mic. Once stamped the bars call you by name (41) and the
     settings page's name field agrees.
+43. **The settings page earns its keep** (owner, 2026-08-31, with a screenshot). Basic's second
+    page is called SETTINGS, not links. Its status — you, your colour, who is here, the spool's
+    name — rides a ticker at the top, and that ticker is also the helper voice: the two big
+    block keys at the bottom, copy-the-link and burn-everything, fire only on a HOLD; a tap
+    just asks the ticker to explain. The links live in a bordered scroll window and never cut
+    off at the edge. A spool can wear an alias — stash.label, this device's name for it, worn
+    by the page header, the ticker, the list and the links tape. The mode key does not show in
+    basic (this is the public demo face; ?mode=full remains the door).
 
 ## 7. Open questions
 

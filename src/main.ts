@@ -23,7 +23,7 @@ import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
-import { deskLinks, forgetLink, readMeta, writeMeta } from './spool/links';
+import { deskLinks, forgetLink, labelLink, readMeta, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
 import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './plates/store';
@@ -1981,7 +1981,6 @@ const linksDesk = el('linksdesk');
 const linksList = el('linkslist');
 const linksToggle = el<HTMLButtonElement>('links-toggle');
 const burnBtn = el<HTMLButtonElement>('burn');
-const burnNote = el('burn-note');
 
 function noteLinkMeta(): void {
   const s = session;
@@ -2006,7 +2005,8 @@ async function renderLinksDesk(): Promise<void> {
     const li = document.createElement('li');
     const code = document.createElement('span');
     code.className = 'lcode';
-    code.textContent = row.code;
+    code.textContent = row.label ?? row.code;
+    code.title = row.code;
     li.appendChild(code);
     if (session && row.code === session.spool.code) {
       const here = document.createElement('span');
@@ -2069,21 +2069,7 @@ el<HTMLButtonElement>('link-new').addEventListener('click', () => {
 // Burn everything on this device: two taps, then the tapes, the plates,
 // the links and every syrup setting go — the OPFS trees, the IndexedDB
 // databases, the localStorage keys. Peers' copies are their own.
-let burnArmed = 0;
-burnBtn.addEventListener('click', () => {
-  const now = Date.now();
-  if (now - burnArmed > 6000) {
-    burnArmed = now;
-    burnBtn.classList.add('armed');
-    burnBtn.textContent = 'sure? tap again to burn it all';
-    burnNote.textContent = 'every tape, plate, link and setting on THIS device';
-    setTimeout(() => {
-      burnBtn.classList.remove('armed');
-      burnBtn.textContent = 'burn everything here';
-      burnNote.textContent = '';
-    }, 6000);
-    return;
-  }
+const doBurn = (): void => {
   burnBtn.disabled = true;
   burnBtn.textContent = 'burning…';
   void (async () => {
@@ -2119,6 +2105,12 @@ burnBtn.addEventListener('click', () => {
   })().catch(() => {
     location.replace(location.pathname);
   });
+};
+holdKey(burnBtn, {
+  ms: 1600,
+  help: 'hold to burn — every tape, plate, link and setting on THIS device',
+  arm: 'holding — it all burns if you stay…',
+  fire: doBurn,
 });
 
 // Say something: a note on the link, from the session card.
@@ -2132,6 +2124,46 @@ function paintPresence(): void {
   sayInput.placeholder = name ? `type something, ${name}` : 'what is your name?';
   const t = el<HTMLButtonElement>('talk');
   if (!t.classList.contains('rec')) t.textContent = name ? `hold to talk, ${name}` : 'stamp your name';
+}
+
+/** The settings ticker's transient voice: a helping word that rolls for a
+ *  few seconds, then gives the tape back to the status. */
+let helperMsg: { text: string; color: string; until: number } | null = null;
+function tickerHelp(text: string, color = '#e0a53d'): void {
+  helperMsg = { text, color, until: Date.now() + 6000 };
+}
+
+/** A key you must HOLD: a tap only asks the ticker to explain. */
+function holdKey(btn: HTMLButtonElement, spec: { help: string; arm: string; ms?: number; fire: () => void }): void {
+  const ms = spec.ms ?? 900;
+  let t: number | null = null;
+  const clear = (): void => {
+    if (t !== null) window.clearTimeout(t);
+    t = null;
+    btn.classList.remove('arming');
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    clear();
+    btn.classList.add('arming');
+    tickerHelp(spec.arm);
+    t = window.setTimeout(() => {
+      clear();
+      spec.fire();
+    }, ms);
+    try {
+      btn.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic */
+    }
+  });
+  const up = (): void => {
+    if (t !== null) {
+      clear();
+      tickerHelp(spec.help);
+    }
+  };
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', () => clear());
 }
 
 /** First join: the chat asks "what is your name?" and nothing talks until
@@ -2318,6 +2350,19 @@ function renderLink(): void {
 }
 
 const whoami = el<HTMLInputElement>('whoami');
+const aliasEl = el<HTMLInputElement>('alias');
+let aliasCache = '';
+aliasEl.addEventListener('change', () => {
+  const sess = session;
+  if (!sess) return;
+  const v = aliasEl.value.trim().slice(0, 32);
+  labelLink(sess.spool.code, v);
+  aliasCache = v;
+  paintStage();
+  tickerHelp(v ? `the spool wears "${v}" here` : 'alias cleared — back to the code');
+  void renderLinksDesk();
+  void refreshLinkSpindle();
+});
 whoami.addEventListener('change', () => {
   setDeviceName(whoami.value);
   whoami.value = deviceName();
@@ -2326,17 +2371,22 @@ whoami.addEventListener('change', () => {
   paintPresence();
 });
 paintPresence();
-el<HTMLButtonElement>('share').addEventListener('click', () => {
-  if (!session) return;
-  const link = session.link;
-  void navigator.clipboard
-    .writeText(link)
-    .then(() => {
-      linkStatus.textContent = 'copied — send it to someone';
-    })
-    .catch(() => {
-      prompt('the link', link);
-    });
+holdKey(el<HTMLButtonElement>('share'), {
+  help: 'hold it to copy the link — a tap only asks',
+  arm: 'holding — the link is nearly yours…',
+  fire: () => {
+    if (!session) return;
+    const link = session.link;
+    void navigator.clipboard
+      .writeText(link)
+      .then(() => {
+        linkStatus.textContent = 'copied — send it to someone';
+        tickerHelp('copied — send it to someone', '#7ee787');
+      })
+      .catch(() => {
+        prompt('the link', link);
+      });
+  },
 });
 const onSessionReady: ((s: Session) => void)[] = [];
 Session.start()
@@ -2356,6 +2406,12 @@ Session.start()
     // Presence: say who this device is, and hear who else is here.
     whoami.value = deviceName();
     paintPresence();
+    void deskLinks().then((rows) => {
+      const r = rows.find((x) => x.code === s.spool.code);
+      aliasCache = r?.label ?? '';
+      aliasEl.value = aliasCache;
+      paintStage();
+    });
     s.hello();
     paintStage();
     s.onPresence(() => {
@@ -2839,7 +2895,7 @@ function paintStage(): void {
     stage.appendChild(strip);
     const names = [
       ...shown.map((id) => (id === 'session' ? sessionPageName() : (CARD_NAMES[id] ?? id))),
-      'links',
+      basic ? 'settings' : 'links',
     ];
     pageNames = names;
     // The phone lands on the session: the chat is the front door (owner,
@@ -3002,6 +3058,25 @@ if (basic) {
   gtickler.remove('deck-b');
 }
 
+// The settings page's ticker: you, your colour, who is here, the spool's
+// name — and the helper voice the big hold-keys speak through.
+const settingsTicker = new Tickler(el<HTMLCanvasElement>('settingsticker'), 16);
+settingsTicker.feed('help', () => {
+  if (helperMsg && Date.now() < helperMsg.until) return [{ text: `  ${helperMsg.text}  `, color: helperMsg.color }];
+  return [];
+});
+settingsTicker.feed('status', () => {
+  if (!session) return [{ text: 'starting…' }];
+  const segs: TickSeg[] = [
+    { text: 'you: ' },
+    { text: session.who, color: colorOf(session.device) },
+    { text: ` · ${session.status}` },
+    { text: ` · ${aliasCache || session.spool.code}`, color: '#cdbcd9' },
+  ];
+  for (const pr of session.peers()) segs.push({ text: ' · ' }, { text: pr.who, color: colorOf(pr.device) });
+  return segs;
+});
+
 const ttickler = new Tickler(el<HTMLCanvasElement>('ttickler'), 18);
 ttickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d', go: () => goToCard('cassette') }, { text: cassette.tickerText, go: () => goToCard('cassette') }], 40);
 ttickler.feed('tempo', () => [{ text: `${String(tempo.get().bpm)} bpm · ${String(tempo.get().meter.beats)}/${String(tempo.get().meter.unit)}`, go: () => goToCard('cassette') }], 14);
@@ -3033,7 +3108,7 @@ async function refreshLinkSpindle(): Promise<void> {
       : rows.slice(0, 12).flatMap((r, i) => [
           ...(i > 0 ? [{ text: ' · ', color: '#4a4152' }] : []),
           {
-            text: r.code,
+            text: r.label ?? r.code,
             color: r.code === cur ? '#a05ad6' : undefined,
             go:
               r.code === cur
@@ -3117,6 +3192,7 @@ window.addEventListener('unhandledrejection', (e) => logTrouble(String((e as Pro
 /** The session page wears the spool's own name — "amber ember", not
  *  "session" — so the front door says WHICH room this is. */
 function sessionPageName(): string {
+  if (aliasCache) return aliasCache;
   const code = session?.spool.code;
   if (!code) return 'session';
   return code.split('-').slice(0, 2).join(' ');
@@ -3380,6 +3456,7 @@ function frame(nowMs: number): void {
   spXf.frame(nowMs);
   spLinks.frame(nowMs);
   spPanels.frame(nowMs);
+  settingsTicker.frame(nowMs);
   etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
@@ -3414,6 +3491,7 @@ declare global {
       stage: { paged: (force: boolean | null) => void; page: () => number; go: (i: number) => void };
       stape: () => SessionTape;
       spindles: { xf: Spindle; links: Spindle; panels: Spindle };
+      settingsHelp: () => string;
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -3447,10 +3525,12 @@ window.__syrup = {
     spXf.frame(nowMs);
     spLinks.frame(nowMs);
     spPanels.frame(nowMs);
+    settingsTicker.frame(nowMs);
     etickler.frame(nowMs);
   },
   stape: () => stape,
   spindles: { xf: spXf, links: spLinks, panels: spPanels },
+  settingsHelp: () => (helperMsg && Date.now() < helperMsg.until ? helperMsg.text : ''),
   stage: {
     paged: (force) => {
       forcePaged = force;

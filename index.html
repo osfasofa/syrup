@@ -412,13 +412,27 @@
       .linksrow button, .dangerrow button { font-size: 0.72rem; color: var(--dim); }
       #links-toggle.on { color: var(--purple); border-color: var(--purple); }
       #linksdesk[hidden] { display: none; }
-      .linkslist { list-style: none; margin: 0; padding: 0.1rem 0.2rem; display: grid; gap: 0.25rem; font-size: 0.74rem; text-align: left; max-height: 12rem; overflow-y: auto; }
-      .linkslist li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.4rem; border: 1px solid var(--edge); border-radius: 8px; }
+      .linkslist { list-style: none; margin: 0 auto; padding: 0.3rem; display: grid; gap: 0.25rem; font-size: 0.74rem; text-align: left; max-height: 10.5rem; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--edge); border-radius: 10px; max-width: 30rem; }
+      .linkslist li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.4rem; border: 1px solid var(--edge); border-radius: 8px; min-width: 0; }
+      .linkslist .lcode { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9rem; flex: 0 1 auto; }
       .linkslist .lcode { font-weight: 700; color: var(--ink); }
-      .linkslist .lwho { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .linkslist .lwho { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
       .linkslist .lhere { color: var(--purple); }
       .linkslist button { margin-left: auto; font-size: 0.7rem; min-height: 28px; padding: 0.1rem 0.5rem; }
       .linkslist button + button { margin-left: 0.25rem; }
+      /* the settings page's own ticker: who you are, who is here — and the
+         helper voice the big keys speak through */
+      #settingsticker { display: block; width: 100%; max-width: 30rem; height: 1.2rem; margin: 0 auto 0.4rem; touch-action: none; cursor: grab; }
+      body:not(.paged) #settingsticker { display: none; }
+      /* the two big keys: HOLD to fire; a tap only asks the ticker */
+      .holdrow { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; max-width: 30rem; margin: 0.5rem auto; }
+      .holdrow button { min-height: 46px; font-size: 0.78rem; width: 100%; }
+      .holdrow button.arming { border-color: var(--purple); color: var(--ink); }
+      #burn.arming { border-color: #e5533d; color: #e5533d; }
+      /* basic keeps the settings page plain: no mode key, status on the ticker */
+      body.basic .moderow, body.basic #link-status { display: none; }
+      body.basic footer .link { flex-direction: column; }
+      body.basic footer .link input { width: 100%; max-width: 24rem; }
       #burn { color: var(--warn); border-color: var(--warn); }
       #burn.armed { background: #3a1c22; }
       .dangerrow .note { font-size: 0.68rem; color: var(--dim); }
@@ -944,6 +958,7 @@
       <div id="ghost"></div>
 
       <footer>
+        <canvas id="settingsticker" aria-label="who you are, who is here, and a helping word"></canvas>
         <div class="arrange">
           <button id="arrange" title="drag cards around like windows; they tile themselves">arrange</button>
           <span class="hiddenlist" id="hiddenlist"></span>
@@ -951,7 +966,7 @@
         </div>
         <div class="link" data-role="link">
           <input id="whoami" type="text" placeholder="your name" maxlength="24" aria-label="what the link calls you" title="what the link calls you — shown to whoever holds it" />
-          <button id="share" title="copy the session link">copy the link</button>
+          <input id="alias" type="text" placeholder="name this spool" maxlength="32" aria-label="an alias for this spool — yours alone" title="what this device calls the spool — yours alone" />
           <span id="link-status" class="note"></span>
         </div>
         <div class="row moderow">
@@ -963,10 +978,10 @@
         </div>
         <div id="linksdesk" hidden>
           <ol class="linkslist" id="linkslist"></ol>
-          <div class="row dangerrow">
-            <button id="burn" class="danger" title="every tape, plate, link and setting on this device — gone">burn everything here</button>
-            <span class="note" id="burn-note"></span>
-          </div>
+        </div>
+        <div class="row holdrow">
+          <button id="share" title="hold to copy the session link">copy the link</button>
+          <button id="burn" class="danger" title="hold — every tape, plate, link and setting on this device, gone">burn everything here</button>
         </div>
         <p class="fine">a shared plate lives in a private store; the link is the only key to it. the relay sees sizes and timing, never sound.</p>
         two turntables and a cassette in your browser. tapes live on this device.
