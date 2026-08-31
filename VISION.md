@@ -121,6 +121,32 @@ user-authored Easter eggs possible with zero trust machinery:
 All of it is convention on the shipped SDK — ignore-and-preserve keeps every
 other client sane, and nothing above adds a spec sentence.
 
+## The Tapestry (proposed: the world drawn as threads)
+
+*Appended 2026-08-31, owner asking for "a visual graph of everything that
+happens on a spool and what spools come off of what… like a git flow with
+the threads coming out and coming back in."*
+
+Not boxes and arrows — THREADS OF TAPE, on a canvas, scrolled through time
+with the same grab-and-fling physics as every tape here:
+
+- every spool is a horizontal thread; the room you stand in runs bright
+  through the centre;
+- entries are beads: notes as ticks, voice takes as segments with real
+  duration, doors as diamonds, keys as glints, crossings-out as gaps —
+  the rhythm of a room visible at a glance;
+- a branch PEELS OFF at the door's timestamp, a smooth curve into its own
+  lane; a sealed reference is a dim dashed stub that fades after a
+  centimetre — the trust grades draw themselves;
+- a splice divides one thread into two parallel lanes (sharing bead
+  history left of the split); a rejoin curves them back into one — the
+  merge, drawn as tape. The Tapestry is the standing argument for /splice.
+
+Lazy and honest, per the loom's pricing: v1 beads only the current room's
+thread plus the spurs it knows (all local, zero network); v2 unrolls a held
+thread on request; v3 draws splices when /splice lands. It is the world
+screen's grown-up form — the list was v1 of the map.
+
 ## Open questions for the planning table
 
 1. ~~The unlock~~ — answered: secret commands, learned by use or by gift;
