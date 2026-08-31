@@ -383,6 +383,7 @@
       .feed li > b { flex: 0 0 auto; }
       .feed .chip { flex: 0 0 auto; }
       .feed .ftext { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+      .feed .chip.tunnel { display: inline-block; color: var(--purple); border-color: var(--purple); margin: 0 0.2rem; }
       .feed .ftrack { display: inline-flex; gap: 28px; }
       .feed .ftext.loop { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); touch-action: pan-y; cursor: grab; }
       .feed .ftext.loop:active { cursor: grabbing; }
@@ -758,7 +759,7 @@
           <button id="memo-forget">forget</button>
         </div>
         <div class="row sayrow">
-          <input id="say" type="text" placeholder="type something" maxlength="120" aria-label="type something" />
+          <input id="say" type="text" placeholder="type something" maxlength="500" aria-label="type something" />
           <button id="say-send" title="say it (or hit Enter)" aria-label="say it">➤</button>
         </div>
         <div class="row talkrow" id="talkrow">

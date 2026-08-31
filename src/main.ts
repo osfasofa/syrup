@@ -1465,6 +1465,16 @@ feedEl.addEventListener('pointerup', feedGrabEnd);
 feedEl.addEventListener('pointercancel', feedGrabEnd);
 feedEl.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
+  const tun = t.closest('.tunnel');
+  if (tun instanceof HTMLElement) {
+    const link = tun.getAttribute('data-link');
+    if (link) {
+      tickerHelp('through the tunnel…', '#cdbcd9');
+      location.href = link;
+      location.reload();
+    }
+    return;
+  }
   if (t.closest('button')) return;
   if (feedMoved > 8) {
     feedMoved = 0;
@@ -1513,7 +1523,7 @@ function renderFeed(): void {
         g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
         feedLine(li, body, g);
       } else {
-        feedLine(li, body);
+        feedLine(li, ...noteBodyParts(e.body));
       }
       if (!gone && d?.device === session.device) {
         const trash = document.createElement('button');
@@ -2380,6 +2390,45 @@ function stampName(raw: string): void {
   renderLink();
   paintPresence();
 }
+/** A spool link, found in pasted or typed text. */
+function parseSpoolLink(text: string): { code: string; link: string } | null {
+  const m = /https?:\/\/\S+#spool=\S+/.exec(text);
+  if (!m) return null;
+  try {
+    const u = new URL(m[0]);
+    const code = new URLSearchParams(u.hash.slice(1)).get('spool');
+    return code ? { code, link: m[0] } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A note's body, with any spool link OBFUSCATED into a tunnel chip:
+ *  "⇒ code", never the key-bearing URL (owner, 2026-08-31). */
+function noteBodyParts(text: string): (Node | string)[] {
+  const re = /https?:\/\/\S+#spool=\S+/g;
+  const out: (Node | string)[] = [];
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const i = m.index;
+    if (i > last) out.push(text.slice(last, i));
+    const lk = parseSpoolLink(m[0]);
+    if (lk) {
+      const b = document.createElement('button');
+      b.className = 'chip tunnel';
+      b.textContent = `⇒ ${lk.code}`;
+      b.setAttribute('data-link', lk.link);
+      b.title = 'a tunnel — through to that room';
+      out.push(b);
+    } else {
+      out.push(m[0]);
+    }
+    last = i + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 /** Slash commands: the only way configuration changes (owner, 2026-08-31).
  *  Bare commands read the value onto the notice tape instead. */
 function handleCommand(raw: string): void {
@@ -2424,6 +2473,22 @@ function sayIt(): void {
   if (text.startsWith('/')) {
     handleCommand(text);
     sayInput.value = '';
+    return;
+  }
+  // No URL bar in the app: a BARE pasted spool link is a door — open it.
+  // A link among words is a tunnel shared into the chat instead.
+  const lk = parseSpoolLink(text);
+  if (lk && text === lk.link) {
+    sayInput.value = '';
+    if (session && lk.code === session.spool.code) {
+      tickerHelp('that link is this room — you are already here');
+      return;
+    }
+    tickerHelp(`a spool link — opening ${lk.code}…`, '#cdbcd9');
+    window.setTimeout(() => {
+      location.href = lk.link;
+      location.reload();
+    }, 350);
     return;
   }
   if (!deviceName().trim()) {

@@ -519,6 +519,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     QUEUED, and fires the moment the sound is actually here, the context runs and the app is
     visible — retrying for half a minute. A tape mid-listen is never hijacked, and typing now
     wakes the audio context the way a touch always has.
+52. **Links paste in, and tunnels open out** (owner, 2026-08-31: "we need a way to paste in
+    links… you don't have a URL bar"). The console reads what lands in it: a BARE spool link
+    pasted into the chat box opens that room (your own link just says so); a link among words
+    winds as a note but shows OBFUSCATED — a "⇒ code" tunnel chip, never the key-bearing URL —
+    and a click goes through, stashing the room among your links as any open does.
 
 ## 7. Open questions
 
