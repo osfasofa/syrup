@@ -387,7 +387,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     steps — buttons, or a two-finger pinch that clicks a level each third-again — and a take
     arriving over the wire GROWS in from the right at 1x while the view eases to the right edge,
     the output bar announcing "◉ new voice from <who>". The tape seen growing is the knock at
-    the door.
+    the door. The view clamps to the tape's edges — never past the start or the end; a tape
+    shorter than the window hugs the start. The transport and zoom are small icon keys (◀ ▶ ■
+    − +), the say line sits above hold-to-talk with its send inset as an arrow, trash is a
+    trash glyph, and everything squashes to a phone in either orientation. And the chat's play
+    IS the timeline playing (owner, 2026-08-31): a voice row plays its clip alone at its spot —
+    highlighted in the feed and on the strip, the transport lit — and stops at the clip's end.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still

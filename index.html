@@ -354,8 +354,14 @@
       #talk { width: 100%; min-height: 44px; }
       .memorow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
       .memorow button { min-height: 44px; }
-      .sayrow { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; align-items: center; }
-      #say-send { min-height: 40px; font-size: 0.74rem; color: var(--dim); }
+      .sayrow { position: relative; display: grid; grid-template-columns: 1fr; }
+      .sayrow #say { width: 100%; box-sizing: border-box; padding-right: 2.8rem; }
+      #say-send { position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%); min-height: 30px; min-width: 2.2rem; padding: 0.1rem 0.4rem; font-size: 0.8rem; color: var(--purple); border: none; background: transparent; }
+      .stape-row { gap: 0.3rem; }
+      .stape-row button { min-height: 32px; min-width: 2.3rem; padding: 0.1rem 0.35rem; font-size: 0.8rem; color: var(--dim); }
+      .stape-row button.on { color: var(--purple); border-color: var(--purple); }
+      .session-box .feed li { overflow-wrap: anywhere; min-width: 0; }
+      .session-box .feed li.playing { background: #191221; border-radius: 6px; }
       #outbar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #outbar { display: flex; gap: 0.6rem; align-items: baseline; border-top: 1px solid var(--edge); padding: 0.3rem 0.2rem calc(0.1rem + 0px); font-size: 0.7rem; color: var(--dim); text-align: left; }
       #outbar #outbar-note { margin-left: auto; color: var(--warn); }
@@ -576,11 +582,11 @@
         <header><h2>SESSION</h2></header>
         <canvas id="stape" aria-label="the session's timeline — every voice take on the link, end to end; drag to move the head, pinch to zoom"></canvas>
         <div class="row stape-row">
-          <button id="stape-back" title="play the timeline backwards">◀ play</button>
-          <button id="stape-play" title="play the timeline">play ▶</button>
-          <button id="stape-stop">stop</button>
-          <button id="stape-zoom-out" title="see more of the tape">−</button>
-          <button id="stape-zoom-in" title="see less of the tape, closer">+</button>
+          <button id="stape-back" title="play the timeline backwards" aria-label="play backwards">◀</button>
+          <button id="stape-play" title="play the timeline" aria-label="play">▶</button>
+          <button id="stape-stop" title="stop" aria-label="stop">■</button>
+          <button id="stape-zoom-out" title="see more of the tape" aria-label="zoom out">−</button>
+          <button id="stape-zoom-in" title="see less of the tape, closer" aria-label="zoom in">+</button>
         </div>
         <ol class="feed" id="feed" aria-label="the link's back-and-forth"></ol>
         <div class="row memorow" id="memorow" hidden>
@@ -588,12 +594,12 @@
           <button id="memo-send">send</button>
           <button id="memo-forget">forget</button>
         </div>
-        <div class="row talkrow" id="talkrow">
-          <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
-        </div>
         <div class="row sayrow">
           <input id="say" type="text" placeholder="say something" maxlength="120" aria-label="say something" />
-          <button id="say-send" title="say it (or hit Enter)">say</button>
+          <button id="say-send" title="say it (or hit Enter)" aria-label="say it">➤</button>
+        </div>
+        <div class="row talkrow" id="talkrow">
+          <button id="talk" data-role="talk" title="hold to talk — let go and it waits for you to send it">hold to talk</button>
         </div>
         <div class="row linksrow">
           <button id="links-toggle" title="every link this device knows — get back to one, or forget it">links</button>

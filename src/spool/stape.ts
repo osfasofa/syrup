@@ -38,6 +38,9 @@ export class SessionTape {
   head = 0;
   /** 0 stopped; +1 forward; -1 backward. */
   dir = 0;
+  /** Playing one clip alone: its id, and where to stop. */
+  soloId: string | null = null;
+  private stopAt: number | null = null;
   private anchorT = 0;
   private anchorHead = 0;
   private src: AudioBufferSourceNode | null = null;
@@ -66,6 +69,8 @@ export class SessionTape {
 
   play(dir: 1 | -1): void {
     if (this.total <= 0) return;
+    this.soloId = null;
+    this.stopAt = null;
     if (this.dir === dir) {
       this.stop();
       return;
@@ -82,12 +87,31 @@ export class SessionTape {
 
   stop(): void {
     this.dir = 0;
+    this.soloId = null;
+    this.stopAt = null;
     this.killSrc();
+    this.onChange();
+  }
+
+  /** Play one clip alone, at its spot on the tape: from its start, stopping
+   *  at its end — the chat's play is the timeline playing. */
+  playClip(id: string): void {
+    const c = this.clips.find((x) => x.id === id);
+    if (!c) return;
+    this.killSrc();
+    this.head = c.at + 0.0001;
+    this.dir = 1;
+    this.anchorT = this.ctx.currentTime;
+    this.anchorHead = this.head;
+    this.soloId = id;
+    this.stopAt = c.at + c.secs;
     this.onChange();
   }
 
   /** The hand: put the head somewhere (silent). */
   seek(t: number): void {
+    this.soloId = null;
+    this.stopAt = null;
     this.head = Math.max(0, Math.min(this.total, t));
     this.anchorT = this.ctx.currentTime;
     this.anchorHead = this.head;
@@ -127,6 +151,11 @@ export class SessionTape {
   frame(): void {
     if (this.dir === 0) return;
     this.head = this.anchorHead + (this.ctx.currentTime - this.anchorT) * this.dir;
+    if (this.stopAt !== null && this.dir > 0 && this.head >= this.stopAt) {
+      this.head = this.stopAt;
+      this.stop();
+      return;
+    }
     if ((this.dir > 0 && this.head >= this.total) || (this.dir < 0 && this.head <= 0)) {
       this.head = Math.max(0, Math.min(this.total, this.head));
       this.stop();

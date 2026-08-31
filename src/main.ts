@@ -1344,11 +1344,22 @@ function renderFeed(): void {
         g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
         li.appendChild(g);
       }
+      const onTape = stape.clips.find((cl) => cl.id === e.id) ?? null;
+      const soloed = onTape !== null && stape.soloId === e.id && stape.dir !== 0;
+      if (soloed) li.classList.add('playing');
       const chip = document.createElement('button');
       chip.className = 'chip';
-      chip.textContent = feedPlaying?.id === e.id ? 'stop' : 'play';
+      chip.textContent = soloed || feedPlaying?.id === e.id ? 'stop' : 'play';
       chip.addEventListener('click', () => {
         resume();
+        if (onTape) {
+          // The chat's play is the timeline playing: this clip alone, at
+          // its spot, the transport showing it.
+          if (soloed) stape.stop();
+          else stape.playClip(e.id);
+          renderFeed();
+          return;
+        }
         if (feedPlaying?.id === e.id) {
           stopFeedAudio();
           renderFeed();
@@ -1379,7 +1390,8 @@ function renderFeed(): void {
         const sha = d.sha256;
         const trash = document.createElement('button');
         trash.className = 'chip trash';
-        trash.textContent = 'trash';
+        trash.textContent = '🗑';
+        trash.setAttribute('aria-label', 'trash this');
         trash.addEventListener('click', () => {
           session?.windGone(e);
           const onDeck = uiA.loadedKey === `p:${sha}` || uiB.loadedKey === `p:${sha}`;
@@ -1404,9 +1416,18 @@ function renderFeed(): void {
     const chip = document.createElement('button');
     chip.className = 'chip';
     const id = `pv:${pl.sha256}`;
-    chip.textContent = feedPlaying?.id === id ? 'stop' : 'play';
+    const onTape = stape.clips.find((cl) => cl.id === id) ?? null;
+    const soloed = onTape !== null && stape.soloId === id && stape.dir !== 0;
+    if (soloed) li.classList.add('playing');
+    chip.textContent = soloed || feedPlaying?.id === id ? 'stop' : 'play';
     chip.addEventListener('click', () => {
       resume();
+      if (onTape) {
+        if (soloed) stape.stop();
+        else stape.playClip(id);
+        renderFeed();
+        return;
+      }
       if (feedPlaying?.id === id) {
         stopFeedAudio();
         renderFeed();
@@ -1432,7 +1453,8 @@ function renderFeed(): void {
     state.textContent = ` · ${shareLabel(pl.sha256) || 'sending…'}`;
     const trash = document.createElement('button');
     trash.className = 'chip trash';
-    trash.textContent = 'trash';
+    trash.textContent = '🗑';
+    trash.setAttribute('aria-label', 'trash this');
     trash.addEventListener('click', () => {
       const code = session?.spool.code;
       if (code) clearIntent(code, pl.sha256);
@@ -1723,6 +1745,8 @@ let stapeViewTarget = 0;
 let stapeGrowing: { id: string; startMs: number; secs: number; at: number } | null = null;
 let outbarMsg: { text: string; until: number } | null = null;
 let stapeSeeded = false;
+let lastSolo: string | null = null;
+let lastStapeDir = 0;
 let seenClipIds = new Set<string>();
 
 function stapeWindow(): number {
@@ -1733,7 +1757,7 @@ function stapeWindow(): number {
 function stapeStep(d: number): void {
   stapeZoomIdx = Math.max(0, Math.min(STAPE_ZOOMS.length - 1, stapeZoomIdx + d));
   const win = stapeWindow();
-  stapeViewTarget = Math.min(Math.max(stape.head + win * 0.2, win), Math.max(stape.total, win));
+  stapeViewTarget = stape.total <= win ? win : Math.min(Math.max(stape.head + win * 0.2, win), stape.total);
 }
 
 function paintStapeRow(): void {
@@ -1783,9 +1807,12 @@ function drawStape(): void {
       stapeViewTarget = Math.min(Math.max(stape.head + win * 0.5, win), Math.max(stape.total, win));
     }
   }
-  stapeViewTarget = Math.min(Math.max(stapeViewTarget, Math.min(win, stape.total)), Math.max(stape.total, win));
+  // Clamped to the tape's edges: the window never shows past the start or
+  // the end. A tape shorter than the window hugs the start.
+  stapeViewTarget = stape.total <= win ? win : Math.min(Math.max(stapeViewTarget, win), stape.total);
   stapeViewEnd += (stapeViewTarget - stapeViewEnd) * 0.22;
   if (Math.abs(stapeViewEnd - stapeViewTarget) < 0.01) stapeViewEnd = stapeViewTarget;
+  stapeViewEnd = stape.total <= win ? Math.min(stapeViewEnd, win) : Math.min(Math.max(stapeViewEnd, win), stape.total);
   const start = stapeViewEnd - win;
   const xOf = (t: number): number => ((t - start) / win) * w;
   for (const clip of stape.clips) {
@@ -1793,7 +1820,8 @@ function drawStape(): void {
     const x0 = xOf(clip.at);
     const x1 = xOf(end);
     if (x1 < -2 || x0 > w + 2) continue;
-    g.globalAlpha = 0.55;
+    const sounding = stape.dir !== 0 && stape.head >= clip.at && stape.head < clip.at + clip.secs;
+    g.globalAlpha = sounding ? 0.9 : 0.55;
     g.fillStyle = colorOf(clip.device);
     g.fillRect(x0 + 1, h * 0.14, Math.max(1, x1 - x0 - 2), h * 0.72);
     g.globalAlpha = 1;
@@ -2959,6 +2987,11 @@ function frame(nowMs: number): void {
   player.frame();
   stape.frame();
   paintStapeRow();
+  if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
+    lastSolo = stape.soloId;
+    lastStapeDir = stape.dir;
+    renderFeed();
+  }
   drawStape();
   requestAnimationFrame(frame);
 }
