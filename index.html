@@ -60,6 +60,7 @@
       /* Pages on a phone: one card per page, the stage a strip of cards slid
          by the bar or a swipe on a card's header — never on an instrument. */
       #pager { display: none; }
+      #pagehead[hidden], #pagehead { display: none; }
       /* body.paged is only set at phone width (main.ts), so no media guard here. */
         /* A page is the whole screen: no title, the full width, the card
            filling the height above the bar and scrolling inside itself. */
@@ -74,6 +75,12 @@
         body.paged #stage .pages > footer { padding: 1rem 0.6rem; }
         /* A disc is square, so a landscape phone caps it by its height. */
         body.paged .disc { width: 100%; max-width: min(28rem, calc(100dvh - 15rem)); margin: 0 auto; }
+        /* where you are, at the top — the bottom bar is a long reach on a narrow screen */
+        body.paged #pagehead { display: flex; position: sticky; top: 0.15rem; z-index: 8; align-items: center; justify-content: space-between; gap: 0.4rem; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 0.15rem 0.3rem; margin-bottom: 0.3rem; }
+        body.paged #pagehead .ph-name { font-weight: 700; letter-spacing: 0.14em; color: var(--purple); font-size: 0.82rem; text-transform: uppercase; }
+        body.paged #pagehead button { min-width: 3.4rem; min-height: 38px; color: var(--dim); font-size: 0.9rem; }
+        /* horizontal swipes stay with the page; vertical scrolling stays native */
+        body.paged #stage .pages > .card, body.paged #stage .pages > footer { touch-action: pan-y; }
         /* nothing to arrange on a phone, and the test knob stays on the desk */
         body.paged footer .arrange { display: none; }
         body.paged #pager {
@@ -380,6 +387,11 @@
   <body>
     <main>
       <header><h1>Prometheizz</h1><span id="pin"></span></header>
+      <div id="pagehead" hidden>
+        <button class="ph-prev" aria-label="previous page">◂</button>
+        <span class="ph-name"></span>
+        <button class="ph-next" aria-label="next page">▸</button>
+      </div>
       <div id="err"></div>
       <div id="stage">
 

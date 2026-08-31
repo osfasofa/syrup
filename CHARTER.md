@@ -166,8 +166,11 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     per browser, one reset back to the desk. Only with the footer's `arrange` on — off, no card
     reacts to a hand, so a platter is always a platter. Moving a card never changes what it is.
 18. **A phone shows one card at a time** (owner, 2026-08-29). Below 62rem the stage is a strip of
-    pages, one card each, with a bottom bar naming them; a swipe on a card's header turns the page
-    (never a swipe on an instrument — a platter under a finger is a platter). The tiling above is
+    pages, one card each, with a bottom bar naming them; a sticky header at the top says where
+    you are and steps either way (owner, 2026-08-31: the bottom bar is a long reach on a narrow
+    screen). A swipe anywhere that is not an instrument turns the page — anything interactive (a
+    button, a slider, a canvas, a draggable pick) keeps its hand, and a platter under a finger is
+    a platter. The tiling above is
     the desk's; a phone has no room to arrange, so `arrange` is not offered there. The footer
     (the link, the notes) is the last page, `link`, so nothing sits under the bar. On a desk the
     surface takes the whole width, the discs growing with it.

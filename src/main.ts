@@ -1725,6 +1725,7 @@ function paintStage(): void {
     const bar = el('pager');
     bar.textContent = '';
     const names = [...shown.map((id) => CARD_NAMES[id] ?? id), 'link'];
+    pageNames = names;
     page = Math.min(page, names.length - 1);
     names.forEach((name, i) => {
       const b = document.createElement('button');
@@ -1739,6 +1740,7 @@ function paintStage(): void {
     if (shown.length > 0) renderLayout(stage, tree, cards);
     else stage.textContent = '';
   }
+  paintPagehead();
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
     if (layout.hidden.includes(id)) card.remove();
@@ -1779,8 +1781,51 @@ function goPage(i: number): void {
   el('pager')
     .querySelectorAll('button')
     .forEach((b, k) => b.classList.toggle('on', k === page));
+  paintPagehead();
 }
+
+/** The page header: where you are, with a step either way. */
+let pageNames: string[] = [];
+function paintPagehead(): void {
+  const ph = el('pagehead');
+  ph.hidden = !narrow.matches;
+  const name = ph.querySelector('.ph-name');
+  if (name) name.textContent = pageNames[page] ?? '';
+}
+el('pagehead').querySelector('.ph-prev')?.addEventListener('click', () => goPage(page - 1));
+el('pagehead').querySelector('.ph-next')?.addEventListener('click', () => goPage(page + 1));
 narrowQuery.addEventListener('change', paintStage);
+
+// A swipe anywhere that is not an instrument turns the page (owner: the
+// bottom bar is a stretch on a narrow screen). Anything interactive — a
+// button, a slider, a canvas, a draggable pick — keeps its hand: no page
+// swipe starts there. Mostly-horizontal and past 60px means a page.
+{
+  let x0: number | null = null;
+  let y0 = 0;
+  stage.addEventListener('pointerdown', (e) => {
+    if (!narrow.matches || arranging) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('button, input, select, textarea, canvas, [draggable="true"]')) return;
+    x0 = e.clientX;
+    y0 = e.clientY;
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0;
+    const dy = e.clientY - y0;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) {
+      const step = dx < 0 ? 1 : -1;
+      x0 = null;
+      goPage(page + step);
+    }
+  });
+  const swipeDone = (): void => {
+    x0 = null;
+  };
+  stage.addEventListener('pointerup', swipeDone);
+  stage.addEventListener('pointercancel', swipeDone);
+}
 
 // A swipe on a card's header turns the page (on a phone, when not arranging).
 for (const card of cards.values()) {
