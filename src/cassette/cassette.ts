@@ -432,6 +432,11 @@ export class Cassette {
     await this.refresh();
   }
 
+  /** One line for the tickler. */
+  get tickerText(): string {
+    return `${this.statusEl.textContent ?? ''} · ${this.barsEl.textContent ?? ''}`;
+  }
+
   frame(nowMs = performance.now()): void {
     const d = this.deck;
     if (!d) return;

@@ -21,6 +21,7 @@ import { MemoRecorder, memoToWav } from './spool/memo';
 import { SessionTape } from './spool/stape';
 import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
+import { Tickler, type TickSeg } from './ui/tickler';
 import { deskLinks, forgetLink, readMeta, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
 import { cutPlate } from './plates/cut';
@@ -713,6 +714,11 @@ class DeckUI {
 
   /** A shelf item dropped on the card (set by the page). */
   onShelfDrop: ((key: string) => void) | null = null;
+  /** One line for the tickler: the record and what the deck is doing. */
+  get tickerText(): string {
+    return `${this.recordName} · ${this.statusEl.textContent ?? ''}`;
+  }
+
   /** What is on this deck, by key (`p:<sha>` once it is a plate). */
   get loadedKey(): string | null {
     return this.recordKey;
@@ -2768,112 +2774,45 @@ function goPage(i: number): void {
 
 // ------------------------------------------------------------------ the ticker
 //
-// The output bar is a ticker tape: everything the bar knows — the
-// transport, the tape, the link, the notices — rolling by on a loop that
-// never stops. A finger grabs it like a reel: drag, fling, let go, and it
-// eases back to its constant crawl.
-const tickerEl = el<HTMLCanvasElement>('ticker');
-const TICKER_BASE = 24; // px/s at 1x dpr
-let tickerPos = 0;
-let tickerVel = TICKER_BASE;
-let tickerGrab: { x: number; lastMs: number } | null = null;
-let tickerLastMs = 0;
-
-function tickerSegments(): { text: string; color: string }[] {
-  const segs: { text: string; color: string }[] = [];
-  const dim = '#8a7a96';
-  if (outbarStatusEl.textContent) segs.push({ text: outbarStatusEl.textContent, color: dim });
-  if (feedCount.textContent) segs.push({ text: feedCount.textContent, color: dim });
+// The session's output bar is a tickler (src/ui/tickler.ts) with one feed:
+// everything the bar knows, rolling on a loop, grabbable like tape.
+const sessionTickler = new Tickler(el<HTMLCanvasElement>('ticker'));
+sessionTickler.feed('session', () => {
+  const segs: TickSeg[] = [];
+  if (outbarStatusEl.textContent) segs.push({ text: outbarStatusEl.textContent });
+  if (feedCount.textContent) segs.push({ text: ` · ${feedCount.textContent}` });
   for (const n of Array.from(outbarNoteEl.childNodes)) {
     const text = n.textContent ?? '';
     if (!text) continue;
-    segs.push({ text, color: n instanceof HTMLElement && n.style.color ? n.style.color : '#e0a53d' });
+    segs.push({ text: ` ${text}`, color: n instanceof HTMLElement && n.style.color ? n.style.color : '#e0a53d' });
   }
   if (session) {
-    segs.push({ text: 'you: ', color: dim });
+    segs.push({ text: ' · you: ' });
     segs.push({ text: session.who, color: colorOf(session.device) });
     for (const pr of session.peers()) {
-      segs.push({ text: ' · here: ', color: dim });
+      segs.push({ text: ' · here: ' });
       segs.push({ text: pr.who, color: colorOf(pr.device) });
     }
   }
   return segs;
-}
+});
 
-function drawTicker(nowMs: number): void {
-  const c = tickerEl;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = Math.max(1, Math.round(c.clientWidth * dpr));
-  const h = Math.max(1, Math.round(c.clientHeight * dpr));
-  if (c.width !== w || c.height !== h) {
-    c.width = w;
-    c.height = h;
-  }
-  const g = c.getContext('2d');
-  if (!g) return;
-  const dtRaw = tickerLastMs === 0 ? 1 / 60 : (nowMs - tickerLastMs) / 1000;
-  const dt = Number.isFinite(dtRaw) ? Math.min(0.25, Math.max(0, dtRaw)) : 1 / 60;
-  tickerLastMs = nowMs;
-  if (!tickerGrab) {
-    // the reel eases back to its crawl, whichever way it was flung
-    tickerVel += (TICKER_BASE * dpr - tickerVel) * (1 - Math.exp(-dt / 0.6));
-    tickerPos += tickerVel * dt;
-  }
-  g.clearRect(0, 0, w, h);
-  g.font = `${String(Math.round(h * 0.62))}px ui-monospace, Menlo, monospace`;
-  g.textBaseline = 'middle';
-  const segs = tickerSegments();
-  if (segs.length === 0) return;
-  const sep = '   ···   ';
-  const sepW = g.measureText(sep).width;
-  const widths = segs.map((sg) => g.measureText(sg.text).width);
-  const total = widths.reduce((a, b) => a + b, 0) + sepW;
-  if (total <= 0) return;
-  let start = -(((tickerPos % total) + total) % total);
-  const y = h / 2;
-  while (start < w) {
-    let x = start;
-    for (let i = 0; i < segs.length; i += 1) {
-      const sg = segs[i];
-      const sw = widths[i] ?? 0;
-      if (sg && x + sw > 0 && x < w) {
-        g.fillStyle = sg.color;
-        g.fillText(sg.text, x, y);
-      }
-      x += sw;
-    }
-    g.fillStyle = '#4a4152';
-    if (x + sepW > 0 && x < w) g.fillText(sep, x, y);
-    start += total;
-  }
-}
-
-{
-  tickerEl.addEventListener('pointerdown', (e) => {
-    tickerGrab = { x: e.clientX, lastMs: performance.now() };
-    tickerVel = 0;
-    try {
-      tickerEl.setPointerCapture(e.pointerId);
-    } catch {
-      /* synthetic */
-    }
-  });
-  tickerEl.addEventListener('pointermove', (e) => {
-    if (!tickerGrab) return;
-    const now = performance.now();
-    const dt = Math.max(1, now - tickerGrab.lastMs) / 1000;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const dx = (e.clientX - tickerGrab.x) * dpr;
-    tickerPos -= dx; // drag right, tape rolls back
-    tickerVel = -dx / dt;
-    tickerGrab = { x: e.clientX, lastMs: now };
-  });
-  const off = (): void => {
-    tickerGrab = null; // the fling carries, then the crawl resumes
-  };
-  tickerEl.addEventListener('pointerup', off);
-  tickerEl.addEventListener('pointercancel', off);
-}
+// The GLOBAL tickler: a thin serial bar at the foot of the whole page —
+// the clock, both decks, the cassette and the link, each a feed with its
+// own slice of tape, everywhere on the instrument.
+const gtickler = new Tickler(el<HTMLCanvasElement>('gtickler'), 20);
+gtickler.feed('clock', () => [{ text: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), color: '#e8dcef' }], 9);
+gtickler.feed('deck-a', () => [{ text: 'A ', color: '#a05ad6' }, { text: uiA.tickerText }], 34);
+gtickler.feed('deck-b', () => [{ text: 'B ', color: '#5bd1ff' }, { text: uiB.tickerText }], 34);
+gtickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d' }, { text: cassette.tickerText }], 30);
+gtickler.feed('link', () => {
+  if (!session) return [{ text: 'no link yet' }];
+  const segs: TickSeg[] = [{ text: session.spool.code.split('-').slice(0, 2).join(' '), color: '#e8dcef' }];
+  const here = session.peers();
+  for (const pr of here) segs.push({ text: ' · ' }, { text: pr.who, color: colorOf(pr.device) });
+  if (pipeline.busy) segs.push({ text: ' · sending…', color: '#e0a53d' });
+  return segs;
+}, 40);
 
 /** The session page wears the spool's own name — "amber ember", not
  *  "session" — so the front door says WHICH room this is. */
@@ -3117,7 +3056,8 @@ function frame(nowMs: number): void {
   player.frame();
   stape.frame();
   paintStapeRow();
-  drawTicker(nowMs);
+  sessionTickler.frame(nowMs);
+  gtickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
     lastStapeDir = stape.dir;
@@ -3176,7 +3116,9 @@ window.__syrup = {
     cassette.frame(nowMs);
     stape.frame();
     drawStape();
-    drawTicker(nowMs);
+    paintStapeRow();
+    sessionTickler.frame(nowMs);
+    gtickler.frame(nowMs);
   },
   stape: () => stape,
   stage: {

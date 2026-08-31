@@ -409,6 +409,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     coloured names, who is here — rolling by on a seamless loop that never stops. A finger
     grabs it: drag, fling, let go, and it eases back to its constant crawl. Information as
     tape, like everything else here.
+38j. **The tickler** (owner, 2026-08-31). The looping ticker is a COMPONENT (`src/ui/tickler.ts`):
+    sources plug in as feeds, each a function producing coloured text, each owning a slice of
+    the tape in characters — words swap in and out, the tape's length holds steady, the loop
+    never stops, and a finger can always grab it. The session's bar is one tickler with one
+    feed; a GLOBAL one runs at the foot of the whole instrument — the clock, deck A, deck B,
+    the cassette and the link, each on its own slice. A status is a tape too.
 38. **The cassette winds** (owner, 2026-08-30: "dragging is no way to rewind"). Hold `rew` or
     `ffw` and the tape runs at the deck's full 2x that way; let go and it goes back to what it
     was doing. And the strips' hands are geared up 3x — a short drag winds hard; the deck still
