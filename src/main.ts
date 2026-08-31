@@ -2906,7 +2906,7 @@ function paintStage(): void {
       if (si >= 0) page = si;
     }
     page = Math.min(page, names.length - 1);
-    strip.style.transform = `translateX(${String(-page * 100)}%)`;
+    snapStrip();
   } else {
     if (footer.parentElement !== main) main.appendChild(footer);
     if (shown.length > 0) renderLayout(stage, tree, cards);
@@ -2947,11 +2947,18 @@ function removeFromTree(tree: LayoutState['tree'], id: string): LayoutState['tre
   return strip(tree);
 }
 
+/** Put the strip on the current page at a WHOLE pixel — a fractional
+ *  translate lets the neighbouring page bleed a sliver into view. */
+function snapStrip(): void {
+  const strip = stage.querySelector<HTMLElement>('.pages');
+  if (strip) strip.style.transform = `translateX(${String(-Math.round(page * stage.clientWidth))}px)`;
+}
+window.addEventListener('resize', snapStrip);
+
 function goPage(i: number): void {
   const pages = stage.querySelector('.pages')?.children.length ?? 1;
   page = Math.max(0, Math.min(pages - 1, i));
-  const strip = stage.querySelector<HTMLElement>('.pages');
-  if (strip) strip.style.transform = `translateX(${String(-page * 100)}%)`;
+  snapStrip();
   paintPagehead();
 }
 

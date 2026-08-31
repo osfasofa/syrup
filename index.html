@@ -431,6 +431,13 @@
       #burn.arming { border-color: #e5533d; color: #e5533d; }
       /* basic keeps the settings page plain: no mode key, status on the ticker */
       body.basic .moderow, body.basic #link-status { display: none; }
+      /* the basic column sits centred, and on a desk it wears a phone frame */
+      body.basic { align-items: center; }
+      body.paged #stage { overflow: hidden; }
+      @media (min-width: 62rem) {
+        body.basic main { width: 420px; margin-top: 1rem; border: 1px solid var(--edge); border-bottom: 0; border-radius: 18px 18px 0 0; }
+        body.basic #ticklerbar { width: 420px; margin-bottom: 1rem; border: 1px solid var(--edge); border-radius: 0 0 18px 18px; }
+      }
       body.basic footer .link { flex-direction: column; }
       body.basic footer .link input { width: 100%; max-width: 24rem; }
       #burn { color: var(--warn); border-color: var(--warn); }
