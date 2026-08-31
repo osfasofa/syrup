@@ -474,6 +474,12 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     off at the edge. A spool can wear an alias — stash.label, this device's name for it, worn
     by the page header, the ticker, the list and the links tape. The mode key does not show in
     basic (this is the public demo face; ?mode=full remains the door).
+44. **Two voices, two tapes** (owner, 2026-08-31: "we shouldn't mix the presence and the tape
+    ticker context"). The chat page carries two tickers: the tape's context rolls ABOVE the
+    timeline it describes; presence — you, your colour, who is here — keeps the bottom ticker
+    to itself. And the page's bordered blocks (say, talk, the timeline, the transport row) sit
+    a few px in from the edge so the stage's clip never shaves their outline; the tickers and
+    their rules stay full-bleed.
 
 ## 7. Open questions
 

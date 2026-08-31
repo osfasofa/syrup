@@ -402,6 +402,11 @@
       .tapecard .tapeslot canvas { width: 100%; height: 100%; min-height: 1.6rem; touch-action: none; cursor: grab; }
       .tapecard .tapeslot canvas:active { cursor: grabbing; }
       #ticker { display: block; width: 100%; height: 1.4rem; touch-action: none; cursor: grab; }
+      #tapeticker { display: block; width: 100%; height: 1.2rem; touch-action: none; cursor: grab; border-bottom: 1px solid var(--edge); padding-bottom: 0.15rem; }
+      /* bordered blocks sit a hair in from the page edge, or the stage's
+         clip shaves their outline; the tickers stay full-bleed */
+      body.paged .session-box .sayrow, body.paged .session-box .talkrow, body.paged .session-box .memorow, body.paged .session-box .stape-row { padding-left: 3px; padding-right: 3px; }
+      body.paged .session-box > #stape { width: calc(100% - 6px); margin-left: auto; margin-right: auto; }
       #ticker:active { cursor: grabbing; }
       #stape-zoom-out, #stape-zoom-in { min-width: 2.6rem; color: var(--dim); }
       #stape { width: 100%; height: 3.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; touch-action: none; cursor: grab; }
@@ -701,6 +706,7 @@
 
       <section class="session-box card" id="session" data-role="session">
         <header><h2>SESSION</h2></header>
+        <canvas id="tapeticker" aria-label="the tape's ticker — what the timeline is doing, rolling by"></canvas>
         <canvas id="stape" aria-label="the session's timeline — every voice take on the link, end to end; drag to move the head, pinch to zoom"></canvas>
         <div class="row stape-row">
           <button id="stape-back" title="play the timeline backwards" aria-label="play backwards">◀</button>

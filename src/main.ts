@@ -2966,8 +2966,11 @@ function goPage(i: number): void {
 //
 // The session's output bar is a tickler (src/ui/tickler.ts) with one feed:
 // everything the bar knows, rolling on a loop, grabbable like tape.
-const sessionTickler = new Tickler(el<HTMLCanvasElement>('ticker'));
-sessionTickler.feed('session', () => {
+// Two voices, two tapes (owner, 2026-08-31): the TAPE's context rolls up
+// top, above the timeline it describes; PRESENCE — who you are, who is
+// here — keeps the bottom ticker to itself.
+const tapeTickler = new Tickler(el<HTMLCanvasElement>('tapeticker'));
+tapeTickler.feed('tape', () => {
   const segs: TickSeg[] = [];
   if (outbarStatusEl.textContent) segs.push({ text: outbarStatusEl.textContent });
   if (feedCount.textContent) segs.push({ text: ` · ${feedCount.textContent}` });
@@ -2976,13 +2979,16 @@ sessionTickler.feed('session', () => {
     if (!text) continue;
     segs.push({ text: ` ${text}`, color: n instanceof HTMLElement && n.style.color ? n.style.color : '#e0a53d' });
   }
-  if (session) {
-    segs.push({ text: ' · you: ' });
-    segs.push({ text: session.who, color: colorOf(session.device) });
-    for (const pr of session.peers()) {
-      segs.push({ text: ' · here: ' });
-      segs.push({ text: pr.who, color: colorOf(pr.device) });
-    }
+  return segs;
+});
+
+const sessionTickler = new Tickler(el<HTMLCanvasElement>('ticker'));
+sessionTickler.feed('presence', () => {
+  if (!session) return [{ text: 'starting…' }];
+  const segs: TickSeg[] = [{ text: 'you: ' }, { text: session.who, color: colorOf(session.device) }, { text: ` · ${session.status}` }];
+  for (const pr of session.peers()) {
+    segs.push({ text: ' · here: ' });
+    segs.push({ text: pr.who, color: colorOf(pr.device) });
   }
   return segs;
 });
@@ -3458,6 +3464,7 @@ function frame(nowMs: number): void {
   stape.frame();
   paintStapeRow();
   sessionTickler.frame(nowMs);
+  tapeTickler.frame(nowMs);
   gtickler.frame(nowMs);
   ttickler.frame(nowMs);
   spXf.frame(nowMs);
@@ -3527,6 +3534,7 @@ window.__syrup = {
     drawStape();
     paintStapeRow();
     sessionTickler.frame(nowMs);
+    tapeTickler.frame(nowMs);
     gtickler.frame(nowMs);
     ttickler.frame(nowMs);
     spXf.frame(nowMs);
