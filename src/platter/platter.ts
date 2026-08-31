@@ -85,8 +85,6 @@ function brightness(level: number): number {
   return STYLUS_FLOOR + (1 - STYLUS_FLOOR) * b;
 }
 
-/** How much of the spiral a punched loop is pulled out to occupy. */
-const REGION_SPAN = 0.78;
 /** Zoom animation time constant, seconds. */
 const ZOOM_TAU = 0.12;
 
@@ -118,7 +116,8 @@ export class Platter {
   private zoom = 0;
   /**
    * How hard the slinky pulls, 0…1. A test knob: 0 draws a latched loop at
-   * its true size on the spiral; 1 pulls it out to REGION_SPAN. Set from the
+   * its true size on the spiral; 1 cuts it: whole turns, seam on one spoke,
+   * the rest scrunched into the turn left over. Set from the
    * page's dev controls; the product ships at 1.
    */
   slinky = 0;
@@ -315,8 +314,12 @@ export class Platter {
 
   /** Call once per animation frame (or from any timer): advances the model and draws. */
   tick(nowMs: number): void {
-    const dt = this.lastFrameMs === 0 ? 1 / 60 : Math.min(0.25, (nowMs - this.lastFrameMs) / 1000);
-    this.lastFrameMs = nowMs;
+    // A clock that jumps backwards (sleep, a harness's fake time) must not
+    // poison the eases: dt stays in [0, 0.25] and never NaN — a negative dt
+    // once sent `zoom` through exp() to infinity and stuck the slinky.
+    const dtRaw = this.lastFrameMs === 0 ? 1 / 60 : (nowMs - this.lastFrameMs) / 1000;
+    const dt = Number.isFinite(dtRaw) ? Math.min(0.25, Math.max(0, dtRaw)) : 1 / 60;
+    if (Number.isFinite(nowMs)) this.lastFrameMs = nowMs;
     this.lastDt = dt;
     if (this.state.held) {
       // A finger that stops moving must read as holding the record still
@@ -340,7 +343,7 @@ export class Platter {
     // The groove's zoom eases toward "pulled out" while a loop is punched.
     const wantZoom = this.groove?.region ? 1 : 0;
     this.zoom += (wantZoom - this.zoom) * (1 - Math.exp(-dt / ZOOM_TAU));
-    if (Math.abs(this.zoom - wantZoom) < 0.002) this.zoom = wantZoom;
+    if (!Number.isFinite(this.zoom) || Math.abs(this.zoom - wantZoom) < 0.002) this.zoom = wantZoom;
     if (this.engaged && !this.state.on && !this.state.held && Math.abs(this.state.omega) < REST_EPS) {
       this.engaged = false;
       this.ev.onRest();
@@ -516,22 +519,29 @@ export class Platter {
   private layout(gr: Groove, r: number): GrooveLayout {
     const turns = Math.max(1, gr.turns);
     const p = Math.min(1, Math.max(0, gr.progress));
-    // The slinky. With a loop latched, the record is laid out in three
-    // stretches of groove: the part before the loop, compressed; the loop,
-    // pulled out to REGION_SPAN of the spiral; the part after, compressed.
-    // Each compressed end keeps its share of what is left. `zoom` eases
-    // between "as it is" and "pulled out". `m` maps record time (0…1) to
-    // groove (0…1), and strokes are walked evenly along the GROOVE — walking
-    // them evenly in record time put almost no points in the stretched loop
-    // and drew it as a polygon.
+    // The slinky, fully pulled: the loop IS the record (owner, 2026-08-31).
+    // As if that loop were cut and pressed: it takes a whole number of
+    // turns — so its in and its out sit on the SAME spoke, and the jump at
+    // the seam is a clean radial step — while everything outside it is
+    // scrunched into the one turn left over, a thin band at the rim and at
+    // the label, almost as if it were not there. `zoom` eases between "as
+    // it is" and "cut"; the seam locks exactly at full pull. `m` maps
+    // record time (0…1) to groove (0…1); strokes are walked evenly along
+    // the GROOVE — walking them evenly in record time put almost no points
+    // in the stretched loop and drew it as a polygon.
     const z = this.zoom * Math.max(0, Math.min(1, this.slinky));
     const reg = gr.region;
     const li = reg ? Math.max(0, Math.min(1, reg.in)) : 0;
     const lo = reg ? Math.max(li, Math.min(1, reg.out)) : 1;
     const ends = li + (1 - lo);
     const stretched = reg !== null && z > 0 && lo - li > 0 && ends > 0;
-    const span = stretched ? (lo - li) * (1 - z) + REGION_SPAN * z : lo - li;
-    const before = stretched ? li * (1 - z) + (((1 - span) * li) / ends) * z : li;
+    // The cut layout: the loop spans turns−1 whole turns; the leftover turn
+    // holds the scrunched ends, split between rim and label as both exist.
+    const cutSpan = Math.max(1, turns - 1) / turns;
+    const endShare = 1 - cutSpan;
+    const cutBefore = li > 0 ? (lo < 1 ? endShare / 2 : endShare) : 0;
+    const span = stretched ? (lo - li) * (1 - z) + cutSpan * z : lo - li;
+    const before = stretched ? li * (1 - z) + cutBefore * z : li;
     const after = 1 - before - span;
     const m = (t: number): number => {
       if (!stretched) return t;
