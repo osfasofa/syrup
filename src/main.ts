@@ -4013,7 +4013,10 @@ function seatTapes(shown: string[]): void {
 // beyond one hop stays unknown until walked (the loom priced why).
 const worldEl = el('worldview');
 function renderWorld(): void {
-  if (!hasSpell('/world')) return;
+  // The world is a basic-mode page: on the desk its elements are DETACHED
+  // (renderLayout clears the stage), and a lookup would throw mid-chain —
+  // which once broke cutDeck's share on full mode. Basic only, ever.
+  if (!basic || !hasSpell('/world')) return;
   const m = tapestryModel();
   if (m) {
     if (lastTapestry?.code !== m.code) recView.positions = loadConstellation(m.code);
@@ -4735,7 +4738,7 @@ function frame(nowMs: number): void {
   noticeTape.frame(nowMs);
   fineTickler.frame(nowMs);
   busTape.frame(nowMs);
-  if (hasSpell('/world')) activeView().frame(nowMs);
+  if (basic && hasSpell('/world')) activeView().frame(nowMs);
   etickler.frame(nowMs);
   if (stape.soloId !== lastSolo || stape.dir !== lastStapeDir) {
     lastSolo = stape.soloId;
@@ -4816,7 +4819,7 @@ window.__syrup = {
     noticeTape.frame(nowMs);
     fineTickler.frame(nowMs);
     busTape.frame(nowMs);
-    if (hasSpell('/world')) activeView().frame(nowMs);
+    if (basic && hasSpell('/world')) activeView().frame(nowMs);
     etickler.frame(nowMs);
   },
   stape: () => stape,
