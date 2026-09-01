@@ -23,7 +23,7 @@ import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
-import { newSpool, openSpool, type Spool } from 'spools';
+import { generateCode, newSpool, openSpool, type Spool } from 'spools';
 import { NoticeTape } from './ui/noticetape';
 import { LanesView } from './world/lanes';
 import { RecordView } from './world/record';
@@ -2366,9 +2366,9 @@ const sayInput = el<HTMLInputElement>('say');
  *  doubt (owner, 2026-08-31). No name yet, plain words. */
 function paintPresence(): void {
   const name = deviceName().trim();
-  sayInput.placeholder = name ? `type something, ${name}` : 'what is your name?';
+  sayInput.placeholder = `type something, ${name}`;
   const t = el<HTMLButtonElement>('talk');
-  if (!t.classList.contains('rec')) t.textContent = name ? `hold to talk, ${name}` : 'stamp your name';
+  if (!t.classList.contains('rec')) t.textContent = `hold to talk, ${name}`;
 }
 
 /** The console's voice: every notice rolls onto the notice tape (the old
@@ -2539,7 +2539,55 @@ async function openGift(word: string, box: string): Promise<{ spell?: string; li
   }
 }
 /** What a hidden word may teach — junk words never enter the vocabulary. */
-const GRANTABLE = ['/world', '/branch', '/key', '/hide'];
+const GRANTABLE = ['/world', '/branch', '/key', '/hide', '/name', '/me'];
+
+// ------------- THE NEWBORN (owner, 2026-09-01). You cannot name yourself:
+// the app names you at birth. And you are born to almost nothing — one
+// ticker — and EARN the rest: the first touch wakes the terminal (and asks
+// the mic question once, now, so hold-to-talk never interrupts later); the
+// first words wake the world. Full mode ignores the ladder entirely.
+if (!deviceName()) setDeviceName(generateCode().split('-').slice(0, 2).join('-'));
+const AWAKE_KEY = 'syrup.awake.v1';
+let awakeLevel = ((): number => {
+  try {
+    const v = Number(localStorage.getItem(AWAKE_KEY) ?? '0');
+    if (v >= 2 || spells().length > 0) return 2;
+    return Math.max(0, Math.min(2, v));
+  } catch {
+    return 2;
+  }
+})();
+function paintAwake(): void {
+  document.body.classList.toggle('awake-0', awakeLevel === 0);
+  document.body.classList.toggle('awake-1', awakeLevel === 1);
+}
+function setAwake(n: number): void {
+  if (n <= awakeLevel) return;
+  awakeLevel = n;
+  try {
+    localStorage.setItem(AWAKE_KEY, String(n));
+  } catch {
+    /* fine */
+  }
+  paintAwake();
+}
+paintAwake();
+document.addEventListener(
+  'pointerdown',
+  () => {
+    if (awakeLevel !== 0) return;
+    setAwake(1);
+    void navigator.mediaDevices
+      ?.getUserMedia({ audio: true })
+      .then((st) => {
+        st.getTracks().forEach((t) => {
+          t.stop();
+        });
+      })
+      .catch(() => undefined);
+  },
+  { passive: true },
+);
 const firedTriggers = new Set<string>();
 
 // Words of power: the room's spool can be read by anyone in it, so a
@@ -2869,7 +2917,7 @@ function handleCommand(raw: string): void {
   const [cmd = '', ...rest] = raw.slice(1).split(/\s+/);
   const arg = rest.join(' ').trim();
   const c = cmd.toLowerCase();
-  if (c === 'name' || c === 'me') {
+  if ((c === 'name' || c === 'me') && (hasSpell('/name') || hasSpell('/me'))) {
     if (arg) {
       stampName(arg.slice(0, 24));
       tickerHelp(`you are ${deviceName()} now`, '#7ee787');
@@ -3037,7 +3085,7 @@ function handleCommand(raw: string): void {
     }
     return;
   }
-  tickerHelp(`no /${c} here — /name, /me, /spool, /go`);
+  tickerHelp(`no /${c} here — /spool, /go`);
 }
 
 function sayIt(): void {
@@ -3064,11 +3112,7 @@ function sayIt(): void {
     void refreshLinkSpindle();
     return;
   }
-  if (!deviceName().trim()) {
-    stampName(text);
-    sayInput.value = '';
-    return;
-  }
+  if (awakeLevel < 2) setAwake(2);
   if (!session) return;
   // A keyed link among words is a SHARE, and the grade is a choice made
   // out loud (VISION; the loom's riff): the key, or just the door.
@@ -3098,7 +3142,7 @@ el<HTMLButtonElement>('say-send').addEventListener('click', () => {
 // (owner, 2026-08-31). Typing a command lights the box; chips above it
 // list what could come next; Tab takes the completion — the whole word
 // when one fits, the longest common prefix when several do.
-const BASE_COMMANDS = ['/name', '/me', '/spool', '/go', '/open', '/tunnel'];
+const BASE_COMMANDS = ['/spool', '/go', '/open', '/tunnel'];
 function commandList(): string[] {
   return [...BASE_COMMANDS, ...spells()];
 }
@@ -3194,13 +3238,6 @@ sayInput.addEventListener('keydown', (e) => {
     talkRow.hidden = false;
   };
   const start = (e: PointerEvent): void => {
-    if (!deviceName().trim()) {
-      // No name, no voice: this key stamps the name typed above instead.
-      const v = sayInput.value.trim();
-      if (v) stampName(v);
-      else sayInput.focus();
-      return;
-    }
     e.preventDefault();
     if (memo.recording) return;
     clearPending(); // a new word replaces the unsent one
@@ -4356,7 +4393,7 @@ noticeTape.onExpand = () => {
   ol.hidden = !ol.hidden;
   paintNoticeLog();
 };
-tickerHelp('the spool desk — /name, /me, /spool, /go; hold a key to fire it', '#8a7a96');
+tickerHelp('the spool desk — /spool, /go; hold a key to fire it', '#8a7a96');
 
 // The fine print rolls instead of sitting: what this release actually is.
 const fineTickler = new Tickler(el<HTMLCanvasElement>('finetickler'), 14);

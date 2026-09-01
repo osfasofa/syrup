@@ -619,6 +619,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     on the break), and prints it onto the deck as a scratchable record that loops by default.
     Read-only by nature: the print is a copy, the spool untouched. Printing runs at 1x — the
     honest cost until upstream's import op (T-035/#65) lands.
+66. **Born named, to one ticker** (owner, 2026-09-01). You cannot name yourself: the app
+    names you at birth (a spool-flavoured name), and being named by another is future power —
+    /name and /me left the base vocabulary and are giftable only. Birth is minimal: level 0
+    shows one ticker (the clock, the connection); the first TOUCH wakes the terminal and asks
+    the mic question once, right then, so hold-to-talk never interrupts later; the first WORDS
+    wake the world — the full basic experience. Abilities are local to the device and travel
+    with it; full mode ignores the ladder. Deeper rungs (earning the room itself, invitations)
+    are the next ladder, recorded in VISION. The what-is-your-name gate (42) is retired.
 
 ## 7. Open questions
 

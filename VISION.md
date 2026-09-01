@@ -162,6 +162,18 @@ seam. In/out = birth → now (zero new grammar). Later bodies, still open:
 marked in/out points, the head drawn on the Tapestry riding the other
 disc, write-heads.
 
+## The newborn ladder (first rungs shipped)
+
+You are born as a god with amnesia: a name the app gave you, one ticker,
+and nothing else. Touch → the terminal (and the mic question, once). Words
+→ the world. From there the words of power, the doors, the keys, the deck.
+Next rungs, not yet built: earning the ROOM itself (before it, you speak
+into a void?), invitations as earned power, being NAMED by another (the
+only way names change hands), and ability-compatibility when you stand in
+spools out of your league — with a way to exit gracefully. The principle
+that governs displays governs everything: starter gear is never deleted;
+upgrades are payoffs.
+
 ## Open questions for the planning table
 
 1. ~~The unlock~~ — answered: secret commands, learned by use or by gift;
