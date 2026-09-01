@@ -4070,6 +4070,18 @@ function seatTapes(shown: string[]): void {
 // their grades), and the key ring. Nothing is opened to draw it; a door
 // beyond one hop stays unknown until walked (the loom priced why).
 const worldEl = el('worldview');
+// The world card's children, resolved ONCE through the held parent:
+// getElementById only finds ATTACHED nodes, and this card detaches (full
+// mode; basic before paintStage re-seats it after /world is learned). The
+// el()-in-a-render-path bug class, retired for the whole world family.
+const worldSub = <T extends HTMLElement>(sel: string): T => {
+  const e = worldEl.querySelector<T>(sel);
+  if (e === null) throw new Error(`missing ${sel} in #worldview`);
+  return e;
+};
+const doorlistEl = worldSub<HTMLOListElement>('#doorlist');
+const wvDiscEl = worldSub<HTMLButtonElement>('#wv-disc');
+const wvLanesEl = worldSub<HTMLButtonElement>('#wv-lanes');
 function renderWorld(): void {
   // The world is a basic-mode page: on the desk its elements are DETACHED
   // (renderLayout clears the stage), and a lookup would throw mid-chain —
@@ -4082,7 +4094,7 @@ function renderWorld(): void {
     recView.setModel(m);
     lanesView.setModel(m);
   }
-  const ol = el('doorlist');
+  const ol = doorlistEl;
   ol.textContent = '';
   const row = (prefix: string, label: string, chip?: HTMLElement): void => {
     const li = document.createElement('li');
@@ -4119,7 +4131,7 @@ function renderWorld(): void {
   }
 }
 // ---------------- the Tapestry: one model, two projections (VISION).
-const tapestryCanvas = el<HTMLCanvasElement>('tapestry');
+const tapestryCanvas = worldSub<HTMLCanvasElement>('#tapestry');
 const recView = new RecordView(tapestryCanvas);
 try {
   recView.fmt = localStorage.getItem('syrup.disc.v1') === '33' ? '33' : '45';
@@ -4139,16 +4151,16 @@ function activeView(): TapestryView {
   return worldViewName === 'lanes' ? lanesView : recView;
 }
 function paintWorldToggle(): void {
-  el('wv-disc').classList.toggle('on', worldViewName === 'disc');
-  el('wv-lanes').classList.toggle('on', worldViewName === 'lanes');
+  wvDiscEl.classList.toggle('on', worldViewName === 'disc');
+  wvLanesEl.classList.toggle('on', worldViewName === 'lanes');
   recView.active = worldViewName === 'disc';
   lanesView.active = worldViewName === 'lanes';
 }
-for (const [id, name] of [
-  ['wv-disc', 'disc'],
-  ['wv-lanes', 'lanes'],
+for (const [btn, name] of [
+  [wvDiscEl, 'disc'],
+  [wvLanesEl, 'lanes'],
 ] as const) {
-  el(id).addEventListener('click', () => {
+  btn.addEventListener('click', () => {
     worldViewName = name;
     try {
       localStorage.setItem('syrup.worldview.v1', name);
@@ -4281,7 +4293,7 @@ function tapestryModel(): TapestryModel | null {
   return { t0, t1, room: aliasCache || sess.spool.code, code: sess.spool.code, beads, spurs };
 }
 
-el('doorlist').addEventListener('click', (e) => {
+doorlistEl.addEventListener('click', (e) => {
   const tun = (e.target as HTMLElement).closest('.tunnel');
   if (!(tun instanceof HTMLElement)) return;
   if (tun.getAttribute('data-sealed')) {
