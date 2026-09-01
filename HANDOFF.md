@@ -91,6 +91,14 @@ Other files worth knowing cold: `src/world/disc.ts` (DISC_FORMATS 45/33, smoothe
 
 ## 6. STAGING VS PRODUCTION
 
+> **2026-09-01, PROMOTED.** The owner walked the newborn flow (born →
+> touch → words → xyzzy, all correct) and blessed the promotion: prod and
+> staging now serve the SAME build (main at `118e4f8` — newborn, Tapestry,
+> the hardening tranche, the S-001 watchdog). Everything below is the
+> pre-promotion picture, kept for history; the prod renderWorld bug it
+> warns about was interim-fixed on `prod/world-guard` (now historical) and
+> is gone for good in the promoted build.
+
 - **Production — prometheizz.vercel.app** — last deployed in the pre-Tapestry era (last prod push was around the tape-splice-physics / mid-tape-brake commits, ≈af91eec; every commit after `ac4f1fd` Tapestry went to staging only). Prod HAS: basic mode, spool page + console, tunnels, /go, autocomplete, grades/doors/world/branch/keys/satchel/hide, the OLD name gate ("what is your name?").
 - **Staging — prometheizz-tapestry.vercel.app** (alias set by `just stage`; currently → the bc64702 build). Staging-only: the Tapestry (record + lanes + toggle + wheel zoom + tonearm/drag/zoom-peek + relativity), spool head /mount + seam, studio desktop mode, disc primitive + /disc, DISPLAYS.md-era code, the NEWBORN boot (birth names, awake ladder, /name//me demoted to GRANTABLE), links-desk boot repaint fix, **the renderWorld basic-guard fix (1dc9f8d)**.
 - **⚠ Prod carries a live bug**: renderWorld shipped to prod (phase-2 world) but the basic-guard fix did NOT — so on prod, a FULL-mode user holding /world gets the el('#doorlist') throw at the end of renderFeed, which breaks deck-cut sharing. Promote, or cherry-pick 1dc9f8d, when the owner blesses.
