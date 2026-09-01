@@ -60,6 +60,35 @@ function el<T extends HTMLElement = HTMLElement>(id: string): T {
   return e as T;
 }
 
+// Mode consts live at the TOP on purpose: they were once declared ~3.9k lines
+// down while functions defined far earlier closed over them — safe only because
+// nothing ran during module eval. Hoisted so reordering can never TDZ-crash.
+// BASIC mode: the session app alone (owner, 2026-08-31 — "the default
+// version is just going to be the session chat"). Default is basic; the
+// whole instrument sits behind the toggle (or ?mode=full on the link).
+const MODE_KEY = 'syrup.mode.v1';
+const urlMode = new URLSearchParams(location.search).get('mode');
+if (urlMode === 'full' || urlMode === 'basic') {
+  try {
+    localStorage.setItem(MODE_KEY, urlMode);
+  } catch {
+    /* fine */
+  }
+}
+let storedMode: string | null = null;
+try {
+  storedMode = localStorage.getItem(MODE_KEY);
+} catch {
+  /* fine */
+}
+const basic = (urlMode ?? storedMode ?? 'basic') !== 'full';
+document.body.classList.toggle('basic', basic);
+
+const narrowQuery = matchMedia('(max-width: 61.99rem)');
+/** The harness can force the phone layout on a desk (tests/browser). */
+let forcePaged: boolean | null = null;
+const narrow = { get matches(): boolean { return basic || (forcePaged ?? narrowQuery.matches); } };
+
 function fmtTime(frames: number, sr: number): string {
   const s = Math.max(0, frames) / sr;
   const m = Math.floor(s / 60);
@@ -3859,31 +3888,6 @@ const CARD_NAMES: Record<string, string> = {
   'tape-panels': 'panels tape',
 };
 
-// BASIC mode: the session app alone (owner, 2026-08-31 — "the default
-// version is just going to be the session chat"). Default is basic; the
-// whole instrument sits behind the toggle (or ?mode=full on the link).
-const MODE_KEY = 'syrup.mode.v1';
-const urlMode = new URLSearchParams(location.search).get('mode');
-if (urlMode === 'full' || urlMode === 'basic') {
-  try {
-    localStorage.setItem(MODE_KEY, urlMode);
-  } catch {
-    /* fine */
-  }
-}
-let storedMode: string | null = null;
-try {
-  storedMode = localStorage.getItem(MODE_KEY);
-} catch {
-  /* fine */
-}
-const basic = (urlMode ?? storedMode ?? 'basic') !== 'full';
-document.body.classList.toggle('basic', basic);
-
-const narrowQuery = matchMedia('(max-width: 61.99rem)');
-/** The harness can force the phone layout on a desk (tests/browser). */
-let forcePaged: boolean | null = null;
-const narrow = { get matches(): boolean { return basic || (forcePaged ?? narrowQuery.matches); } };
 let page = 0;
 let landedOnSession = false;
 const main = document.querySelector<HTMLElement>('main') ?? document.body;
