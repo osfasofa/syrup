@@ -3883,7 +3883,9 @@ function seatTapes(shown: string[]): void {
 // beyond one hop stays unknown until walked (the loom priced why).
 const worldEl = el('worldview');
 function renderWorld(): void {
-  if (!hasSpell('/world')) return;
+  // On the desk #worldview is DETACHED — a lookup below would throw mid-chain
+  // and break the rest of the feed paint (cutDeck's share). Basic only, ever.
+  if (!basic || !hasSpell('/world')) return;
   const ol = el('doorlist');
   ol.textContent = '';
   const row = (prefix: string, label: string, chip?: HTMLElement): void => {
