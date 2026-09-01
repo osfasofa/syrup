@@ -40,6 +40,13 @@ async function resolveUrl(url: string): Promise<string> {
   return j.url;
 }
 
+/** Fetch a pointed-at file through the presign door and verify it — the
+ *  spool head reads with the same eyes the incoming pipeline uses. */
+export async function fetchTakeWav(p: { url: string; sha256: string }): Promise<ArrayBuffer | null> {
+  const got = await fetchVerified(p as Pointer);
+  return typeof got === 'string' ? null : got;
+}
+
 async function fetchVerified(p: Pointer): Promise<ArrayBuffer | 'corrupt' | 'unreachable'> {
   try {
     const res = await fetch(await resolveUrl(p.url), { mode: 'cors' });

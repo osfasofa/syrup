@@ -14,10 +14,10 @@ import { Cassette } from './cassette/cassette';
 import { clampBpm, TempoStore } from './tempo/tempo';
 import { Session, deviceName, setDeviceName, type MarksData, type TakeData } from './spool/session';
 import { SharePipeline } from './share/pipeline';
-import { Incoming } from './share/incoming';
+import { fetchTakeWav, Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
 import { hasMarks, loadMarks, saveMarks, type LoopMarks } from './plates/tape-marks';
-import { MemoRecorder, memoToWav } from './spool/memo';
+import { encodeWav, MemoRecorder, memoToWav } from './spool/memo';
 import { SessionTape } from './spool/stape';
 import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
@@ -2544,7 +2544,7 @@ const firedTriggers = new Set<string>();
 
 // Words of power: the room's spool can be read by anyone in it, so a
 // trigger is stored as a HASH — speaking the word is the only way in.
-const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch', '/key', '/hide'] }];
+const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch', '/key', '/hide', '/mount'] }];
 async function speakTrigger(said: string): Promise<void> {
   const norm = said.trim().toLowerCase();
   const hex = await sha256Hex(norm);
@@ -2625,6 +2625,103 @@ function sealLink(link: string): string {
     return u.toString();
   } catch {
     return link;
+  }
+}
+
+/** THE SPOOL HEAD (VISION: the time-splice head, first body): mount a
+ *  spool's whole life onto a deck as a scratchable record. Read-only by
+ *  nature — the print is a copy, the spool untouched. The seam wears an
+ *  audible splice: a pitch droop into a crossfade back to the head, so
+ *  every pass modulates on the point where it was broken. Printing runs
+ *  at 1x — the day upstream's import op (T-035) lands, that cost goes. */
+async function mountSpool(name: string, which: 'a' | 'b'): Promise<void> {
+  const viaLink = parseSpoolLink(name);
+  const found = viaLink ?? spoolRows.find((r) => r.code === name || r.label === name || r.code.includes(name));
+  const link = found && 'link' in found ? found.link : viaLink?.link;
+  if (!found || !link) {
+    tickerHelp(`no spool called "${name}" on your ring`);
+    return;
+  }
+  if (!linkHasKey(link)) {
+    tickerHelp(`${found.code} is a locked door — you hold no key`);
+    return;
+  }
+  const label = ('label' in found ? found.label : undefined) ?? found.code;
+  tickerHelp(`⟲ listening to ${label} — gathering its takes…`, '#cdbcd9');
+  try {
+    const sp = await openSpool(link, { author: deviceName() || 'a head', persist: false });
+    const started = Date.now();
+    let lastN = -1;
+    while (Date.now() - started < 8000) {
+      const n = sp.entries.length;
+      if (n === lastN && Date.now() - started > 2500) break;
+      lastN = n;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    const takes = sp.entries.filter((e) => e.kind === 'take' && !Session.goneOf(e));
+    const buffers: AudioBuffer[] = [];
+    for (const e of takes) {
+      const d = e.data as { sha256?: string } | undefined;
+      let buf: AudioBuffer | null = null;
+      if (d?.sha256) {
+        const local = await plateAudio(d.sha256);
+        if (local) buf = await ctx.decodeAudioData(await local.arrayBuffer());
+      }
+      if (!buf) {
+        const ptr = Session.wavOf(e);
+        if (ptr) {
+          const bytes = await fetchTakeWav(ptr);
+          if (bytes) buf = await ctx.decodeAudioData(bytes);
+        }
+      }
+      if (buf) buffers.push(buf);
+    }
+    void sp.leave().catch(() => undefined);
+    if (buffers.length === 0) {
+      tickerHelp(`nothing rides ${label}'s tape — no takes to mount`);
+      return;
+    }
+    // the whole life, end to end, mono at the context rate
+    const total = buffers.reduce((a, b) => a + b.length, 0);
+    const out = ctx.createBuffer(1, total, ctx.sampleRate);
+    const o = out.getChannelData(0);
+    let at = 0;
+    for (const b of buffers) {
+      const ch = b.numberOfChannels;
+      for (let i = 0; i < b.length; i += 1) {
+        let v = 0;
+        for (let cch = 0; cch < ch; cch += 1) v += b.getChannelData(cch)[i] ?? 0;
+        o[at + i] = v / ch;
+      }
+      at += b.length;
+    }
+    // BAKE THE SEAM: over the last ~350ms the head drags (pitch droops to
+    // ~94%), and the final ~120ms crossfades into the loop's first breath.
+    const W = Math.min(Math.floor(ctx.sampleRate * 0.35), Math.floor(total / 3));
+    const F = Math.min(Math.floor(ctx.sampleRate * 0.12), Math.floor(W / 2));
+    if (W > 256) {
+      const tail = o.slice(total - W);
+      let pos = 0;
+      for (let i = 0; i < W; i += 1) {
+        const rate = 1 - 0.06 * (i / W);
+        pos += rate;
+        const j = Math.min(W - 1, Math.floor(pos));
+        o[total - W + i] = tail[j] ?? 0;
+      }
+      for (let i = 0; i < F; i += 1) {
+        const f = i / F;
+        const k = total - F + i;
+        o[k] = (o[k] ?? 0) * (1 - f) + (o[i] ?? 0) * f;
+      }
+    }
+    const enc = encodeWav(out);
+    const secs = Math.round(total / ctx.sampleRate);
+    tickerHelp(`⟲ printing ${label} at 1x — ${String(secs)}s of tape rides in real time`, '#e0a53d');
+    const ui = which === 'a' ? uiA : uiB;
+    await ui.put(new File([enc.wav], `${label}.wav`, { type: 'audio/wav' }), 90, 45, `s:${found.code}`);
+    tickerHelp(`⟲ ${label} rides deck ${which.toUpperCase()} — its whole life loops; the seam wears its splice`, '#7ee787');
+  } catch (err: unknown) {
+    tickerHelp(`the mount slipped — ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -2836,6 +2933,22 @@ function handleCommand(raw: string): void {
       sess.spool.wind({ kind: 'trigger', data: { device: sess.device, who: sess.who, match, box } });
       tickerHelp(`🕯 hidden — speak "${w}" here and ${saidAs} answers`, '#e0a53d');
     })();
+    return;
+  }
+  if (c === 'mount' && hasSpell('/mount')) {
+    if (!arg) {
+      tickerHelp('mount a spool on a deck: /mount <spool> <a|b> — its takes become the record');
+      return;
+    }
+    const parts = arg.split(/\s+/);
+    const last = parts[parts.length - 1]?.toLowerCase();
+    const which = last === 'b' ? 'b' : 'a';
+    const name = (last === 'a' || last === 'b' ? parts.slice(0, -1) : parts).join(' ').trim();
+    if (!name) {
+      tickerHelp('name the spool: /mount <spool> <a|b>');
+      return;
+    }
+    void mountSpool(name, which);
     return;
   }
   if (c === 'world' && hasSpell('/world')) {

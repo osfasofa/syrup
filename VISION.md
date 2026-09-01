@@ -151,6 +151,17 @@ thread plus the spurs it knows (all local, zero network); v2 unrolls a held
 thread on request; v3 draws splices when /splice lands. It is the world
 screen's grown-up form — the list was v1 of the map.
 
+## The time-splice head (first body shipped)
+
+The owner's riff, 2026-08-31: every spool has an in and an out; a looping
+spool oscillates forever and modulates on the point where it was broken; a
+splice point is a HEAD — record-player style, read-only — that goes onto
+the deck. First body: /mount lays a held spool's whole life onto a real
+deck as a scratchable, looping record with the splice baked audibly at the
+seam. In/out = birth → now (zero new grammar). Later bodies, still open:
+marked in/out points, the head drawn on the Tapestry riding the other
+disc, write-heads.
+
 ## Open questions for the planning table
 
 1. ~~The unlock~~ — answered: secret commands, learned by use or by gift;

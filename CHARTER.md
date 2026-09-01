@@ -611,6 +611,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     NOW at the groove's end, an open diamond marking the moment the frames touch (where the
     door was wound), and a ⌂ pill back to your room. Frames chain — centre a door of a door.
     Travelling anywhere resets the frame to where you stand.
+65. **The spool head rides the deck** (VISION: the time-splice head, first body; owner chose
+    the real deck, whole-life loops, an audible seam). /mount <spool> <a|b> (learned with the
+    rest) gathers a held spool's takes — local plates first, the blob store through the same
+    verified eyes as the incoming pipeline — lays its whole life end to end, BAKES the splice
+    at the seam (a pitch droop into a crossfade back to the first breath: every pass modulates
+    on the break), and prints it onto the deck as a scratchable record that loops by default.
+    Read-only by nature: the print is a copy, the spool untouched. Printing runs at 1x — the
+    honest cost until upstream's import op (T-035/#65) lands.
 
 ## 7. Open questions
 

@@ -54,8 +54,13 @@ export async function memoToWav(ctx: BaseAudioContext, spoken: Blob): Promise<{ 
   } catch {
     return null;
   }
+  if (buffer.length < 256) return null;
+  return encodeWav(buffer);
+}
+
+/** Mono 16-bit WAV from any AudioBuffer — the one encoder in the house. */
+export function encodeWav(buffer: AudioBuffer): { wav: Blob; frames: number; rate: number } {
   const n = buffer.length;
-  if (n < 256) return null;
   const ch = buffer.numberOfChannels;
   const pcm = new Int16Array(n);
   for (let i = 0; i < n; i += 1) {
