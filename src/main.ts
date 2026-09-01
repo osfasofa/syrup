@@ -164,6 +164,8 @@ const RECORD_KEY = 'syrup.record';
 const VIEW_KEY = 'syrup.view';
 const LAYOUT_KEY = 'syrup.decklayout';
 
+/** What became of a put: the print ran, or the deck honestly declined. */
+export type PutResult = 'printed' | 'no-deck' | 'mid-print' | 'failed';
 class DeckUI {
   deck: DeckController | null = null;
   readonly platter: Platter;
@@ -283,7 +285,7 @@ class DeckUI {
     this.dropEl.addEventListener('click', () => this.fileEl.click());
     this.fileEl.addEventListener('change', () => {
       const f = this.fileEl.files?.[0];
-      if (f) void this.load(f);
+      if (f) void this.load(f).then((r) => this.saidNo(r));
       this.fileEl.value = '';
     });
     for (const ev of ['dragenter', 'dragover'] as const) {
@@ -297,7 +299,7 @@ class DeckUI {
       e.preventDefault();
       this.dropEl.classList.remove('over');
       const f = e.dataTransfer?.files[0];
-      if (f) void this.load(f);
+      if (f) void this.load(f).then((r) => this.saidNo(r));
     });
     // A plate dragged from the crate lands anywhere on the card.
     const isPlate = (e: DragEvent): boolean => e.dataTransfer?.types.includes(PLATE_DRAG) === true;
@@ -1137,15 +1139,28 @@ class DeckUI {
   }
 
   /** Put a file on the deck as its record (the print path), with its tempo and cut speed. */
-  async put(file: File, bpm = 90, origin = 45, key?: string): Promise<void> {
-    await this.load(file, key);
+  async put(file: File, bpm = 90, origin = 45, key?: string): Promise<PutResult> {
+    const r = await this.load(file, key);
     this.bpm = bpm;
     this.paintChopSource();
     this.setOrigin(origin);
+    return r;
   }
 
-  private async load(file: File, key?: string): Promise<void> {
-    if (!this.deck || this.printing) return;
+  /** Resolve true once the deck can take a record (booted, not mid-print). */
+  async ready(timeoutMs = 20000): Promise<boolean> {
+    const t0 = Date.now();
+    while (!this.deck || this.printing) {
+      if (Date.now() - t0 >= timeoutMs) return false;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return true;
+  }
+
+  private async load(file: File, key?: string): Promise<PutResult> {
+    // Declines are RETURNED, never swallowed: every caller can say so.
+    if (!this.deck) return 'no-deck';
+    if (this.printing) return 'mid-print';
     this.recordKey = key ?? `file:${file.name}:${String(file.size)}`;
     this.recordName = file.name.replace(/\.wav$/i, '');
     try {
@@ -1161,6 +1176,7 @@ class DeckUI {
     this.dropEl.classList.add('busy');
     this.latch(null, null);
     this.setOrigin(45);
+    let result: PutResult = 'printed';
     try {
       await printFile(ctx, this.deck, file, (f) => {
         this.dropEl.textContent = `printing ${file.name} … ${String(Math.round(f * 100))}%`;
@@ -1168,6 +1184,7 @@ class DeckUI {
       this.dropEl.textContent = `${file.name.replace(/\.wav$/i, '')} · drop or tap to change`;
       this.statusEl.textContent = 'ready';
     } catch (err) {
+      result = 'failed';
       errEl.textContent = err instanceof Error ? err.message : String(err);
       this.dropEl.textContent = 'no record — drop a WAV, or tap to pick one';
     } finally {
@@ -1185,6 +1202,13 @@ class DeckUI {
       this.applySpeed();
       void this.refreshWave();
     }
+    return result;
+  }
+
+  /** A declined put, said out loud (frame() leaves statusEl alone while no deck runs). */
+  private saidNo(r: PutResult): void {
+    if (r === 'no-deck') this.statusEl.textContent = 'the deck is still waking — drop it again in a moment';
+    // 'mid-print' already shows as printing …% on the drop line; 'failed' painted errEl.
   }
 
   frame(nowMs: number): void {
@@ -2796,15 +2820,14 @@ async function mountSpool(name: string, which: 'a' | 'b'): Promise<void> {
     const ui = which === 'a' ? uiA : uiB;
     // The deck may still be spinning up (ui.put would skip SILENTLY) —
     // the head waits for it, and says so if it never arrives.
-    const deckWait = Date.now();
-    while (!ui.deck && Date.now() - deckWait < 20000) await new Promise((r) => setTimeout(r, 500));
-    if (!ui.deck) {
+    if (!(await ui.ready())) {
       tickerHelp(`deck ${which.toUpperCase()} never spun up — the mount cannot land`);
       return;
     }
     tickerHelp(`⟲ printing ${label} at 1x — ${String(secs)}s of tape rides in real time`, '#e0a53d');
-    await ui.put(new File([enc.wav], `${label}.wav`, { type: 'audio/wav' }), 90, 45, `s:${found.code}`);
-    tickerHelp(`⟲ ${label} rides deck ${which.toUpperCase()} — its whole life loops; the seam wears its splice`, '#7ee787');
+    const r = await ui.put(new File([enc.wav], `${label}.wav`, { type: 'audio/wav' }), 90, 45, `s:${found.code}`);
+    if (r === 'printed') tickerHelp(`⟲ ${label} rides deck ${which.toUpperCase()} — its whole life loops; the seam wears its splice`, '#7ee787');
+    else tickerHelp(`the mount slipped off deck ${which.toUpperCase()} — ${r === 'failed' ? 'the print failed' : 'the deck was taken mid-wait'}`);
   } catch (err: unknown) {
     tickerHelp(`the mount slipped — ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -3544,7 +3567,9 @@ function putOn(it: CrateItem, which: 'a' | 'b'): void {
     .fileOf(it)
     .then(async (f) => {
       if (!f) return;
-      await ui.put(f, it.kind === 'record' ? it.record.bpm : 90, it.kind === 'plate' ? it.plate.origin : 45, crateKey(it));
+      const r = await ui.put(f, it.kind === 'record' ? it.record.bpm : 90, it.kind === 'plate' ? it.plate.origin : 45, crateKey(it));
+      if (r === 'no-deck') tickerHelp(`deck ${which.toUpperCase()} is still waking — try again in a moment`);
+      else if (r === 'mid-print') tickerHelp(`deck ${which.toUpperCase()} is mid-print — let it finish first`);
     })
     .catch((err: unknown) => {
       errEl.textContent = err instanceof Error ? err.message : String(err);
