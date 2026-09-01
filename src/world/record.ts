@@ -187,6 +187,16 @@ export class RecordView implements TapestryView {
       this.grab = null;
       this.satDrag = null;
     });
+    // a desk zooms with the wheel: groove density, like the pinch
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.active || this.focus) return;
+        e.preventDefault();
+        this.turns = Math.min(14, Math.max(3, this.turns * Math.exp(-e.deltaY * 0.0018)));
+      },
+      { passive: false },
+    );
   }
 
   /** The frame shift: the viewed spool becomes the main disc — its own

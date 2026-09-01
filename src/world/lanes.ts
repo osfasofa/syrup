@@ -85,6 +85,20 @@ export class LanesView implements TapestryView {
       this.pinch = null;
       this.grab = null;
     });
+    // a desk zooms with the wheel, anchored at the cursor's moment
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.active) return;
+        e.preventDefault();
+        const r = canvas.getBoundingClientRect();
+        const x = e.clientX - r.left;
+        const tAt = this.view0 + (x / this.pxPerSec) * 1000;
+        this.pxPerSec = Math.min(200, Math.max(0.002, this.pxPerSec * Math.exp(-e.deltaY * 0.0018)));
+        this.view0 = tAt - (x / this.pxPerSec) * 1000;
+      },
+      { passive: false },
+    );
   }
 
   walkPoints(): { x: number; y: number; code: string; sealed: boolean }[] {
