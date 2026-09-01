@@ -3430,6 +3430,9 @@ Session.start()
     });
     s.hello();
     paintStage();
+    // The boot hello lands before the presence subscription attaches, so
+    // nothing repaints the links desk with a session — do it once, here.
+    void renderLinksDesk();
     s.onPresence(() => {
       renderLink();
       watchPeers();
