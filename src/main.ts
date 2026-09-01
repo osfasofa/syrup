@@ -2544,7 +2544,7 @@ const firedTriggers = new Set<string>();
 
 // Words of power: the room's spool can be read by anyone in it, so a
 // trigger is stored as a HASH — speaking the word is the only way in.
-const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch', '/key', '/hide', '/mount'] }];
+const TRIGGERS: { hash: string; spells: string[] }[] = [{ hash: '184858a00fd7971f810848266ebcecee5e8b69972c5ffaed622f5ee078671aed', spells: ['/world', '/branch', '/key', '/hide', '/mount', '/disc'] }];
 async function speakTrigger(said: string): Promise<void> {
   const norm = said.trim().toLowerCase();
   const hex = await sha256Hex(norm);
@@ -2957,6 +2957,20 @@ function handleCommand(raw: string): void {
       return;
     }
     void mountSpool(name, which);
+    return;
+  }
+  if (c === 'disc' && hasSpell('/disc')) {
+    if (arg === '45' || arg === '33') {
+      recView.fmt = arg;
+      try {
+        localStorage.setItem('syrup.disc.v1', arg);
+      } catch {
+        /* fine */
+      }
+      tickerHelp(arg === '45' ? 'a 45 — big hole, proud label' : 'a 33 — a slender spindle', '#cdbcd9');
+    } else {
+      tickerHelp(`the record is a ${recView.fmt} — /disc 45 or /disc 33 to reshape it`);
+    }
     return;
   }
   if (c === 'world' && hasSpell('/world')) {
@@ -4063,6 +4077,11 @@ function renderWorld(): void {
 // ---------------- the Tapestry: one model, two projections (VISION).
 const tapestryCanvas = el<HTMLCanvasElement>('tapestry');
 const recView = new RecordView(tapestryCanvas);
+try {
+  recView.fmt = localStorage.getItem('syrup.disc.v1') === '33' ? '33' : '45';
+} catch {
+  /* fine */
+}
 const lanesView = new LanesView(tapestryCanvas);
 let worldViewName: 'disc' | 'lanes' = ((): 'disc' | 'lanes' => {
   try {
@@ -4779,6 +4798,7 @@ declare global {
       tapestryHits: () => { x: number; y: number; code: string; sealed: boolean }[];
       tapestryFocus: () => { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null; centerAt: { x: number; y: number } | null } | null;
       tapestryFrame: () => { center: string; backAt: { x: number; y: number } | null };
+      tapestryDisc: () => { fmt: string; r0Err: number; r1Err: number };
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -4830,6 +4850,7 @@ window.__syrup = {
   tapestryHits: () => activeView().walkPoints(),
   tapestryFocus: () => recView.focusInfo(),
   tapestryFrame: () => recView.frameInfo(),
+  tapestryDisc: () => recView.discProbe(),
   stage: {
     paged: (force) => {
       forcePaged = force;

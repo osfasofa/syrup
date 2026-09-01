@@ -3,6 +3,7 @@
 // event horizon. Branch nodes sit STATIC like tonearms while their threads
 // track the spinning groove; they can be dragged into a constellation of
 // your own, and a tap ZOOMS INTO a node — a look inside without travel.
+import { DISC_FORMATS, discGeo, drawDisc, grooveR, type DiscGeo } from './disc';
 import type { TapestryModel, TapestrySpur, TapestryView, WalkTarget } from './tapestry-model';
 
 const DIM = '#8a7a96';
@@ -59,6 +60,8 @@ export class RecordView implements TapestryView {
   private backHit: { x: number; y: number; w: number; h: number } | null = null;
   private focusR = 0;
   private geo = { cx: 0, cy: 0, R: 1, dpr: 1 };
+  /** 45 or 33 — the record's format (hole and label sizes). */
+  fmt: '45' | '33' = '45';
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const angleOf = (e: PointerEvent): number => {
@@ -280,10 +283,20 @@ export class RecordView implements TapestryView {
     if (this.focus && !m.spurs.some((sp) => sp.code === this.focus?.spur.code)) this.focus = null;
   }
 
-  private groove(s: number, cx: number, cy: number, rOut: number, rIn: number, phase = this.phase, turns = this.turns): { x: number; y: number } {
-    const r = rOut - s * 0.7 * (rOut - rIn);
+  private groove(s: number, cx: number, cy: number, dg: DiscGeo, phase = this.phase, turns = this.turns): { x: number; y: number } {
+    const r = grooveR(s, dg);
     const a = phase * Math.PI * 2 + s * turns * Math.PI * 2;
     return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+  }
+
+  /** For the harness: how truly the groove merges into its circles. */
+  discProbe(): { fmt: string; r0Err: number; r1Err: number } {
+    const dg = discGeo(DISC_FORMATS[this.fmt], 100);
+    return {
+      fmt: this.fmt,
+      r0Err: Math.abs(grooveR(0, dg) - dg.rimR),
+      r1Err: Math.abs(grooveR(1, dg) - dg.labelR),
+    };
   }
 
   frame(nowMs: number): void {
@@ -310,33 +323,24 @@ export class RecordView implements TapestryView {
     const cy = h / 2;
     const R = Math.min(w, h) * 0.33;
     this.geo = { cx, cy, R, dpr };
-    const rOut = R * 0.96;
-    const rIn = R * 0.34;
+    const dg = discGeo(DISC_FORMATS[this.fmt], R);
     const span = Math.max(60000, m.t1 - m.t0);
     const sOf = (t: number): number => Math.min(1, Math.max(0, (t - m.t0) / span));
-    g.fillStyle = '#100b13';
-    g.beginPath();
-    g.arc(cx, cy, R, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = EDGE;
     g.lineWidth = Math.max(1, dpr);
-    g.stroke();
-    g.beginPath();
-    g.arc(cx, cy, rIn * 0.82, 0, Math.PI * 2);
-    g.stroke();
+    drawDisc(g, cx, cy, dg, EDGE);
     g.strokeStyle = GROOVE;
     g.lineWidth = Math.max(1, 1.2 * dpr);
     g.beginPath();
     const STEPS = 240;
     for (let i = 0; i <= STEPS; i += 1) {
-      const p = this.groove(i / STEPS, cx, cy, rOut, rIn);
+      const p = this.groove(i / STEPS, cx, cy, dg);
       if (i === 0) g.moveTo(p.x, p.y);
       else g.lineTo(p.x, p.y);
     }
     g.stroke();
     for (const b of m.beads) {
       const s = sOf(b.at);
-      const p = this.groove(s, cx, cy, rOut, rIn);
+      const p = this.groove(s, cx, cy, dg);
       g.globalAlpha = b.gone ? 0.3 : 1;
       g.fillStyle = b.color;
       if (b.kind === 'take') {
@@ -346,7 +350,7 @@ export class RecordView implements TapestryView {
         g.beginPath();
         const n = Math.max(2, Math.round((s1 - s) * STEPS) + 2);
         for (let i = 0; i <= n; i += 1) {
-          const p2 = this.groove(s + ((s1 - s) * i) / n, cx, cy, rOut, rIn);
+          const p2 = this.groove(s + ((s1 - s) * i) / n, cx, cy, dg);
           if (i === 0) g.moveTo(p2.x, p2.y);
           else g.lineTo(p2.x, p2.y);
         }
@@ -364,7 +368,7 @@ export class RecordView implements TapestryView {
       }
       g.globalAlpha = 1;
     }
-    const pNow = this.groove(1, cx, cy, rOut, rIn);
+    const pNow = this.groove(1, cx, cy, dg);
     g.fillStyle = '#e8dcef';
     g.beginPath();
     g.arc(pNow.x, pNow.y, 3 * dpr, 0, Math.PI * 2);
@@ -377,7 +381,7 @@ export class RecordView implements TapestryView {
     for (const st of this.sats) {
       const sp = st.spur;
       const s = sOf(sp.at);
-      const p = this.groove(s, cx, cy, rOut, rIn);
+      const p = this.groove(s, cx, cy, dg);
       let sx = cx + st.ux * R;
       let sy = cy + st.uy * R;
       const margin = satR * 1.5;
@@ -390,18 +394,13 @@ export class RecordView implements TapestryView {
       g.moveTo(p.x, p.y);
       g.quadraticCurveTo((p.x + sx) / 2 + (sy - p.y) * 0.15, (p.y + sy) / 2 - (sx - p.x) * 0.15, sx, sy);
       g.stroke();
-      g.beginPath();
-      g.arc(sx, sy, satR, 0, Math.PI * 2);
       if (sp.sealed) {
+        g.beginPath();
+        g.arc(sx, sy, satR, 0, Math.PI * 2);
         g.stroke();
       } else {
-        g.fillStyle = '#100b13';
-        g.fill();
-        g.stroke();
-        g.beginPath();
-        g.arc(sx, sy, satR * 0.45, 0, Math.PI * 2);
-        g.strokeStyle = GROOVE;
-        g.stroke();
+        const sg = discGeo(DISC_FORMATS['45'], satR / 0.96);
+        drawDisc(g, sx, sy, sg, sp.sealed ? EDGE : PURPLE);
       }
       g.setLineDash([]);
       g.fillStyle = sp.sealed ? DIM : INK;
@@ -415,7 +414,7 @@ export class RecordView implements TapestryView {
     this.backHit = null;
     if (this.frameModel && this.frameVia) {
       const sv = sOf(this.frameVia.at);
-      const pv = this.groove(sv, cx, cy, rOut, rIn);
+      const pv = this.groove(sv, cx, cy, dg);
       g.fillStyle = INK;
       g.save();
       g.translate(pv.x, pv.y);
@@ -449,17 +448,15 @@ export class RecordView implements TapestryView {
         g.stroke();
         g.setLineDash([]);
       } else {
-        g.fillStyle = '#100b13';
-        g.fill();
-        g.strokeStyle = PURPLE;
+        const dg2 = discGeo(DISC_FORMATS[this.fmt], R2 / 0.96);
         g.lineWidth = Math.max(1, 1.4 * dpr);
-        g.stroke();
+        drawDisc(g, cx, cy, dg2, PURPLE);
         // its own groove, beaded from the peek
         g.strokeStyle = GROOVE;
         g.lineWidth = Math.max(1, 1.1 * dpr);
         g.beginPath();
         for (let i = 0; i <= 200; i += 1) {
-          const p = this.groove(i / 200, cx, cy, R2 * 0.92, R2 * 0.3, this.phase * 0.6, 5);
+          const p = this.groove(i / 200, cx, cy, dg2, this.phase * 0.6, 5);
           if (i === 0) g.moveTo(p.x, p.y);
           else g.lineTo(p.x, p.y);
         }
@@ -469,7 +466,7 @@ export class RecordView implements TapestryView {
           const pSpan = Math.max(60000, Date.now() - pk.t0);
           for (const pb of pk.beads) {
             const ps = Math.min(1, Math.max(0, (pb.at - pk.t0) / pSpan));
-            const p = this.groove(ps, cx, cy, R2 * 0.92, R2 * 0.3, this.phase * 0.6, 5);
+            const p = this.groove(ps, cx, cy, dg2, this.phase * 0.6, 5);
             g.fillStyle = pb.color;
             g.beginPath();
             g.arc(p.x, p.y, (pb.kind === 'take' ? 3.2 : 2.2) * dpr, 0, Math.PI * 2);
