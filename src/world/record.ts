@@ -12,12 +12,15 @@ const PURPLE = '#a05ad6';
 const GROOVE = '#3a3142';
 
 export interface PeekBead {
-  s: number; // 0..1 along the child's groove
+  at: number; // absolute ms — every spool shares the one clock
   kind: 'tick' | 'take' | 'door' | 'glint';
+  dur?: number;
   color: string;
 }
 export interface PeekModel {
+  t0: number;
   beads: PeekBead[];
+  spurs: TapestrySpur[];
 }
 
 interface Sat {
@@ -49,6 +52,11 @@ export class RecordView implements TapestryView {
   private hits: { x: number; y: number; r: number; sat: Sat }[] = [];
   private focus: { spur: TapestrySpur; state: 'loading' | 'locked' | 'ready' | 'unknown'; peeked: PeekModel | null } | null = null;
   private focusWalk: { x: number; y: number; w: number; h: number } | null = null;
+  private focusCenter: { x: number; y: number; w: number; h: number } | null = null;
+  /** SPOOL RELATIVITY: the frame of reference — null is your own room. */
+  private frameModel: TapestryModel | null = null;
+  private frameVia: { at: number; from: string } | null = null;
+  private backHit: { x: number; y: number; w: number; h: number } | null = null;
   private focusR = 0;
   private geo = { cx: 0, cy: 0, R: 1, dpr: 1 };
 
@@ -132,15 +140,30 @@ export class RecordView implements TapestryView {
       this.pts.delete(e.pointerId);
       if (this.pts.size < 2) this.pinch = null;
       if (this.focus && single) {
-        // in the zoom: the walk-in answers, anything else steps back out
+        // in the zoom: walk in, or make it the centre; anything else steps out
         const fw = this.focusWalk;
+        const fc = this.focusCenter;
         if (fw && pt.x >= fw.x && pt.x <= fw.x + fw.w && pt.y >= fw.y && pt.y <= fw.y + fw.h && this.focus.state !== 'locked') {
           const sp = this.focus.spur;
           this.onWalk?.({ link: sp.link, sealed: sp.sealed, code: sp.code });
+        } else if (fc && pt.x >= fc.x && pt.x <= fc.x + fc.w && pt.y >= fc.y && pt.y <= fc.y + fc.h && this.focus.state === 'ready' && this.focus.peeked) {
+          this.centreOn(this.focus.spur, this.focus.peeked);
+          this.focus = null;
         } else if (Math.hypot(pt.x - this.geo.cx / this.geo.dpr, pt.y - this.geo.cy / this.geo.dpr) > this.focusR) {
           this.focus = null;
         }
         return;
+      }
+      // framed elsewhere: the back pill returns the frame to your room
+      if (this.backHit && single) {
+        const bh = this.backHit;
+        if (pt.x >= bh.x && pt.x <= bh.x + bh.w && pt.y >= bh.y && pt.y <= bh.y + bh.h) {
+          this.pts.delete(e.pointerId);
+          this.frameModel = null;
+          this.frameVia = null;
+          if (this.m) this.setModel(this.m);
+          return;
+        }
       }
       if (this.satDrag) {
         const drag = this.satDrag;
@@ -166,6 +189,26 @@ export class RecordView implements TapestryView {
     });
   }
 
+  /** The frame shift: the viewed spool becomes the main disc — its own
+   *  timeline, its own doors — without anyone travelling anywhere. */
+  private centreOn(spur: TapestrySpur, peeked: PeekModel): void {
+    const now = Date.now();
+    this.frameModel = {
+      t0: peeked.t0,
+      t1: now,
+      room: spur.label || spur.code,
+      code: spur.code,
+      beads: peeked.beads.map((b) => ({ at: b.at, kind: b.kind, dur: b.dur, color: b.color, gone: false })),
+      spurs: peeked.spurs,
+    };
+    this.frameVia = { at: spur.at, from: this.m?.room ?? 'your room' };
+    // fresh satellites for the fresh frame (session-local positions)
+    this.sats = peeked.spurs.map((sp2, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / Math.max(3, peeked.spurs.length);
+      return { spur: sp2, ux: Math.cos(a) * 1.28, uy: Math.sin(a) * 1.28 };
+    });
+  }
+
   private openFocus(spur: TapestrySpur): void {
     if (spur.sealed) {
       this.focus = { spur, state: 'locked', peeked: null };
@@ -187,19 +230,34 @@ export class RecordView implements TapestryView {
   walkPoints(): { x: number; y: number; code: string; sealed: boolean }[] {
     return this.hits.map((h) => ({ x: h.x, y: h.y, code: h.sat.spur.code, sealed: h.sat.spur.sealed }));
   }
-  focusInfo(): { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null } | null {
+  focusInfo(): { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null; centerAt: { x: number; y: number } | null } | null {
     if (!this.focus) return null;
     const fw = this.focusWalk;
+    const fc = this.focusCenter;
     return {
       code: this.focus.spur.code,
       state: this.focus.state,
       beads: this.focus.peeked?.beads.length ?? 0,
       walkAt: fw ? { x: fw.x + fw.w / 2, y: fw.y + fw.h / 2 } : null,
+      centerAt: fc ? { x: fc.x + fc.w / 2, y: fc.y + fc.h / 2 } : null,
+    };
+  }
+  frameInfo(): { center: string; backAt: { x: number; y: number } | null } {
+    const bh = this.backHit;
+    return {
+      center: this.frameModel?.code ?? 'here',
+      backAt: bh ? { x: bh.x + bh.w / 2, y: bh.y + bh.h / 2 } : null,
     };
   }
 
   setModel(m: TapestryModel): void {
+    if (this.m && this.m.code !== m.code) {
+      // you actually travelled: the new room is the frame again
+      this.frameModel = null;
+      this.frameVia = null;
+    }
     this.m = m;
+    if (this.frameModel) return; // framed elsewhere: keep that constellation
     const keep = new Map(this.sats.map((st) => [st.spur.code, st]));
     this.sats = m.spurs.map((spur, i) => {
       const kept = keep.get(spur.code);
@@ -228,7 +286,7 @@ export class RecordView implements TapestryView {
       c.height = h;
     }
     const g = c.getContext('2d');
-    const m = this.m;
+    const m = this.frameModel ?? this.m;
     if (!g || !m) return;
     const dtRaw = this.lastMs === 0 ? 1 / 60 : (nowMs - this.lastMs) / 1000;
     const dt = Number.isFinite(dtRaw) ? Math.min(0.25, Math.max(0, dtRaw)) : 1 / 60;
@@ -343,6 +401,26 @@ export class RecordView implements TapestryView {
     g.fillStyle = DIM;
     g.fillText(m.room.slice(0, 16), cx, cy + 4 * dpr);
     g.textAlign = 'left';
+    // relativity furniture: where the frames touch, and the way back
+    this.backHit = null;
+    if (this.frameModel && this.frameVia) {
+      const sv = sOf(this.frameVia.at);
+      const pv = this.groove(sv, cx, cy, rOut, rIn);
+      g.fillStyle = INK;
+      g.save();
+      g.translate(pv.x, pv.y);
+      g.rotate(Math.PI / 4);
+      g.strokeStyle = INK;
+      g.lineWidth = Math.max(1, dpr);
+      g.strokeRect(-4 * dpr, -4 * dpr, 8 * dpr, 8 * dpr);
+      g.restore();
+      g.font = `${String(Math.round(12 * dpr))}px ui-monospace, Menlo, monospace`;
+      const back = `⌂ back to ${this.frameVia.from.slice(0, 14)}`;
+      g.fillStyle = PURPLE;
+      g.fillText(back, 8 * dpr, 16 * dpr);
+      const bw = g.measureText(back).width;
+      this.backHit = { x: 4 / 1, y: 2, w: (bw + 12 * dpr) / dpr, h: 24 };
+    }
     // ---------------- the zoom: a look inside, no travel
     const f = this.focus;
     this.focusWalk = null;
@@ -376,12 +454,17 @@ export class RecordView implements TapestryView {
           else g.lineTo(p.x, p.y);
         }
         g.stroke();
-        for (const pb of f.peeked?.beads ?? []) {
-          const p = this.groove(pb.s, cx, cy, R2 * 0.92, R2 * 0.3, this.phase * 0.6, 5);
-          g.fillStyle = pb.color;
-          g.beginPath();
-          g.arc(p.x, p.y, (pb.kind === 'take' ? 3.2 : 2.2) * dpr, 0, Math.PI * 2);
-          g.fill();
+        const pk = f.peeked;
+        if (pk) {
+          const pSpan = Math.max(60000, Date.now() - pk.t0);
+          for (const pb of pk.beads) {
+            const ps = Math.min(1, Math.max(0, (pb.at - pk.t0) / pSpan));
+            const p = this.groove(ps, cx, cy, R2 * 0.92, R2 * 0.3, this.phase * 0.6, 5);
+            g.fillStyle = pb.color;
+            g.beginPath();
+            g.arc(p.x, p.y, (pb.kind === 'take' ? 3.2 : 2.2) * dpr, 0, Math.PI * 2);
+            g.fill();
+          }
         }
       }
       g.textAlign = 'center';
@@ -391,12 +474,20 @@ export class RecordView implements TapestryView {
       g.fillStyle = DIM;
       const sub = f.state === 'locked' ? 'the key comes from a person' : f.state === 'loading' ? 'listening at the door…' : f.state === 'unknown' ? 'nothing could be heard' : `${String(f.peeked?.beads.length ?? 0)} on its tape`;
       g.fillText(sub, cx, cy + 14 * dpr);
+      this.focusCenter = null;
       if (f.state !== 'locked') {
         const wt = '⇒ walk in';
         g.fillStyle = PURPLE;
         g.fillText(wt, cx, cy + R2 + 22 * dpr);
         const tw = g.measureText(wt).width;
         this.focusWalk = { x: (cx - tw / 2 - 10 * dpr) / dpr, y: (cy + R2 + 8 * dpr) / dpr, w: (tw + 20 * dpr) / dpr, h: 26 };
+        if (f.state === 'ready') {
+          const ct = '◉ make it the centre';
+          g.fillStyle = INK;
+          g.fillText(ct, cx, cy + R2 + 44 * dpr);
+          const cw = g.measureText(ct).width;
+          this.focusCenter = { x: (cx - cw / 2 - 10 * dpr) / dpr, y: (cy + R2 + 30 * dpr) / dpr, w: (cw + 20 * dpr) / dpr, h: 26 };
+        }
       }
       g.textAlign = 'left';
     }

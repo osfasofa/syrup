@@ -604,6 +604,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     registry writes), its groove beaded from what is heard, then left — the loom's
     unroll-on-request, priced and honest ("listening at the door…"; a locked node shows only
     its silhouette). Walking in is a deliberate second tap inside the zoom.
+64. **Spool relativity** (owner, 2026-08-31: "each spool has its own timeline and its head is
+    tracking another spool"). Every spool shares the one clock, so any can be the frame: the
+    zoom's third action — ◉ make it the centre — puts the viewed spool's timeline on the main
+    disc without anyone travelling: its beads, its own doors as fresh satellites, the shared
+    NOW at the groove's end, an open diamond marking the moment the frames touch (where the
+    door was wound), and a ⌂ pill back to your room. Frames chain — centre a door of a door.
+    Travelling anywhere resets the frame to where you stand.
 
 ## 7. Open questions
 

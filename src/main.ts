@@ -4004,18 +4004,31 @@ recView.peek = async (link) => {
     }
     const shown = sp.entries.filter((e) => e.kind === 'take' || e.kind === 'note' || e.kind === 'spool' || e.kind === 'item');
     let pt0 = Number.POSITIVE_INFINITY;
-    let pt1 = 0;
+    const pspurs: TapestryModel['spurs'] = [];
     for (const e of shown) {
       pt0 = Math.min(pt0, e.createdAt);
-      pt1 = Math.max(pt1, e.createdAt);
+      if (e.kind === 'spool') {
+        const d = e.data as { link?: string; role?: string } | undefined;
+        const lk0 = d?.link ? parseSpoolLink(d.link) : null;
+        if (lk0) {
+          const flk = ringFlip(lk0);
+          pspurs.push({ at: e.createdAt, code: flk.code, label: e.body || flk.code, link: flk.link, sealed: !linkHasKey(flk.link), dir: d?.role === 'home' ? 'home' : 'child' });
+        }
+      }
     }
-    const pspan = Math.max(1, pt1 - pt0);
+    if (!Number.isFinite(pt0)) pt0 = Date.now() - 60000;
     const pm: PeekModel = {
-      beads: shown.map((e) => ({
-        s: shown.length < 2 ? 0.5 : (e.createdAt - pt0) / pspan,
-        kind: e.kind === 'take' ? 'take' : e.kind === 'spool' ? 'door' : e.kind === 'item' ? 'glint' : 'tick',
-        color: colorOf((e.data as { device?: string } | undefined)?.device ?? '?'),
-      })),
+      t0: pt0,
+      spurs: pspurs,
+      beads: shown.map((e) => {
+        const dd = e.data as { device?: string; frames?: number; rate?: number } | undefined;
+        return {
+          at: e.createdAt,
+          kind: e.kind === 'take' ? ('take' as const) : e.kind === 'spool' ? ('door' as const) : e.kind === 'item' ? ('glint' as const) : ('tick' as const),
+          dur: e.kind === 'take' && dd?.frames && dd.rate ? (dd.frames / dd.rate) * 1000 : undefined,
+          color: colorOf(dd?.device ?? '?'),
+        };
+      }),
     };
     void sp.leave().catch(() => undefined);
     peekCache.set(lk.code, pm);
@@ -4640,7 +4653,8 @@ declare global {
       busText: () => string;
       tapestry: () => { view: string; beads: number; spurs: number };
       tapestryHits: () => { x: number; y: number; code: string; sealed: boolean }[];
-      tapestryFocus: () => { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null } | null;
+      tapestryFocus: () => { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null; centerAt: { x: number; y: number } | null } | null;
+      tapestryFrame: () => { center: string; backAt: { x: number; y: number } | null };
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -4691,6 +4705,7 @@ window.__syrup = {
   tapestry: () => ({ view: worldViewName, beads: lastTapestry?.beads.length ?? 0, spurs: lastTapestry?.spurs.length ?? 0 }),
   tapestryHits: () => activeView().walkPoints(),
   tapestryFocus: () => recView.focusInfo(),
+  tapestryFrame: () => recView.frameInfo(),
   stage: {
     paged: (force) => {
       forcePaged = force;
