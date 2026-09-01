@@ -2716,8 +2716,16 @@ async function mountSpool(name: string, which: 'a' | 'b'): Promise<void> {
     }
     const enc = encodeWav(out);
     const secs = Math.round(total / ctx.sampleRate);
-    tickerHelp(`⟲ printing ${label} at 1x — ${String(secs)}s of tape rides in real time`, '#e0a53d');
     const ui = which === 'a' ? uiA : uiB;
+    // The deck may still be spinning up (ui.put would skip SILENTLY) —
+    // the head waits for it, and says so if it never arrives.
+    const deckWait = Date.now();
+    while (!ui.deck && Date.now() - deckWait < 20000) await new Promise((r) => setTimeout(r, 500));
+    if (!ui.deck) {
+      tickerHelp(`deck ${which.toUpperCase()} never spun up — the mount cannot land`);
+      return;
+    }
+    tickerHelp(`⟲ printing ${label} at 1x — ${String(secs)}s of tape rides in real time`, '#e0a53d');
     await ui.put(new File([enc.wav], `${label}.wav`, { type: 'audio/wav' }), 90, 45, `s:${found.code}`);
     tickerHelp(`⟲ ${label} rides deck ${which.toUpperCase()} — its whole life loops; the seam wears its splice`, '#7ee787');
   } catch (err: unknown) {
