@@ -37,7 +37,6 @@ await say(pA, '/hide');
 await pA.waitForTimeout(300);
 const count = await pA.evaluate(() => window.__syrup.settingsHelp());
 ok('bare /hide counts the room\'s secrets', count.includes('hides 2'), count);
-const feedRows = await pA.evaluate(() => document.querySelectorAll('#feed li').length);
 
 // B arrives: no secrets visible, the gift sealed even in raw entries
 const pB = await mk(link, 'pokey');

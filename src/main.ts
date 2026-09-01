@@ -100,7 +100,50 @@ const errEl = el('err');
 // One context, created suspended and pinned to deck A's tape rate; gestures
 // only ever resume it. Both decks share it — the deck records only at its
 // tape's own rate, and two tapes at two rates cannot both be right.
+//
+// S-001: this is the module's ONE top-level await, and it can starve — the
+// dying page's storage (an IndexedDB connection, an OPFS handle) is not
+// always released by the time a reload boots the next page, and the wait is
+// silent and forever. The watchdog gives the boot BOOT_PATIENCE; a reload
+// then reloads ONCE more on its own (the stale holder is gone by then); a
+// fresh visit, or a second starvation, gets an honest line to tap instead
+// of a dead page. A boot that merely finishes late heals the page.
+const BOOT_PATIENCE_MS = 10000;
+const BOOT_RETRY_KEY = 'syrup.bootretry.v1';
+const bootWatch = window.setTimeout(() => {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  const cameBack = nav?.type === 'reload' || nav?.type === 'back_forward';
+  let retried = false;
+  try {
+    retried = sessionStorage.getItem(BOOT_RETRY_KEY) === '1';
+    if (cameBack && !retried) sessionStorage.setItem(BOOT_RETRY_KEY, '1');
+  } catch {
+    /* fine — no guard means no auto-reload, only the tap line below */
+    retried = true;
+  }
+  if (cameBack && !retried) {
+    location.reload();
+    return;
+  }
+  const n = document.createElement('div');
+  n.id = 'bootstall';
+  n.textContent = 'the deck is stuck waking — tap to reload';
+  n.style.cssText =
+    'position:fixed;left:0;right:0;bottom:0;z-index:99;padding:0.8rem;text-align:center;background:#1a1a1add;color:#e0a53d;cursor:pointer';
+  n.addEventListener('click', () => {
+    location.reload();
+  });
+  document.body.appendChild(n);
+}, BOOT_PATIENCE_MS);
+
 const ctx = await makeContext(DECK_A);
+clearTimeout(bootWatch);
+try {
+  sessionStorage.removeItem(BOOT_RETRY_KEY);
+} catch {
+  /* fine */
+}
+document.getElementById('bootstall')?.remove();
 void ctx.suspend();
 
 function resume(): void {

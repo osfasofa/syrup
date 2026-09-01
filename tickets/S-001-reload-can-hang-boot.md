@@ -26,3 +26,17 @@ until the line-48 wait times out (~40 % on this machine).
 3. **Upstream**: instrument the tape worker's release/acquire to log who
    held the handle; if the race is real, it is sofakit's bug (T-036
    follow-up) — file with the trace, not the guess.
+
+---
+
+**2026-09-01, direction 1 SHIPPED.** The watchdog wraps the await in
+`src/main.ts` (`BOOT_PATIENCE_MS = 10000`): a starved reload re-reloads once
+on its own (guarded by `syrup.bootretry.v1` in sessionStorage, per tab); a
+fresh visit or a second starvation paints "the deck is stuck waking — tap to
+reload"; a boot that merely finishes late removes the line and clears the
+flag. All three branches verified against dev with storage patched to never
+answer. Second suspect recorded while reading the code: `peekTapeRate` opens
+per-profile IndexedDB, and a versioned `indexedDB.open` blocks silently while
+the dying page's connection lingers — same physics as the OPFS handle, and
+either fits the ~40 % flake. Directions 2 (lazy deck) and 3 (upstream
+instrumentation) stay open; the watchdog makes them unhurried.
