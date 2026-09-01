@@ -1,8 +1,9 @@
 // The record projection: the room's history as a GROOVE — an Archimedean
 // spiral wound in play order from the outer edge in toward the label, the
-// event horizon. Doors peel off tangentially to satellite discs orbiting
-// beyond the rim; the whole thing spins, and a hand may scrub it.
-import type { TapestryModel, TapestryView, WalkTarget } from './tapestry-model';
+// event horizon. Branch nodes sit STATIC like tonearms while their threads
+// track the spinning groove; they can be dragged into a constellation of
+// your own, and a tap ZOOMS INTO a node — a look inside without travel.
+import type { TapestryModel, TapestrySpur, TapestryView, WalkTarget } from './tapestry-model';
 
 const DIM = '#8a7a96';
 const EDGE = '#4a4152';
@@ -10,45 +11,86 @@ const INK = '#cdbcd9';
 const PURPLE = '#a05ad6';
 const GROOVE = '#3a3142';
 
+export interface PeekBead {
+  s: number; // 0..1 along the child's groove
+  kind: 'tick' | 'take' | 'door' | 'glint';
+  color: string;
+}
+export interface PeekModel {
+  beads: PeekBead[];
+}
+
+interface Sat {
+  spur: TapestrySpur;
+  ux: number; // position from centre, in units of R
+  uy: number;
+}
+
 export class RecordView implements TapestryView {
   active = false;
   onWalk: ((t: WalkTarget) => void) | null = null;
+  /** A look inside a held room without walking in (lazy: on request). */
+  peek: ((link: string) => Promise<PeekModel | null>) | null = null;
+  /** The constellation persists: main saves what the hand arranges. */
+  onArrange: ((positions: Record<string, { ux: number; uy: number }>) => void) | null = null;
+  positions: Record<string, { ux: number; uy: number }> = {};
+
   private m: TapestryModel | null = null;
+  private sats: Sat[] = [];
   private phase = 0;
-  private spin = 0.12; // rev/s at rest
+  private spin = 0.12;
   private vel = 0.12;
   private turns = 7;
   private grab: { a: number; lastMs: number; moved: number } | null = null;
+  private satDrag: { sat: Sat; moved: number } | null = null;
   private pinch: { d: number } | null = null;
   private pts = new Map<number, { x: number; y: number }>();
   private lastMs = 0;
-  private hits: { x: number; y: number; r: number; t: WalkTarget }[] = [];
+  private hits: { x: number; y: number; r: number; sat: Sat }[] = [];
+  private focus: { spur: TapestrySpur; state: 'loading' | 'locked' | 'ready' | 'unknown'; peeked: PeekModel | null } | null = null;
+  private focusWalk: { x: number; y: number; w: number; h: number } | null = null;
+  private focusR = 0;
+  private geo = { cx: 0, cy: 0, R: 1, dpr: 1 };
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const angleOf = (e: PointerEvent): number => {
       const r = canvas.getBoundingClientRect();
       return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
     };
+    const local = (e: PointerEvent): { x: number; y: number } => {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.active) return;
       this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.pts.size === 2) {
-        const [a, b] = [...this.pts.values()];
-        if (a && b) this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
-        this.grab = null;
-      } else {
-        this.grab = { a: angleOf(e), lastMs: performance.now(), moved: 0 };
-        this.vel = 0;
-      }
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
         /* synthetic */
       }
+      if (this.focus) return; // focused: taps decide on release
+      if (this.pts.size === 2) {
+        const [a, b] = [...this.pts.values()];
+        if (a && b) this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
+        this.grab = null;
+        this.satDrag = null;
+        return;
+      }
+      const pt = local(e);
+      const hit = this.hits.find((hh) => Math.hypot(pt.x - hh.x, pt.y - hh.y) <= hh.r + 8);
+      if (hit) {
+        this.satDrag = { sat: hit.sat, moved: 0 };
+        return;
+      }
+      this.grab = { a: angleOf(e), lastMs: performance.now(), moved: 0 };
+      this.vel = 0;
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!this.active || !this.pts.has(e.pointerId)) return;
+      const prev = this.pts.get(e.pointerId);
       this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.focus) return;
       if (this.pinch && this.pts.size === 2) {
         const [a, b] = [...this.pts.values()];
         if (a && b) {
@@ -58,6 +100,15 @@ export class RecordView implements TapestryView {
             this.pinch = { d };
           }
         }
+        return;
+      }
+      if (this.satDrag && prev) {
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        this.satDrag.moved += Math.abs(dx) + Math.abs(dy);
+        const { R, dpr } = this.geo;
+        this.satDrag.sat.ux += (dx * dpr) / R;
+        this.satDrag.sat.uy += (dy * dpr) / R;
         return;
       }
       const g = this.grab;
@@ -76,38 +127,94 @@ export class RecordView implements TapestryView {
     });
     const up = (e: PointerEvent): void => {
       if (!this.active) return;
-      const wasTap = this.grab !== null && (this.grab.moved ?? 0) < 6 && this.pts.size === 1;
+      const pt = local(e);
+      const single = this.pts.size === 1;
       this.pts.delete(e.pointerId);
       if (this.pts.size < 2) this.pinch = null;
-      if (this.pts.size === 0) this.grab = null;
-      if (wasTap) {
-        const r = this.canvas.getBoundingClientRect();
-        const x = e.clientX - r.left;
-        const y = e.clientY - r.top;
-        const hit = this.hits.find((hh) => Math.hypot(x - hh.x, y - hh.y) <= hh.r + 8);
-        if (hit) this.onWalk?.(hit.t);
+      if (this.focus && single) {
+        // in the zoom: the walk-in answers, anything else steps back out
+        const fw = this.focusWalk;
+        if (fw && pt.x >= fw.x && pt.x <= fw.x + fw.w && pt.y >= fw.y && pt.y <= fw.y + fw.h && this.focus.state !== 'locked') {
+          const sp = this.focus.spur;
+          this.onWalk?.({ link: sp.link, sealed: sp.sealed, code: sp.code });
+        } else if (Math.hypot(pt.x - this.geo.cx / this.geo.dpr, pt.y - this.geo.cy / this.geo.dpr) > this.focusR) {
+          this.focus = null;
+        }
+        return;
       }
+      if (this.satDrag) {
+        const drag = this.satDrag;
+        this.satDrag = null;
+        if (drag.moved < 6) {
+          this.openFocus(drag.sat.spur);
+        } else {
+          const out: Record<string, { ux: number; uy: number }> = { ...this.positions };
+          for (const st of this.sats) out[st.spur.code] = { ux: st.ux, uy: st.uy };
+          this.positions = out;
+          this.onArrange?.(out);
+        }
+        return;
+      }
+      if (this.pts.size === 0) this.grab = null;
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', (e) => {
       this.pts.delete(e.pointerId);
       this.pinch = null;
       this.grab = null;
+      this.satDrag = null;
     });
   }
 
+  private openFocus(spur: TapestrySpur): void {
+    if (spur.sealed) {
+      this.focus = { spur, state: 'locked', peeked: null };
+      return;
+    }
+    this.focus = { spur, state: 'loading', peeked: null };
+    const want = spur.code;
+    if (!this.peek) {
+      this.focus = { spur, state: 'unknown', peeked: null };
+      return;
+    }
+    void this.peek(spur.link).then((pm) => {
+      if (this.focus?.spur.code !== want) return;
+      this.focus = { spur, state: pm ? 'ready' : 'unknown', peeked: pm };
+    });
+  }
+
+  /** For the harness: where the nodes sit, and what the zoom shows. */
   walkPoints(): { x: number; y: number; code: string; sealed: boolean }[] {
-    return this.hits.map((h) => ({ x: h.x, y: h.y, code: h.t.code, sealed: h.t.sealed }));
+    return this.hits.map((h) => ({ x: h.x, y: h.y, code: h.sat.spur.code, sealed: h.sat.spur.sealed }));
+  }
+  focusInfo(): { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null } | null {
+    if (!this.focus) return null;
+    const fw = this.focusWalk;
+    return {
+      code: this.focus.spur.code,
+      state: this.focus.state,
+      beads: this.focus.peeked?.beads.length ?? 0,
+      walkAt: fw ? { x: fw.x + fw.w / 2, y: fw.y + fw.h / 2 } : null,
+    };
   }
 
   setModel(m: TapestryModel): void {
     this.m = m;
+    const keep = new Map(this.sats.map((st) => [st.spur.code, st]));
+    this.sats = m.spurs.map((spur, i) => {
+      const kept = keep.get(spur.code);
+      const stored = this.positions[spur.code];
+      if (kept) return { spur, ux: kept.ux, uy: kept.uy };
+      if (stored) return { spur, ux: stored.ux, uy: stored.uy };
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / Math.max(3, m.spurs.length);
+      return { spur, ux: Math.cos(a) * 1.28, uy: Math.sin(a) * 1.28 };
+    });
+    if (this.focus && !m.spurs.some((sp) => sp.code === this.focus?.spur.code)) this.focus = null;
   }
 
-  /** Groove point for progress s in [0,1]: outer edge in toward the label. */
-  private groove(s: number, cx: number, cy: number, rOut: number, rIn: number): { x: number; y: number } {
+  private groove(s: number, cx: number, cy: number, rOut: number, rIn: number, phase = this.phase, turns = this.turns): { x: number; y: number } {
     const r = rOut - s * 0.7 * (rOut - rIn);
-    const a = this.phase * Math.PI * 2 + s * this.turns * Math.PI * 2;
+    const a = phase * Math.PI * 2 + s * turns * Math.PI * 2;
     return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
   }
 
@@ -133,12 +240,12 @@ export class RecordView implements TapestryView {
     g.clearRect(0, 0, w, h);
     const cx = w / 2;
     const cy = h / 2;
-    const R = Math.min(w, h) * 0.36;
+    const R = Math.min(w, h) * 0.33;
+    this.geo = { cx, cy, R, dpr };
     const rOut = R * 0.96;
     const rIn = R * 0.34;
     const span = Math.max(60000, m.t1 - m.t0);
     const sOf = (t: number): number => Math.min(1, Math.max(0, (t - m.t0) / span));
-    // the disc + the label (event horizon)
     g.fillStyle = '#100b13';
     g.beginPath();
     g.arc(cx, cy, R, 0, Math.PI * 2);
@@ -148,9 +255,7 @@ export class RecordView implements TapestryView {
     g.stroke();
     g.beginPath();
     g.arc(cx, cy, rIn * 0.82, 0, Math.PI * 2);
-    g.strokeStyle = EDGE;
     g.stroke();
-    // the groove, in play order
     g.strokeStyle = GROOVE;
     g.lineWidth = Math.max(1, 1.2 * dpr);
     g.beginPath();
@@ -161,7 +266,6 @@ export class RecordView implements TapestryView {
       else g.lineTo(p.x, p.y);
     }
     g.stroke();
-    // beads on the groove
     for (const b of m.beads) {
       const s = sOf(b.at);
       const p = this.groove(s, cx, cy, rOut, rIn);
@@ -192,24 +296,25 @@ export class RecordView implements TapestryView {
       }
       g.globalAlpha = 1;
     }
-    // now: the playhead at the groove's inner end
     const pNow = this.groove(1, cx, cy, rOut, rIn);
     g.fillStyle = '#e8dcef';
     g.beginPath();
     g.arc(pNow.x, pNow.y, 3 * dpr, 0, Math.PI * 2);
     g.fill();
-    // satellites: doors peeling off to their own discs
+    // STATIC nodes, tonearm threads tracking the spinning groove
     this.hits = [];
     const satR = R * 0.16;
-    const orbit = R * 1.24;
     g.font = `${String(Math.round(Math.min(12 * dpr, satR * 0.5)))}px ui-monospace, Menlo, monospace`;
     g.textAlign = 'center';
-    for (const sp of m.spurs) {
+    for (const st of this.sats) {
+      const sp = st.spur;
       const s = sOf(sp.at);
       const p = this.groove(s, cx, cy, rOut, rIn);
-      const a = this.phase * Math.PI * 2 + s * this.turns * Math.PI * 2;
-      const sx = cx + orbit * Math.cos(a);
-      const sy = cy + orbit * Math.sin(a);
+      let sx = cx + st.ux * R;
+      let sy = cy + st.uy * R;
+      const margin = satR * 1.5;
+      sx = Math.min(w - margin, Math.max(margin, sx));
+      sy = Math.min(h - margin - 12 * dpr, Math.max(margin, sy));
       g.strokeStyle = sp.sealed ? EDGE : PURPLE;
       g.lineWidth = Math.max(1, 1.2 * dpr);
       if (sp.sealed) g.setLineDash([3 * dpr, 4 * dpr]);
@@ -233,12 +338,67 @@ export class RecordView implements TapestryView {
       g.setLineDash([]);
       g.fillStyle = sp.sealed ? DIM : INK;
       g.fillText(`${sp.sealed ? '🔒' : sp.dir === 'home' ? '⌂' : '⇒'} ${sp.label.slice(0, 14)}`, sx, sy + satR + 12 * dpr);
-      this.hits.push({ x: sx / dpr, y: sy / dpr, r: satR / dpr, t: { link: sp.link, sealed: sp.sealed, code: sp.code } });
+      this.hits.push({ x: sx / dpr, y: sy / dpr, r: satR / dpr, sat: st });
     }
-    // the label wears the room's name
     g.fillStyle = DIM;
-    g.textAlign = 'center';
     g.fillText(m.room.slice(0, 16), cx, cy + 4 * dpr);
     g.textAlign = 'left';
+    // ---------------- the zoom: a look inside, no travel
+    const f = this.focus;
+    this.focusWalk = null;
+    this.focusR = 0;
+    if (f) {
+      g.fillStyle = 'rgba(10, 6, 12, 0.82)';
+      g.fillRect(0, 0, w, h);
+      const R2 = Math.min(w, h) * 0.3;
+      this.focusR = (R2 * 1.35) / dpr;
+      g.beginPath();
+      g.arc(cx, cy, R2, 0, Math.PI * 2);
+      if (f.state === 'locked') {
+        g.strokeStyle = EDGE;
+        g.lineWidth = Math.max(1, 1.4 * dpr);
+        g.setLineDash([4 * dpr, 5 * dpr]);
+        g.stroke();
+        g.setLineDash([]);
+      } else {
+        g.fillStyle = '#100b13';
+        g.fill();
+        g.strokeStyle = PURPLE;
+        g.lineWidth = Math.max(1, 1.4 * dpr);
+        g.stroke();
+        // its own groove, beaded from the peek
+        g.strokeStyle = GROOVE;
+        g.lineWidth = Math.max(1, 1.1 * dpr);
+        g.beginPath();
+        for (let i = 0; i <= 200; i += 1) {
+          const p = this.groove(i / 200, cx, cy, R2 * 0.92, R2 * 0.3, this.phase * 0.6, 5);
+          if (i === 0) g.moveTo(p.x, p.y);
+          else g.lineTo(p.x, p.y);
+        }
+        g.stroke();
+        for (const pb of f.peeked?.beads ?? []) {
+          const p = this.groove(pb.s, cx, cy, R2 * 0.92, R2 * 0.3, this.phase * 0.6, 5);
+          g.fillStyle = pb.color;
+          g.beginPath();
+          g.arc(p.x, p.y, (pb.kind === 'take' ? 3.2 : 2.2) * dpr, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      g.textAlign = 'center';
+      g.font = `${String(Math.round(13 * dpr))}px ui-monospace, Menlo, monospace`;
+      g.fillStyle = f.state === 'locked' ? DIM : INK;
+      g.fillText(`${f.state === 'locked' ? '🔒 ' : ''}${(f.spur.label || f.spur.code).slice(0, 20)}`, cx, cy - 4 * dpr);
+      g.fillStyle = DIM;
+      const sub = f.state === 'locked' ? 'the key comes from a person' : f.state === 'loading' ? 'listening at the door…' : f.state === 'unknown' ? 'nothing could be heard' : `${String(f.peeked?.beads.length ?? 0)} on its tape`;
+      g.fillText(sub, cx, cy + 14 * dpr);
+      if (f.state !== 'locked') {
+        const wt = '⇒ walk in';
+        g.fillStyle = PURPLE;
+        g.fillText(wt, cx, cy + R2 + 22 * dpr);
+        const tw = g.measureText(wt).width;
+        this.focusWalk = { x: (cx - tw / 2 - 10 * dpr) / dpr, y: (cy + R2 + 8 * dpr) / dpr, w: (tw + 20 * dpr) / dpr, h: 26 };
+      }
+      g.textAlign = 'left';
+    }
   }
 }

@@ -27,6 +27,7 @@ import { newSpool, openSpool, type Spool } from 'spools';
 import { NoticeTape } from './ui/noticetape';
 import { LanesView } from './world/lanes';
 import { RecordView } from './world/record';
+import type { PeekModel } from './world/record';
 import type { TapestryModel, TapestryView, WalkTarget } from './world/tapestry-model';
 import { deskLinks, forgetLink, labelLink, readMeta, rememberLink, writeMeta } from './spool/links';
 import { sha256 } from './share/sha';
@@ -3894,6 +3895,7 @@ function renderWorld(): void {
   if (!hasSpell('/world')) return;
   const m = tapestryModel();
   if (m) {
+    if (lastTapestry?.code !== m.code) recView.positions = loadConstellation(m.code);
     lastTapestry = m;
     recView.setModel(m);
     lanesView.setModel(m);
@@ -3982,6 +3984,70 @@ const walkThrough = (t: WalkTarget): void => {
 recView.onWalk = walkThrough;
 lanesView.onWalk = walkThrough;
 
+// The zoom's look-inside: briefly open a held room (memory-only, no
+// registry writes), bead its groove, and leave (the loom's v2 unroll).
+const peekCache = new Map<string, PeekModel | null>();
+recView.peek = async (link) => {
+  const lk = parseSpoolLink(link);
+  if (!lk) return null;
+  const hit = peekCache.get(lk.code);
+  if (hit !== undefined) return hit;
+  try {
+    const sp = await openSpool(link, { author: deviceName() || 'a visitor', persist: false });
+    const started = Date.now();
+    let lastN = -1;
+    while (Date.now() - started < 8000) {
+      const n = sp.entries.length;
+      if (n === lastN && Date.now() - started > 2500) break;
+      lastN = n;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    const shown = sp.entries.filter((e) => e.kind === 'take' || e.kind === 'note' || e.kind === 'spool' || e.kind === 'item');
+    let pt0 = Number.POSITIVE_INFINITY;
+    let pt1 = 0;
+    for (const e of shown) {
+      pt0 = Math.min(pt0, e.createdAt);
+      pt1 = Math.max(pt1, e.createdAt);
+    }
+    const pspan = Math.max(1, pt1 - pt0);
+    const pm: PeekModel = {
+      beads: shown.map((e) => ({
+        s: shown.length < 2 ? 0.5 : (e.createdAt - pt0) / pspan,
+        kind: e.kind === 'take' ? 'take' : e.kind === 'spool' ? 'door' : e.kind === 'item' ? 'glint' : 'tick',
+        color: colorOf((e.data as { device?: string } | undefined)?.device ?? '?'),
+      })),
+    };
+    void sp.leave().catch(() => undefined);
+    peekCache.set(lk.code, pm);
+    return pm;
+  } catch {
+    peekCache.set(lk.code, null);
+    return null;
+  }
+};
+
+// The constellation: where the hand puts the nodes, remembered per room.
+const CONSTELLATION_KEY = 'syrup.constellation.v1';
+function loadConstellation(code: string): Record<string, { ux: number; uy: number }> {
+  try {
+    const all = JSON.parse(localStorage.getItem(CONSTELLATION_KEY) ?? '{}') as Record<string, Record<string, { ux: number; uy: number }>>;
+    return all[code] ?? {};
+  } catch {
+    return {};
+  }
+}
+recView.onArrange = (positions) => {
+  const code = lastTapestry?.code;
+  if (!code) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(CONSTELLATION_KEY) ?? '{}') as Record<string, unknown>;
+    all[code] = positions;
+    localStorage.setItem(CONSTELLATION_KEY, JSON.stringify(all));
+  } catch {
+    /* fine */
+  }
+};
+
 function tapestryModel(): TapestryModel | null {
   const sess = session;
   if (!sess) return null;
@@ -4012,7 +4078,7 @@ function tapestryModel(): TapestryModel | null {
   }
   const t1 = Date.now();
   if (!Number.isFinite(t0)) t0 = t1 - 60000;
-  return { t0, t1, room: aliasCache || sess.spool.code, beads, spurs };
+  return { t0, t1, room: aliasCache || sess.spool.code, code: sess.spool.code, beads, spurs };
 }
 
 el('doorlist').addEventListener('click', (e) => {
@@ -4574,6 +4640,7 @@ declare global {
       busText: () => string;
       tapestry: () => { view: string; beads: number; spurs: number };
       tapestryHits: () => { x: number; y: number; code: string; sealed: boolean }[];
+      tapestryFocus: () => { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null } | null;
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -4623,6 +4690,7 @@ window.__syrup = {
   busText: () => busTape.text,
   tapestry: () => ({ view: worldViewName, beads: lastTapestry?.beads.length ?? 0, spurs: lastTapestry?.spurs.length ?? 0 }),
   tapestryHits: () => activeView().walkPoints(),
+  tapestryFocus: () => recView.focusInfo(),
   stage: {
     paged: (force) => {
       forcePaged = force;

@@ -597,6 +597,13 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     (createdAt is real wall-clock); a toggle above the canvas, remembered per device. And from
     this day experimental work ships to the staging alias (just stage →
     prometheizz-tapestry.vercel.app); just deploy touches production only on the owner's word.
+63. **The nodes stand still, and the zoom looks inside** (owner, 2026-08-31, on the record
+    view). Branch nodes are STATIC — tonearms — while their threads track the spinning groove;
+    a hand can drag each node into a constellation of its own, remembered per room. A tap on a
+    node ZOOMS INTO it without travelling: a held room is briefly opened memory-only (no
+    registry writes), its groove beaded from what is heard, then left — the loom's
+    unroll-on-request, priced and honest ("listening at the door…"; a locked node shows only
+    its silhouette). Walking in is a deliberate second tap inside the zoom.
 
 ## 7. Open questions
 

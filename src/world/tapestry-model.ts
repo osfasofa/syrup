@@ -20,6 +20,8 @@ export interface TapestryModel {
   t0: number;
   t1: number;
   room: string;
+  /** the room's code — stable key for per-room remembering */
+  code: string;
   beads: TapestryBead[];
   spurs: TapestrySpur[];
 }
