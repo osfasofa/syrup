@@ -22,3 +22,9 @@
 # The factory bank is rendered, not committed (scripts/bank.mjs)
 /public/bank/
 .env*
+
+# browser-suite screenshot droppings
+basic-*.png
+desk-*.png
+circle-*.png
+console-*.png
