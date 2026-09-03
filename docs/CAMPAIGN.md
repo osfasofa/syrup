@@ -1,10 +1,11 @@
 # CAMPAIGN — the teaching game (the house)
 
-*Writing session round one, 2026-09-03. The skeleton (2026-09-01) is filled: structure
-decided, owner calls C1–C6 answered, words and prose drafted in session. Words and prose
-below are **draft v1 — the owner's to redline**; the numbered slots (W, P, N, C) stay as
-anchors for the next pass. Companion to `docs/ADVENTURE.md` (the layer this cartridge
-runs on; §15 there carries the code asks this file created).*
+*Writing sessions rounds one and two, 2026-09-03 — **BLESSED by the owner the same day**
+(the sign-off was itself a spoken word: "bless the house"). Structure, words, and prose
+below are canon; the numbered slots (W, P, N, C) remain as anchors for any future
+amendment, which follows the entry idiom — a new blessing, never a silent rewrite.
+Companion to `docs/ADVENTURE.md` (the layer this cartridge runs on; §15 there carries
+the code asks this file created).*
 
 *Spoiler warning: this file is the answer key to the whole game. Plain while the repo is
 private (HANDOFF §7's rule), scrubbed before any public flip, and no word in here ever
@@ -63,14 +64,14 @@ with no cheat code at all. ⚠ **Sequencing landmine**: today xyzzy is the *only
 live on the same deployment granting the same spells, or the world becomes unreachable
 except by gift. (Code ask: ADVENTURE §15 #10; also forces the GRANTABLE fix, #8.)
 
-## 2. The words (draft v1 — bless or redline)
+## 2. The words (blessed 2026-09-03)
 
 Lowercase, guessable-on-purpose (low entropy is lore); nothing colliding with commands.
 
 | slot | room | grants | word | why |
 |---|---|---|---|---|
 | W0 | (anywhere — the cheat) | everything | *(unfilled; optional forever)* | only if something cooler than xyzzy shows up |
-| W1 | antechamber | key: the vault | **`opensesame`** | already live in the fixture; the oldest password there is |
+| W1 | antechamber | key: the vault | **`opensesame`** | already live in the fixture; the oldest password there is — blessed as it stands |
 | W2 | the vault | /world | **`skylight`** | a locked dark room; say it and the roof opens — you see the whole map |
 | W3 | the attic | /key | **`skeleton`** | skeleton key + the skeleton in the attic, one word |
 | W4 | the cellar | /hide | **`speakeasy`** | a room behind a password — the word IS the mechanic |
@@ -80,7 +81,7 @@ Lowercase, guessable-on-purpose (low entropy is lore); nothing colliding with co
 Kept flavor words (not locks, already live): `moonlight` (antechamber) — proof that not
 every secret is a door.
 
-## 3. The prose (draft v1 — the owner's redline pass is the next session)
+## 3. The prose (blessed 2026-09-03)
 
 House voice: lowercase, terse, warm, a little haunted. Sized for the notice tape's first
 line + the noticelog's full read.
@@ -168,8 +169,10 @@ on say-triggers — nothing waits for trigger v2.
 
 ## 6. What's still open
 
-- **The redline**: every word and line above is draft v1. Next writing session is the
-  owner's pass — react to anything by slot number.
 - **W0**: the cooler cheat code, if one ever earns it. Unfilled is a valid forever-state.
+- **The /card ceremony** (ADVENTURE ask #12): the mailbox (P9) waits furnished-but-unarmed
+  until it exists. Its design is the next docs work.
 - **Prod timing**: none of this ships anywhere until the staging walk and the owner's
   word (standing rule).
+- The redline is closed: blessed in full, 2026-09-03. Amendments are new blessings by
+  slot number.
