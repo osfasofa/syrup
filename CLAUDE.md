@@ -13,10 +13,13 @@ into a room is a found key.
 2. **`VISION.md`** — direction since the pivot (spool-world, satchel, keys, triggers). Much of it is
    now built; the charter still governs what ships.
 3. **`DISPLAYS.md`** — the catalog of surfaces (ticklers, notice tapes, spindles, timelines, discs).
-4. **`VENDOR.md`** — the platform pin and the rules for it.
-5. **`HANDOFF.md`** — session context that lives nowhere else: open threads, dead ends, the map of
+4. **`docs/ADVENTURE.md`** + **`docs/CAMPAIGN.md`** + **`docs/CARD.md`** — the playable
+   layer: the game platform (with the asks channel for code, §15), the blessed teaching
+   campaign (the house), and the card ceremony. Design of record for all game work.
+5. **`VENDOR.md`** — the platform pin and the rules for it.
+6. **`HANDOFF.md`** — session context that lives nowhere else: open threads, dead ends, the map of
    `main.ts`, the landmine list, secrets. **Read §5 (landmines) before touching `src/main.ts`.**
-6. `docs/PLAN.md` — historical, pre-pivot (S0…S5). Useful for the research and engine facts; do not
+7. `docs/PLAN.md` — historical, pre-pivot (S0…S5). Useful for the research and engine facts; do not
    treat its milestones as the roadmap.
 
 ## Standing rules (owner-set; do not relitigate)

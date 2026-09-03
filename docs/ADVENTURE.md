@@ -483,10 +483,12 @@ ships first, and whether a SYRUP-born game joins the loom's portfolio under its 
    B's call, made with real triggers in hand.
 4. ~~The owner's xyzzy call~~ — answered 2026-09-03: retired, sequenced behind the
    campaign going live (§11, asks #8/#10, `CAMPAIGN.md` §1).
-5. **The first cartridge abroad** (§13 D): which ships first (lean: notes for cheapness,
-   chess for flash — and chess means building the loom's existing brief, not a new one),
-   and whether it joins the loom's vessel portfolio and naming or wears Prometheizz's
-   colors on its own door. Owner's call; the vessel constitution binds either way.
+5. **The first cartridge abroad** (§13 D): which ships first — the card (§12, the
+   cheapest thing a stranger would *feel*), notes, chess (the loom's existing brief),
+   or the setlist game (now briefed: `docs/SETLIST.md`, the word-of-mouth-world gift
+   with a natural tour-date forcing function) — and whether it joins the loom's vessel
+   portfolio and naming or wears Prometheizz's colors on its own door. Owner's call;
+   the vessel constitution binds either way.
 6. **The `/scene` word** — or something more in-flavor for the spell's name. Cheap to
    decide at build time; the entry kind stays `scene` regardless.
 7. ~~Where is card-making earned?~~ — answered by the mailbox loop (owner,

@@ -178,12 +178,16 @@ upgrades are payoffs.
 
 1. ~~The unlock~~ — answered: secret commands, learned by use or by gift;
    undocumented and untabbable until held (the satchel).
-2. Sealed tunnels need the SDK's link grammar only (drop `k`) — but how does
-   a client *show* a door it cannot open, honestly and enticingly?
+2. ~~Sealed tunnels~~ — answered by the playable layer (`docs/ADVENTURE.md` §5,
+   2026-09-03): *name it in the story and let it stand there, locked, in the
+   list of ways on.* A locked door in prose is a hook, not a bug report.
 3. ~~The shelf~~ — answered by the satchel: the personal spool is
    satchel/shelf in one; a WORLD is a shared spool-of-spools, distinct.
 4. ~~`/map`~~ — answered: its own screen, called "world".
 5. Rotation as eviction: what does "changing the locks" look like in a
    world your friends hold pieces of?
-6. ~~The first secret~~ — answered in part: xyzzy wakes /world (phase 2).
-   Where the first key lies is still open.
+6. ~~The first secret~~ — fully answered by the blessed campaign
+   (`docs/CAMPAIGN.md`, 2026-09-03): the first key lies in the antechamber
+   (the vault key, dropped by its oldest word), and the house teaches every
+   spell one room at a time. xyzzy was retired by the owner the same day —
+   sequenced behind the house going live.
