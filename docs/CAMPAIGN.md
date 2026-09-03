@@ -170,8 +170,8 @@ on say-triggers — nothing waits for trigger v2.
 ## 6. What's still open
 
 - **W0**: the cooler cheat code, if one ever earns it. Unfilled is a valid forever-state.
-- **The /card ceremony** (ADVENTURE ask #12): the mailbox (P9) waits furnished-but-unarmed
-  until it exists. Its design is the next docs work.
+- **The /card ceremony** — designed same day: `docs/CARD.md`. The mailbox (P9) arms the
+  day the ceremony ships.
 - **Prod timing**: none of this ships anywhere until the staging walk and the owner's
   word (standing rule).
 - The redline is closed: blessed in full, 2026-09-03. Amendments are new blessings by

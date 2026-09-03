@@ -522,10 +522,10 @@ self-contained; landmines that bind it are named. Ordered — earlier asks unblo
 7. **Tests** (the src session's lane, noted for completeness): seed `adventure.mjs` for
    the newborn boot (it predates the ladder — HANDOFF §1) and grow it to walk a scene +
    chip + verb loop. Suites seed state via `addInitScript`; no product backdoors.
-8. **GRANTABLE grows**: add `/mount`, `/disc`, and `/scene` to `GRANTABLE` — the
-   campaign grants them by trigger and they must be giftable like the rest (this also
-   settles HANDOFF's flagged inconsistency: nothing stays xyzzy-only once xyzzy is
-   gone).
+8. **GRANTABLE grows**: add `/mount`, `/disc`, `/scene`, and `/card` to `GRANTABLE` —
+   the campaign and the colophon grant them by trigger and they must be giftable like
+   the rest (this also settles HANDOFF's flagged inconsistency: nothing stays
+   xyzzy-only once xyzzy is gone).
 9. **Full mode as a grant** (CAMPAIGN C3): a grantable unlock that makes full mode
    available as loot — the summit's W6 gift flips the same door the settings page /
    `?mode=full` opens. The existing doors stay (never delete a tier); this adds the
@@ -539,10 +539,9 @@ self-contained; landmines that bind it are named. Ordered — earlier asks unblo
     carrying URL + hash, renders in the feed as a picture. Pointers, never bytes in the
     doc (the loom's no-assets rule). Honest limit carried forward: dev has no
     `/api/blob` — staging/prod only.
-12. **The `/card` ceremony** (design pending in this doc — do not build ahead of it):
-    a compose flow that compiles a message + optional sound + optional hidden word into
-    the standard entries (`/branch` + scene + `/hide`/`/key`), hands back the link.
-    Sugar only; no new kinds.
+12. **The `/card` ceremony** — designed: `docs/CARD.md` is the spec. The interview
+    (message + sound + secret + colophon) ships first; the picture step waits on #11
+    and slots in later. `/card` joins GRANTABLE (amends #8). Sugar only; no new kinds.
 
 *Charter note for all of the above: built-in narration strings mind the shipped-word scan
 (no `align-*` shorthand tricks in any new CSS either); no secret word in a shipped string.*
