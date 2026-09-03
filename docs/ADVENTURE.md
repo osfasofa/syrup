@@ -396,6 +396,34 @@ Three cartridges, to show the range:
 - **A mixtape** — already this product. Prometheizz itself is the proof that a cartridge
   can be an entire instrument.
 
+**The card — the smallest cartridge** (owner, 2026-09-03: "almost like a card that
+you're sending somebody, but an interactive one that you can hang around in for a while
+— and then forget and never go back, or keep it going and going"). One room made for
+one person in minutes: a scene (the message), a meme, a sound, maybe a word hidden in
+it with a gift inside. Sent the way every card is sent — an envelope, which here is a
+link. Its parts, priced honestly:
+
+- **The sound is shipped.** Plates and memos already travel the link and play on
+  arrival; a card with a chopped loop inside is the product's founding gesture ("I made
+  you a thing") at its smallest. No other card on earth has the instrument behind it.
+- **The meme is one step away.** Spools carry pointers, never bytes (the loom's
+  no-assets refusal); images ride the same blob pipeline voice takes already use —
+  upload, wind URL + hash, verify on receipt. Ask #11.
+- **The lifespan is the physics, not a feature.** Visited, the card stays warm
+  (pocket reads refresh it); forgotten, it fades from the relay's courtesy window while
+  every device keeps what it held. "Hang around, forget it, or keep it going forever"
+  is the shipped behavior of the substrate — loss as a feature, exactly as the ethos
+  wrote it down.
+- **The ease is a ceremony, not a system.** A compose flow (working name `/card`) asks
+  three questions — what do you want to say? got a sound? hide a secret in it? — and
+  compiles the answers into the exact entries `/branch` + `/scene` + `/hide` + `/key`
+  would wind. Sugar over the model, zero new model; the card opens fine in any client
+  that can open a room. Ask #12, once its ceremony is designed.
+
+The card is also a serious contender for the first cartridge abroad (§13 D): it is the
+mixtape story generalized, and the cheapest thing on the list that a stranger would
+*feel*.
+
 **Where standalone micro-apps live** is answered by the ecosystem plan in shape, with
 one owner call left in §14: standalone deployments are **vessels**, and vessels get their
 own repos under the vessel constitution — npm-only consumption, reserved kinds
@@ -438,6 +466,11 @@ ships first, and whether a SYRUP-born game joins the loom's portfolio under its 
    colors on its own door. Owner's call; the vessel constitution binds either way.
 6. **The `/scene` word** — or something more in-flavor for the spell's name. Cheap to
    decide at build time; the entry kind stays `scene` regardless.
+7. **Where is card-making earned?** The card's whole point is ease — making things for
+   each other — which argues for `/card` arriving *early* (a low rung of the house, or
+   even base once the ceremony exists), while full builderhood (`/scene`, `/branch`
+   raw) stays a summit prize. Lean: early. Owner's call, with the campaign's pacing in
+   hand.
 
 ## 15. Asks (for src/)
 
@@ -478,6 +511,15 @@ self-contained; landmines that bind it are named. Ordered — earlier asks unblo
     is furnished and live on the same deployment (CAMPAIGN §1's landmine — until then
     xyzzy is the only path to its six spells). Update `worldsecret.mjs` and friends,
     which speak the word; CHARTER §56's record stands as history.
+11. **Images through the blob pipeline**: a dropped/pasted image uploads like a voice
+    take (presigned PUT, sha256 in the pointer, verified on receipt), winds as an entry
+    carrying URL + hash, renders in the feed as a picture. Pointers, never bytes in the
+    doc (the loom's no-assets rule). Honest limit carried forward: dev has no
+    `/api/blob` — staging/prod only.
+12. **The `/card` ceremony** (design pending in this doc — do not build ahead of it):
+    a compose flow that compiles a message + optional sound + optional hidden word into
+    the standard entries (`/branch` + scene + `/hide`/`/key`), hands back the link.
+    Sugar only; no new kinds.
 
 *Charter note for all of the above: built-in narration strings mind the shipped-word scan
 (no `align-*` shorthand tricks in any new CSS either); no secret word in a shipped string.*
