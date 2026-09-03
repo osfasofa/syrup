@@ -1,8 +1,16 @@
-import { chromium } from '../../node_modules/playwright-core/index.mjs';
+// BUILDER, not a test — this is how the solar demo (sun mellow-marble-856,
+// eight worlds, a locked pluto) was furnished, 2026-09-01. Run ONCE for a
+// NEW sky; the demo rooms are living fixtures (HANDOFF §6) — never regenerate.
+import { chromium } from '../node_modules/playwright-core/index.mjs';
 const BASE = 'https://prometheizz-tapestry.vercel.app/';
 const b = await chromium.launch({ channel: 'chrome', headless: true });
 const c = await b.newContext({ viewport: { width: 1400, height: 900 } });
 const p = await c.newPage();
+await p.addInitScript(() => {
+  localStorage.setItem('syrup.awake.v1', '2');
+  localStorage.setItem('syrup.name', 'the astronomer');
+  localStorage.setItem('syrup.spells.v1', JSON.stringify(['/world', '/branch', '/key', '/hide']));
+});
 
 const boot = async (url) => {
   await p.goto(url);
@@ -31,9 +39,7 @@ const leave = async () => {
 
 // ---- the sun ----
 await boot(BASE);
-await say('the astronomer');
 const sunLink = await p.evaluate(() => window.__syrup.session().link);
-await say('xyzzy', 900);
 await say('/spool the sun');
 await say('eight worlds turn about this room — walk any door');
 const worlds = {};
@@ -55,7 +61,6 @@ const moons = [
 ];
 for (const [planet, list] of moons) {
   await boot(worlds[planet].link);
-  await say('the astronomer', 300);
   for (const [mn, note] of list) {
     const m = await branch(mn, true);
     console.log('  wound', mn, 'around', planet, m.code);

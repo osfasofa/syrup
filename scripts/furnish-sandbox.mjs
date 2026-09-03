@@ -1,17 +1,23 @@
-import { chromium } from '../../node_modules/playwright-core/index.mjs';
+// BUILDER, not a test — this is how the sandbox demo room (neon-prism-848)
+// was furnished, 2026-09-01. Run ONCE for a NEW sandbox; the demo room is a
+// living fixture (HANDOFF §6) — grow it, never regenerate it.
+import { chromium } from '../node_modules/playwright-core/index.mjs';
 const BASE = 'https://prometheizz-tapestry.vercel.app/';
 const TRACKS = ['boom-bap-drums', 'sub-bass', 'half-time-drums', 'electric-keys', 'plucked-lead'];
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
 const c = await b.newContext({ viewport: { width: 1400, height: 900 } });
 const p = await c.newPage();
+await p.addInitScript(() => {
+  localStorage.setItem('syrup.awake.v1', '2');
+  localStorage.setItem('syrup.name', 'the caretaker');
+  localStorage.setItem('syrup.spells.v1', JSON.stringify(['/world', '/branch', '/key', '/hide']));
+});
 await p.goto(BASE + '?mode=full');
 await p.waitForFunction(() => !!window.__syrup, null, { timeout: 25000 });
 await p.waitForFunction(() => !!window.__syrup.session(), null, { timeout: 25000 });
 await p.waitForTimeout(2000);
 const say = async (t, ms = 700) => { await p.fill('#say', t); await p.press('#say', 'Enter'); await p.waitForTimeout(ms); };
-await say('the caretaker');
 const link = await p.evaluate(() => window.__syrup.session().link);
-await say('xyzzy', 900);
 await say('/spool the sandbox');
 await say('a sandbox — drums, bass and keys lie on this tape. play them from the chat, or mount the whole room on a deck.');
 

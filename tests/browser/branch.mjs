@@ -2,12 +2,18 @@ import { chromium } from '../../node_modules/playwright-core/index.mjs';
 const b = await chromium.launch({ channel: 'chrome', headless: true });
 const fail = [];
 const ok = (n, c, x='') => { console.log((c?'  ok ':'FAIL '), n, x); if(!c) fail.push(n); };
+// Seeded for the newborn boot: born plain, then the satchel is seeded and
+// the page reloaded — the sanctioned way to "learn" in a suite.
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
+await p.addInitScript(() => {
+  try {
+    localStorage.setItem('syrup.awake.v1', '2');
+    localStorage.setItem('syrup.name', 'mango');
+  } catch {}
+});
 await p.goto(process.argv[2] ?? 'http://[::1]:5180/');
 await p.waitForFunction(() => !!window.__syrup, null, { timeout: 15000 });
 await p.waitForTimeout(1000);
-await p.fill('#say', 'mango');
-await p.press('#say', 'Enter');
 await p.waitForFunction(() => !!window.__syrup.session(), null, { timeout: 15000 });
 const origin = await p.evaluate(() => window.__syrup.session().spool.code);
 // unlearned, /branch is nobody
@@ -16,12 +22,16 @@ await p.press('#say', 'Enter');
 await p.waitForTimeout(300);
 const denied = await p.evaluate(() => window.__syrup.settingsHelp());
 ok('unlearned /branch answers as unknown', denied.includes('no /branch here'), denied);
-// the word teaches both
-await p.fill('#say', 'xyzzy');
-await p.press('#say', 'Enter');
-await p.waitForTimeout(700);
-const learned = await p.evaluate(() => window.__syrup.settingsHelp());
-ok('xyzzy teaches /world and /branch', learned.includes('/world') && learned.includes('/branch'), learned);
+// the satchel teaches both (seeded, then reloaded)
+await p.evaluate(() => localStorage.setItem('syrup.spells.v1', JSON.stringify(['/world', '/branch'])));
+await p.reload();
+await p.waitForFunction(() => !!window.__syrup?.session(), null, { timeout: 15000 });
+await p.waitForTimeout(800);
+await p.fill('#say', '/');
+await p.evaluate(() => document.getElementById('say').dispatchEvent(new Event('input')));
+await p.waitForTimeout(150);
+const learned = await p.evaluate(() => [...document.querySelectorAll('#sayhints button')].map(b2 => b2.textContent).join(' '));
+ok('the satchel teaches /world and /branch', learned.includes('/world') && learned.includes('/branch'), learned);
 // branch with the key
 await p.fill('#say', '/branch the cellar');
 await p.press('#say', 'Enter');

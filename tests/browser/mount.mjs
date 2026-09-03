@@ -5,16 +5,22 @@ const fail = [];
 const ok = (n, c, x='') => { console.log((c?'  ok ':'FAIL '), n, x); if(!c) fail.push(n); };
 
 // ---- the singer fills a room with takes ----
+// Seeded for the newborn boot (names and spells via localStorage; no backdoor).
+const seed = (p, name, spells) => p.addInitScript(({ name, spells }) => {
+  try {
+    localStorage.setItem('syrup.awake.v1', '2');
+    localStorage.setItem('syrup.name', name);
+    if (spells.length) localStorage.setItem('syrup.spells.v1', JSON.stringify(spells));
+  } catch {}
+}, { name, spells });
 const c1 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ['microphone'] });
 const p1 = await c1.newPage();
+await seed(p1, 'the singer', []);
 await p1.goto(BASE);
 await p1.waitForFunction(() => !!window.__syrup?.session?.(), null, { timeout: 25000 }).catch(() => {});
 await p1.waitForFunction(() => !!window.__syrup, null, { timeout: 25000 });
 await p1.waitForFunction(() => !!window.__syrup.session(), null, { timeout: 25000 });
 await p1.waitForTimeout(1500);
-await p1.fill('#say', 'the singer');
-await p1.press('#say', 'Enter');
-await p1.waitForTimeout(600);
 const xLink = await p1.evaluate(() => window.__syrup.session().link);
 const xCode = (/#spool=([^&]+)/.exec(xLink) ?? [])[1] ?? '';
 for (let m = 0; m < 2; m++) {
@@ -38,13 +44,12 @@ await c1.close();
 // ---- the dj mounts it on deck A ----
 const c2 = await b.newContext({ viewport: { width: 1300, height: 900 } });
 const p2 = await c2.newPage();
+await seed(p2, 'the dj', ['/world', '/mount']);
 await p2.goto(BASE);
 await p2.waitForFunction(() => !!window.__syrup, null, { timeout: 25000 });
 await p2.waitForFunction(() => !!window.__syrup.session(), null, { timeout: 25000 });
 await p2.waitForTimeout(1500);
 const say = async (t, ms = 700) => { await p2.fill('#say', t); await p2.press('#say', 'Enter'); await p2.waitForTimeout(ms); };
-await say('the dj');
-await say('xyzzy', 900);
 await say(xLink, 800); // remembered, not entered
 await say(`/mount ${xCode} a`, 500);
 await p2.waitForFunction(() => window.__syrup.settingsHelp().includes('rides deck A'), null, { timeout: 120000 });

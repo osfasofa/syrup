@@ -10,8 +10,8 @@
 - **Tapestry gaps**: lanes projection has NO relativity (record only); mounted heads not drawn (tonearm riding another disc); marked /in /out points not built; write-heads not built. Seam modulation exists only baked into mounted WAVs, not live on the deck loop.
 - **Satchel multi-device adoption** (paste your satchel link on a second device) not built.
 - **Upstream asks never filed as issues**: spools SDK — export stash.remember (rememberLink mirrors its internal registry write, key `spools:stash`), a splice() surface, the same-profile pocket-deposit failure (repro exists, see §5); sofakit — exportWav clip liveness weirdness (§5). T-034/T-035/T-037 remain open at sofakit from before.
-- **Suites not yet seeded for the newborn**: adventure.mjs, hidden.mjs, branch.mjs, mount.mjs, sandbox.mjs, solar*/moons/hearsplice in the scratchpad still type names as the old stamp (now posts a note) and don't seed `syrup.awake.v1` — they will misbehave next run. The seeded ones: tapestry, worldsecret, tunnels, feedticker, settingspage, consoleglobal, basicmode, looppages, basiccenter, bus, newborn. namegate.mjs and presence.mjs test the dead gate — retire them.
-- **README** was never checked for fresh-clone instructions (submodule init, just dev, mise/node pin) — plan thread A said "touch up if trivially missing"; unknown.
+- ~~Suites not yet seeded for the newborn~~ — done 2026-09-03: every suite seeds `syrup.awake.v1` + `syrup.name` (+ `syrup.spells.v1` where a spell is needed); the builders (sandbox, solar, moons) moved to `scripts/furnish-*.mjs` as run-once records. **Only `worldsecret.mjs` still speaks xyzzy** — it tests the built-in itself, and goes with ask #10.
+- ~~README fresh-clone check~~ — checked 2026-09-03: `--recurse-submodules`, `npm ci`, `just dev`, toolchain notes all there; the reserved-kinds table gained spool/item/trigger/scene/take:gone.
 - **Demo-room debris on staging relay**: silver-orchard-800 (doubled takes, orphaned), tidal-sparrow-800 (empty), a stray "probe note" from 'mango' in the OLD solar jupiter, plus assorted test rooms. Harmless; the real demo rooms are in §6.
 - Owner musing not fully answered: "is there anything else we display as a spool or display spools as?" — partially covered by DISPLAYS.md, no deeper inventory done.
 
@@ -141,10 +141,10 @@ No other credentials live in this repo or this handoff. Vercel auth is the owner
 
 1. **Have the owner walk the newborn flow on staging** (fresh private window → born → touch → words → xyzzy), then decide prod. The prod renderWorld bug (§6) argues for promoting soon or cherry-picking 1dc9f8d.
 2. **Phase A follow-through**: staged — have the owner play a scene; then CAMPAIGN §5's furnishing plan (deepest room first, fresh contexts) — the `/scene` bracket grammar is the authoring syntax; asks #9 (full mode as a grant), #11/#12 (images, /card), and #10 (xyzzy) last.
-2b. **Seed the remaining stale suites** (hidden/branch/mount/sandbox/solar/hearsplice) with the awake+name initScript; retire namegate.mjs and presence.mjs. adventure.mjs is done and is the template.
+2b. ~~Seed the remaining stale suites~~ — done; when #10 retires xyzzy, rewrite `worldsecret.mjs` to earn /world from a room trigger (hidden.mjs shows the shape).
 3. **Being-named-by-others** — the richest next rung of the ladder (a naming wind kind + consent); /name and /me are already GRANTABLE as stopgap gifts.
 4. **File the upstream issues** while the repros are fresh: spools stash.remember export, splice() surface, the same-profile pocket-deposit failure; sofakit exportWav/clip-liveness note. T-034/T-035/T-037 still open.
 5. **Tapestry depth**: draw mounted heads (a tonearm riding another disc), lanes relativity, /in and /out marked points.
 6. **/splice + /rejoin** once the rungs settle — physics proven in the loom spike; escape hatch is spool.doc + Y.applyUpdate.
-7. **Check README for fresh-clone instructions** (submodule init, just dev) — never verified.
+7. ~~Check README for fresh-clone instructions~~ — verified.
 8. If the repo ever goes public: scrub §7's words from CHARTER/VISION/tests first.

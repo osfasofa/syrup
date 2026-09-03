@@ -3,23 +3,27 @@ const b = await chromium.launch({ channel: 'chrome', headless: true });
 const fail = [];
 const ok = (n, c, x='') => { console.log((c?'  ok ':'FAIL '), n, x); if(!c) fail.push(n); };
 const base = process.argv[2] ?? 'http://[::1]:5180/';
-const mk = async (url, name) => {
+// Seeded for the newborn boot: A is born holding the builder's spells, B plain.
+const mk = async (url, name, spells = []) => {
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
+  await p.addInitScript(({ name, spells }) => {
+    try {
+      localStorage.setItem('syrup.awake.v1', '2');
+      localStorage.setItem('syrup.name', name);
+      if (spells.length) localStorage.setItem('syrup.spells.v1', JSON.stringify(spells));
+    } catch {}
+  }, { name, spells });
   await p.goto(url);
   await p.waitForFunction(() => !!window.__syrup, null, { timeout: 20000 });
   await p.waitForTimeout(800);
-  await p.fill('#say', name);
-  await p.press('#say', 'Enter');
   await p.waitForFunction(() => !!window.__syrup.session(), null, { timeout: 20000 });
   return p;
 };
 const say = async (p, t) => { await p.fill('#say', t); await p.press('#say', 'Enter'); await p.waitForTimeout(500); };
 
 // A builds a locked attic and hides two secrets
-const pA = await mk(base, 'screw');
+const pA = await mk(base, 'screw', ['/world', '/branch', '/key', '/hide']);
 const link = await pA.evaluate(() => window.__syrup.session().link);
-await say(pA, 'xyzzy');
-await pA.waitForTimeout(400);
 await say(pA, '/branch the attic');
 await pA.evaluate(() => { [...document.querySelectorAll('#sayhints button')][1].click(); });
 await pA.waitForFunction(() => window.__syrup.settingsHelp().includes('branched off'), null, { timeout: 15000 });

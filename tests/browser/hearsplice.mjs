@@ -4,13 +4,19 @@ const ANTE = 'https://prometheizz-tapestry.vercel.app/#spool=cobalt-cabin-385&re
 const CODE = 'cobalt-cabin-385';
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
 const p = await (await b.newContext({ viewport: { width: 1300, height: 900 } })).newPage();
+// Seeded for the newborn boot: the dj is born holding /mount.
+await p.addInitScript(() => {
+  try {
+    localStorage.setItem('syrup.awake.v1', '2');
+    localStorage.setItem('syrup.name', 'the dj');
+    localStorage.setItem('syrup.spells.v1', JSON.stringify(['/world', '/mount']));
+  } catch {}
+});
 await p.goto('https://prometheizz-tapestry.vercel.app/');
 await p.waitForFunction(() => !!window.__syrup?.session?.() || !!window.__syrup, null, { timeout: 25000 });
 await p.waitForFunction(() => !!window.__syrup.session(), null, { timeout: 25000 });
 await p.waitForTimeout(1500);
 const say = async (t, ms = 700) => { await p.fill('#say', t); await p.press('#say', 'Enter'); await p.waitForTimeout(ms); };
-await say('the dj');
-await say('xyzzy', 900);
 await say(ANTE, 800);
 await say(`/mount ${CODE} a`, 500);
 await p.waitForFunction(() => window.__syrup.settingsHelp().includes('rides deck A') || window.__syrup.settingsHelp().includes('slipped') || window.__syrup.settingsHelp().includes('no takes'), null, { timeout: 180000 });

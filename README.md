@@ -16,6 +16,7 @@ git clone --recurse-submodules https://github.com/osfasofa/syrup
 cd syrup && npm ci
 just dev          # builds the deck's wasm and renders the crate, then vite with isolation headers
 just check-all    # typecheck, lint, the node tests including the charter registry test
+node tests/browser/newborn.mjs   # a browser suite against dev (see tests/browser/README.md)
 ```
 
 Needs the pinned Rust toolchain (the submodule's `rust-toolchain.toml` installs it on first
@@ -52,6 +53,11 @@ same spool should degrade sanely on them:
 | `take` | `{device, name, frames, rate, origin, sha256, preview:{url, sha256, bytes}, previewRate}` | a plate, with its low-fidelity preview; `sha256` is the plate's identity |
 | `take:wav` | `{device, wav:{url, sha256, bytes}}`, `parent` = the take | the full-fidelity file, arriving later |
 | `note` | body text, `{device}` | shout-outs |
+| `spool` | body = petname, `{device, link, role?}` | a door: another spool wound into this one, at whatever grade the link carries (sealed = no `k`) |
+| `item` | body = what it is, `{device, item:'key', link}` | a thing lying in the room — a key to another spool |
+| `trigger` | `{device, match, box}` | a hidden word: `match` = sha256('match:'+word), `box` = the gift sealed AES-GCM under sha256('key:'+word) |
+| `scene` | body = the room's prose, `{device, choices?:[{say,label?}]}` | the room describes itself; choices are chips that say words. Never rendered in a feed |
+| `take:gone` | `{device}`, `parent` = any entry | a cross-out: the parent is retired (soft delete — the record keeps it) |
 
 ## Honesty
 

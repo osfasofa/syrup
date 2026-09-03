@@ -18,7 +18,8 @@ from a scratch dir if that bothers you.
 | state | suites |
 |---|---|
 | **green** (seeded for the newborn boot) | tapestry, worldsecret, tunnels, feedticker(-live), settingspage(-live/-stage), consoleglobal(-live), basicmode(-live/-stage), looppages(-live), basiccenter(-live), bus, newborn, adventure (the playable floor: scene, chips, verbs, trigger retirement, fired memory), house (the campaign walk — takes an antechamber link; see `scripts/furnish-house.mjs`) |
-| **STALE** — still type a name into `#say` (the retired name gate); re-seed with the awake+name initScript before trusting a run | hidden, branch, mount, sandbox, solar, moons, hearsplice |
+| **green** (re-seeded 2026-09-03, xyzzy-free — spells come from the seed) | hidden, branch; mount and hearsplice (staging only: memos need `/api/blob`; hearsplice is a diagnostic that exports the antechamber's mount) |
+| **builders, moved to `scripts/furnish-*.mjs`** (sandbox, solar, moons, house) | not tests: each furnished a demo room once; running one again doubles a living fixture |
 | retired (tested the dead gate; not rescued) | namegate, presence |
 
 Live-suite debris: suites that join rooms leave tiny orphan spools on the

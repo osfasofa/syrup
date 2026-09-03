@@ -1,4 +1,7 @@
-import { chromium } from '../../node_modules/playwright-core/index.mjs';
+// BUILDER, not a test — furnished the moons of the REAL solar demo (earth,
+// jupiter, saturn), 2026-09-01. Already run; running it again doubles the
+// moons. Kept as the record of how (HANDOFF §5: fresh context per room).
+import { chromium } from '../node_modules/playwright-core/index.mjs';
 const SUN = 'https://prometheizz-tapestry.vercel.app/#spool=mellow-marble-856&relay=wss%3A%2F%2Fspools-relay-production.up.railway.app%2Fyjs&k=umXIhMGyM-Qb7yB0cOdCCOwEnLxd-jUKromJOqvFptI';
 const b = await chromium.launch({ channel: 'chrome', headless: true });
 const p0 = await (await b.newContext({})).newPage();
@@ -11,12 +14,15 @@ await p0.context().close();
 const furnish = async (link, jobs) => {
   const c = await b.newContext({});
   const p = await c.newPage();
+  await p.addInitScript(() => {
+    localStorage.setItem('syrup.awake.v1', '2');
+    localStorage.setItem('syrup.name', 'the astronomer');
+    localStorage.setItem('syrup.spells.v1', JSON.stringify(['/world', '/branch']));
+  });
   await p.goto(link);
   await p.waitForFunction(() => !!window.__syrup?.session(), null, { timeout: 25000 });
   await p.waitForTimeout(2500);
   const say = async (t, ms = 700) => { await p.fill('#say', t); await p.press('#say', 'Enter'); await p.waitForTimeout(ms); };
-  await say('the astronomer');
-  await say('xyzzy', 900);
   for (const [name, note] of jobs) {
     await say(`/branch ${name}`, 400);
     await p.evaluate(() => { [...document.querySelectorAll('#sayhints button')][0].click(); });
