@@ -2,7 +2,8 @@
 
 ## 1. OPEN THREADS
 
-- **Prod promotion**: owner said "not yet". Staging (prometheizz-tapestry) carries ~15 commits prod lacks. See §6 — prod has a real bug that argues for promoting or cherry-picking.
+- ~~Prod promotion~~ — done 2026-09-01: owner walked the newborn flow and blessed it (§6). No longer a thread.
+- **The playable layer (2026-09-01..03, designed and blessed, unbuilt)**: `docs/ADVENTURE.md` (the platform; §15 is the asks channel — #1–#12 ready for src), `docs/CAMPAIGN.md` (the house — BLESSED: words, prose, chain all canon; furnishing plan in its §5 waits on phase A), `docs/CARD.md` (the /card ceremony — colophon blessed), `docs/SETLIST.md` (vessel brief, parked until phase A). ⚠ xyzzy retirement is ask #10 and sequenced LAST behind the live house. Owner calls still open: first cartridge abroad (ADVENTURE §14 q5), W0 (optional forever).
 - **Being named by others**: owner's full vision ("you cannot name yourself... named by somebody else"). This round shipped only birth-names + /name//me demoted to GRANTABLE. The naming ceremony (a wind kind, consent, who may name whom) is undesigned.
 - **Newborn deeper rungs** (deferred to VISION but undesigned): earning the room itself, invitations as earned power, ability-compatibility when standing in spools "out of your league" + graceful exit.
 - **/splice + /rejoin**: physics explained to owner (loom spike: whole-fork keeps lineage, reunion by dual-key human via spool.doc + Y.applyUpdate), never built. Owner enthusiastic. The Tapestry is the standing argument for it.
