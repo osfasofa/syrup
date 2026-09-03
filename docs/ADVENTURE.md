@@ -339,11 +339,11 @@ arc (unlock order is the design; prose and words are a writing session with the 
 Grown from the antechamber (`cobalt-cabin-385`), which is already act one (`opensesame`
 drops the vault key; `moonlight` whispers) — extended, never regenerated.
 
-**The xyzzy question** (owner's call, flagged not answered): the built-in grants six
-spells at once, anywhere; the campaign will teach the same spells one room at a time.
-Either xyzzy stays as the speedrun — a cheat code, in the oldest tradition the word comes
-from — or it retunes to grant less. Both readings ship; only the built-in's room-agnostic
-firing might want revisiting in phase B.
+**The xyzzy question — answered (owner, 2026-09-03): retired.** "Get rid of it; if we
+want a cheat code it should be something cooler." The built-in trigger goes once the
+campaign grants the same spells (sequencing in `CAMPAIGN.md` §1 — it must not die
+first, or the world becomes unreachable except by gift), and a slot for a cooler cheat
+word stays open, unfilled, possibly forever.
 
 ## 12. Cartridges, and cartridges that leave home
 
@@ -430,7 +430,8 @@ ships first, and whether a SYRUP-born game joins the loom's portfolio under its 
    `go`, leave `take` quiet until it confuses someone. Decider: the antechamber session.
 3. **on:'enter' spam** — fire once per device unless the author marks it `every`? Phase
    B's call, made with real triggers in hand.
-4. **The owner's xyzzy call** (§11).
+4. ~~The owner's xyzzy call~~ — answered 2026-09-03: retired, sequenced behind the
+   campaign going live (§11, asks #8/#10, `CAMPAIGN.md` §1).
 5. **The first cartridge abroad** (§13 D): which ships first (lean: notes for cheapness,
    chess for flash — and chess means building the loom's existing brief, not a new one),
    and whether it joins the loom's vessel portfolio and naming or wears Prometheizz's
@@ -465,6 +466,18 @@ self-contained; landmines that bind it are named. Ordered — earlier asks unblo
 7. **Tests** (the src session's lane, noted for completeness): seed `adventure.mjs` for
    the newborn boot (it predates the ladder — HANDOFF §1) and grow it to walk a scene +
    chip + verb loop. Suites seed state via `addInitScript`; no product backdoors.
+8. **GRANTABLE grows**: add `/mount`, `/disc`, and `/scene` to `GRANTABLE` — the
+   campaign grants them by trigger and they must be giftable like the rest (this also
+   settles HANDOFF's flagged inconsistency: nothing stays xyzzy-only once xyzzy is
+   gone).
+9. **Full mode as a grant** (CAMPAIGN C3): a grantable unlock that makes full mode
+   available as loot — the summit's W6 gift flips the same door the settings page /
+   `?mode=full` opens. The existing doors stay (never delete a tier); this adds the
+   earned one.
+10. **Retire the built-in xyzzy trigger** — ⚠ sequenced LAST: only after the campaign
+    is furnished and live on the same deployment (CAMPAIGN §1's landmine — until then
+    xyzzy is the only path to its six spells). Update `worldsecret.mjs` and friends,
+    which speak the word; CHARTER §56's record stands as history.
 
 *Charter note for all of the above: built-in narration strings mind the shipped-word scan
 (no `align-*` shorthand tricks in any new CSS either); no secret word in a shipped string.*

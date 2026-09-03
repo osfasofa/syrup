@@ -1,168 +1,163 @@
-# CAMPAIGN — the teaching game (skeleton)
+# CAMPAIGN — the teaching game (the house)
 
-*Skeleton for the writing session, 2026-09-01. This is the flagship cartridge of
-`docs/ADVENTURE.md` §11 — the game that teaches the app through play — with every secret
-word, every line of prose, and a handful of owner calls left as blanks. The structure is
-decided enough to build against; the voice is the owner's to write. Blanks are numbered
-(`W1`, `P1`, `C1`…) so the session can point at them.*
+*Writing session round one, 2026-09-03. The skeleton (2026-09-01) is filled: structure
+decided, owner calls C1–C6 answered, words and prose drafted in session. Words and prose
+below are **draft v1 — the owner's to redline**; the numbered slots (W, P, N, C) stay as
+anchors for the next pass. Companion to `docs/ADVENTURE.md` (the layer this cartridge
+runs on; §15 there carries the code asks this file created).*
 
-*Spoiler warning to future us: once filled in, this file is the answer key to the whole
-game. It stays true to HANDOFF §7's rule — plain while the repo is private, scrubbed
-before it ever flips public, and no word in here ever appears in a shipped string.*
+*Spoiler warning: this file is the answer key to the whole game. Plain while the repo is
+private (HANDOFF §7's rule), scrubbed before any public flip, and no word in here ever
+appears in a shipped string.*
 
 ---
 
-## 0. The player's arc (the spine, restated)
+## 0. The conceit: it's all one house
 
-Born a god with amnesia → touch wakes the terminal → words wake the world → the game
-teaches every power by making a room that needs it → the summit is the instrument. The
-principle throughout: **the app never explains itself; the rooms do.** Nothing in the
-campaign is a tutorial popup wearing a costume — every lesson is a place.
+The `moonlight` whisper already told the truth — *"the walls remember everything said in
+this house."* The campaign leans in: every room is a room of one old house, and the
+newborn arc gets its payoff at the end. You are born a god with amnesia; the summit
+reveal is that **the house was yours all along**. The garage band was your band. The
+campaign's last word isn't "now learn to build" — it's *welcome home; now go build
+somebody a house.*
+
+The chain (C5 — decided): **antechamber → the vault → the attic → the cellar → the
+porch → the garage.** Each room's key is found in the room before. Ordering is pacing,
+and pacing is what a first campaign is for.
 
 Two front doors, both honored:
 
-- **The handed link** (the main door): someone gives you the antechamber. You are born
-  *inside the game*.
-- **The cold open** (no link): you are born into your own empty room. The campaign can't
-  reach you until someone hands you a door — which is itself the lesson. The cold open
-  needs one line of prose (P1) somewhere gentle acknowledging the void. *(Owner call
-  C1: does the cold open stay a void on purpose, or does the app whisper one hint that
-  doors come from people?)*
+- **The handed link** (the main door): someone gives you the antechamber; you are born
+  inside the game.
+- **The cold open** (no link): born into your own empty room. One gentle line (P1,
+  C1 — decided: say it) and nothing more: `nobody here but you. doors come from people.`
 
-## 1. The unlock ladder (what is earned, where, in order)
+## 1. The unlock ladder (decided)
 
-| act | room | player learns (by doing) | granted there | mechanism |
+| act | room | player learns (by doing) | granted there | word |
 |---|---|---|---|---|
-| 0 | (no room — birth) | touch, the mic question, first words | the terminal, the world | shipped awake ladder |
-| I | the antechamber | `look`, chips, `go`, a locked door, `take`, the ring | first key (the vault) | scene + existing `opensesame` trigger |
-| II | the vault | secret words are real; spells exist | **/world** (first spell) | say-trigger W2 |
-| III-a | room three (new) | reading the world screen; door grades | **/key** | say-trigger W3 |
-| III-b | room four (new) | leaving keys for others; giving | **/hide** | say-trigger W4 |
-| III-c | the voice room (new) | hold-to-talk; being heard | **/branch** | say-trigger W5 (see §4 honesty note) |
-| IV | the summit (new) | you can make places; the family tree | **/mount**, **/disc** | say-trigger W6 |
-| — | (everywhere, forever) | the speedrun | everything above at once | `xyzzy`, built-in (owner call C2) |
+| 0 | (birth — no room) | touch, the mic question, first words | the terminal, the world | — (shipped awake ladder) |
+| I | the antechamber | `look`, chips, `go`, a locked door, `take`, the ring | key: the vault | W1 `opensesame` |
+| II | the vault | secret words are real; spells exist | **/world** | W2 `skylight` |
+| III | the attic | reading the world screen; the ring | **/key** | W3 `skeleton` |
+| IV | the cellar | hiding words; leaving secrets | **/hide** | W4 `speakeasy` |
+| V | the porch | hold-to-talk; being heard; the family tree | **/branch** | W5 `holler` |
+| VI | the garage | the instrument; builderhood; going home | **/mount**, **/disc**, **/scene**, **full mode** | W6 `slowdown` |
 
-Display loot rides the same grants (ADVENTURE §8): /world brings the world screen and
-the Tapestry toggle; /mount and /disc bring the deck-facing surfaces. Full mode remains
-the settings-page door it already is — the summit's scene *points* at it (P7) rather
-than gating it. *(Owner call C3: should the summit grant a spell that IS the full-mode
-door, making the instrument literally a game reward, or stay a pointer?)*
+Display loot rides the grants (ADVENTURE §8): /world brings the world screen and the
+Tapestry toggle; the garage brings the deck-facing surfaces and the whole instrument.
 
-Owner call **C2, the xyzzy question** (ADVENTURE §11): keep the built-in as the
-all-at-once cheat code, or retune it. The campaign above works under either answer.
+**C3 — decided: the summit grants full mode itself.** The instrument is literally loot.
+(Code ask: ADVENTURE §15 #9.)
 
-## 2. Act I — the antechamber (`cobalt-cabin-385`, exists — grow, never regenerate)
+**C6 — decided: both, and it costs nothing.** The garage grants /scene, *and* /scene is
+giftable person-to-person like any GRANTABLE spell — that half is already shipped
+machinery (§61 gifting). Be a trickster with it or leave it lying; the system doesn't
+care, which is the point.
 
-What exists already: `opensesame` → drops the key to the vault; `moonlight` → whisper
-("the walls remember everything said in this house"). Both stay; the writing wraps
-around them.
+**C2 — decided: xyzzy is retired.** The owner's words: *"get rid of it. If we want a
+cheat code it should be something cooler."* So: the built-in trigger goes. A slot stays
+open for a cooler cheat word someday — **W0, deliberately unfilled**; the campaign works
+with no cheat code at all. ⚠ **Sequencing landmine**: today xyzzy is the *only* path to
+/world /branch /key /hide /mount /disc. The built-in must not die before the house is
+live on the same deployment granting the same spells, or the world becomes unreachable
+except by gift. (Code ask: ADVENTURE §15 #10; also forces the GRANTABLE fix, #8.)
 
-- **Scene** (P2): the room's prose. Must accomplish, in the owner's voice: make `look`
-  worth doing; put the vault's locked door in the fiction; hint the *shape* of W1
-  without saying it (a person in the room can hint the rest — hinting is multiplayer
-  content).
-- **W1** — the vault word. **Decided-unless-rewritten: `opensesame`** (live in the
-  fixture). The writing session either blesses it or replaces it (replacement = new
-  trigger wound, old one crossed out once trigger-retirement ships).
-- **Chips** (C4, choose 1–3): candidates — `look at the shelves` (answered by a
-  sub-whisper, P3), `go: the vault` (bounces off the lock with words, teaching that
-  locked doors talk), `go: the way you came`.
-- **`moonlight`** stays as-is: the first proof that some words are only flavor — not
-  every secret is a lock.
+## 2. The words (draft v1 — bless or redline)
 
-## 3. Act II — the vault (exists as a locked target; scene unfurnished)
+Lowercase, guessable-on-purpose (low entropy is lore); nothing colliding with commands.
 
-The first spell. The moment the toy shows its hand.
+| slot | room | grants | word | why |
+|---|---|---|---|---|
+| W0 | (anywhere — the cheat) | everything | *(unfilled; optional forever)* | only if something cooler than xyzzy shows up |
+| W1 | antechamber | key: the vault | **`opensesame`** | already live in the fixture; the oldest password there is |
+| W2 | the vault | /world | **`skylight`** | a locked dark room; say it and the roof opens — you see the whole map |
+| W3 | the attic | /key | **`skeleton`** | skeleton key + the skeleton in the attic, one word |
+| W4 | the cellar | /hide | **`speakeasy`** | a room behind a password — the word IS the mechanic |
+| W5 | the porch | /branch | **`holler`** | you shout it aloud, then type it; a holler is where the family branches settle |
+| W6 | the garage | /mount /disc /scene + full mode | **`slowdown`** | everything rushes toward the instrument and the magic word is slow down. slower is lower — the founding idiom |
 
-- **Scene** (P4): the payoff for the first key — and the hint for W2. Tone question for
-  the session: the vault should feel *earned*, the first room that talks to you like
-  you're in on something.
-- **W2** — speaks the first spell into being: grants **/world**. The scene's last line
-  should make speaking it feel like an incantation, because it is one.
-- **A sealed door onward** to room three — visible from the moment you arrive (locked
-  doors are hooks). The grade ceremony: sealed, key found later.
-- Naming note: the door petnames ARE the directions the prose uses. Whatever P4 calls
-  the way onward, the door entry's body matches it exactly.
+Kept flavor words (not locks, already live): `moonlight` (antechamber) — proof that not
+every secret is a door.
 
-## 4. Act III — three new rooms (to be branched; codes assigned at furnishing)
+## 3. The prose (draft v1 — the owner's redline pass is the next session)
 
-Each room exists to *need* its power. Skeleton per room — name (N), scene (P), word (W),
-and the proof-of-learning, which is always fictional pressure, never enforcement
-(stage-play locks, per the two-lock doctrine):
+House voice: lowercase, terse, warm, a little haunted. Sized for the notice tape's first
+line + the noticelog's full read.
 
-- **Room three** (N1, P5, W3 → **/key**): the world-screen room. Its prose should only
-  fully make sense to someone who has opened /world and looked — the room *describes
-  itself in map terms* and the fiction asks you to find something only the world screen
-  shows. W3 grants /key; the scene seeds why leaving keys for others matters (act III-b
-  needs it).
-- **Room four** (N2, P6, W4 → **/hide**): the giving room. The fiction: this room wants
-  a secret of *yours*. You learn /hide here, and the room's ask is that you hide a word
-  of your own before moving on — unenforceable, stated as ritual. *(Design note: the key
-  onward can be dropped by the author via /key in plain sight; the ritual is the toll,
-  the key is not actually gated on it.)*
-- **The voice room** (N3, P8, W5 → **/branch**): asks to *hear* you. **Honesty note the
-  prose must respect: triggers hear typed words only — the mic is raw audio, nothing is
-  transcribed, and we never fake otherwise** (charter: never fake pending features). So
-  the voice is invited by the fiction, not detected by the machine: the scene asks you
-  to speak aloud *and then* type the word you spoke (W5). The room hears you twice —
-  once as sound for whoever is present, once as text for the trigger. Corny, honest,
-  and it teaches hold-to-talk exactly where it belongs.
-- **Door topology** (C5): three-in-a-chain (each key found in the previous room), or a
-  hub-and-spokes off the vault (any order)? Lean: chain for the first campaign —
-  ordering is pacing, and pacing is what a first campaign is for.
+- **P1 — the cold open** (shown once, in an empty own room):
+  `nobody here but you. doors come from people.`
+- **P2 — the antechamber**:
+  `one lamp. spools on every wall, each one a story somebody left. behind the shelving,
+  a heavy door with no handle — the kind that only answers the oldest password there is.`
+- **P3 — the shelf whisper** (chip: `look at the shelves`):
+  `hand-labelled, every one. somebody loved these enough to name them. one shelf sits
+  empty, dusted, waiting on yours.`
+- **P4 — the vault**:
+  `the vault. cold, close, dark — money never lived here; memories did. above you,
+  painted shut, a window in the roof. say what it is and mean it.`
+- **P5 — the attic**:
+  `the attic sees everything — the whole grounds laid out like a map somebody drew from
+  memory. a chest of old keys. and in the corner, grinning, the one every house keeps.`
+- **P6 — the cellar**:
+  `stairs down, a bare bulb. during the dry years this room had a second name and a
+  knock. rooms like this open for a word said easy. house rules: leave a word of your
+  own in the walls before you go.`
+- **P8 — the porch**:
+  `the porch. the yard runs down to a family tree older than the house, every branch
+  somebody's. out here nobody types first — say it out loud, then write it down. that's
+  how anything gets remembered. give the yard a good one.`
+- **P7 — the garage** (the summit):
+  `the garage. two turntables under a dropcloth, a crate of records, a deck still warm.
+  you knew this room before you knew your name. it was yours. it's all yours. the last
+  lesson is the first thing this house ever taught: take it slow.`
+  — and on W6, the campaign's final whisper:
+  `welcome home. now go build somebody a house.`
 
-## 5. Act IV — the summit (new room)
+**Chips** (C4 — decided: two): `[ look at the shelves ]` and `[ go: the vault ]` — the
+vault chip bounces off the lock *with words*, teaching that locked doors talk.
 
-- **Scene** (P7): the instrument revealed. W6 grants **/mount** and **/disc**; the
-  prose points at the deck, the crate, the whole studio — and at the full-mode door on
-  the settings page (or grants it outright, per C3).
-- The summit's last gift, per ADVENTURE §10's thesis, is builderhood: the scene should
-  end by telling the player, in so many words, that everything they just walked through
-  was wound by someone like them — and that `/scene` exists (C6: is /scene granted
-  here, at the summit, or gifted only person-to-person? Lean: granted here — the
-  campaign's final word is "now make one").
+**The porch's honesty rule** (binding on any redline): triggers hear typed words only —
+the mic is raw audio, nothing is transcribed, and we never fake otherwise. The porch
+asks you to speak aloud *and then* type what you said. The room hears you twice — once
+as sound for whoever is present, once as text for the trigger. Corny, honest, teaches
+hold-to-talk exactly where it belongs.
 
-## 6. The words table (the writing session fills this)
+## 4. Names and doors
 
-Guidance: lowercase, one word or a tight phrase; guessable-on-purpose is a *feature*
-(low entropy is lore, not a bug); nothing that collides with real commands; nothing a
-person would type by accident mid-sentence... unless that's the joke.
+Door petnames ARE the directions the prose uses; the door entry's body matches the
+scene's words exactly. Rooms and their spool labels: `the vault` (exists as target),
+`the attic`, `the cellar`, `the porch`, `the garage` (N-slots resolved by the house).
+Onward doors are sealed at winding; each room's key is left in the room before (via
+/key, from the author's context), so every door is a hook before it is a passage.
 
-| slot | room | grants | word |
-|---|---|---|---|
-| W1 | antechamber | key: vault | `opensesame` (bless or replace) |
-| W2 | vault | /world | ____ |
-| W3 | room three | /key | ____ |
-| W4 | room four | /hide | ____ |
-| W5 | voice room | /branch | ____ |
-| W6 | summit | /mount, /disc | ____ |
+## 5. Furnishing plan (when phase A ships and the redline is done)
 
-Prose slots: P1 (cold-open line) · P2 (antechamber) · P3 (shelf whisper) · P4 (vault) ·
-P5 (room three) · P6 (room four) · P7 (summit) · P8 (voice room). Names: N1–N3 (the
-three act-III rooms — their door petnames and their spool labels).
+Back-to-front, honoring the landmines (HANDOFF §5):
 
-Owner calls: C1 (cold-open hint) · C2 (xyzzy) · C3 (full mode as reward vs pointer) ·
-C4 (antechamber chips) · C5 (chain vs spokes) · C6 (where /scene is earned).
+1. **Branch the new rooms first** (garage, porch, cellar, attic — deepest first), one
+   fresh browser context per room, linger ~10 s, `leave()` before closing. Scripted
+   furnishing beats manual; never revisit from the same profile to add winds.
+2. **Furnish each room**: scene + trigger + the key to the next room (garage has no
+   key — its W6 is the end). Then the sealed onward doors, now that targets exist.
+3. **The vault**: scene P4, trigger W2 (skylight), sealed door to the attic, key to the
+   attic dropped by W2's gift? — no: keys lie in rooms per the chain (the attic key
+   lies in the vault, taken by hand). Keep key-taking manual: `take` is a verb we're
+   teaching.
+4. **The antechamber last** (it exists — grow, never regenerate): scene P2/P3 + the two
+   chips; `opensesame` stands as W1.
+5. **Retire xyzzy** — only now, with the house live (the §1 sequencing landmine).
+6. **Walk the whole campaign as a newborn** in a fresh private window before telling a
+   soul. The walk is the test; `adventure.mjs` (src lane) covers mechanics, not poetry.
 
-## 7. Furnishing plan (when the words exist and phase A ships)
+Dependencies: phase A of ADVENTURE §15 (scenes, chips, verbs) plus the new asks #8–#10
+(GRANTABLE additions, the full-mode grant, xyzzy retirement). The whole campaign runs
+on say-triggers — nothing waits for trigger v2.
 
-Order of operations, honoring the landmines (HANDOFF §5):
+## 6. What's still open
 
-1. Antechamber first (it exists): wind the scene (P2/P3 + chips), bless-or-replace W1.
-   Fresh browser context, linger ~10 s, `leave()` before closing.
-2. Vault: scene P4, trigger W2, the sealed door onward (target must exist first — so
-   actually branch rooms three/four/voice/summit *before* furnishing the doors that
-   point at them; build the map back-to-front).
-3. Each new room: **one fresh context per room**, one visit; never revisit to add winds
-   from the same profile (the pocket-deposit failure). Scripted furnishing beats manual.
-4. Keys placed per C5's topology, via /key from the author's context.
-5. Walk the whole campaign end-to-end as a newborn in a fresh private window before
-   telling a soul. The walk IS the test; the suite (`adventure.mjs`, src lane) covers
-   the mechanics, not the poetry.
-
-Dependencies: phase A of ADVENTURE §15 (scenes, chips, verbs) for acts to narrate;
-nothing here needs trigger v2 — the whole campaign runs on say-triggers, deliberately.
-
----
-
-*Next step: the writing session. Bring the voice; the blanks are numbered.*
+- **The redline**: every word and line above is draft v1. Next writing session is the
+  owner's pass — react to anything by slot number.
+- **W0**: the cooler cheat code, if one ever earns it. Unfilled is a valid forever-state.
+- **Prod timing**: none of this ships anywhere until the staging walk and the owner's
+  word (standing rule).
