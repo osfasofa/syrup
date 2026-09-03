@@ -489,6 +489,8 @@
       #burn.arming { border-color: #e5533d; color: #e5533d; }
       /* basic keeps the settings page plain: no mode key, status on the ticker */
       body.basic .moderow, body.basic #link-status { display: none; }
+      /* the instrument is EARNED (ADVENTURE §8, CAMPAIGN C3): the mode key returns once /instrument is held */
+      body.basic.instrument .moderow { display: flex; }
       /* THE NEWBORN: born to one ticker; the rest is earned (charter 66) */
       body.basic.awake-0 #pagehead, body.basic.awake-0 #stage, body.basic.awake-0 #console { display: none; }
       body.basic.awake-1 #pagehead, body.basic.awake-1 #stage { display: none; }

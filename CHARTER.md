@@ -646,6 +646,14 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     per device (`syrup.fired.v1`) so a whisper answers once. Text is the floor, never the
     ceiling — a client without chips can always just type.
 
+68. **The instrument is loot** (CAMPAIGN C3; 2026-09-03). `/instrument` is a GRANTABLE spell:
+    holding it brings the mode key back to the settings page in basic mode, and speaking it
+    flips the same door (`syrup.mode.v1`, reload). The doors that already existed —
+    `?mode=full`, the toggle in full mode — stay; a tier is never deleted, this adds the
+    earned one. The house's summit hands it over with the deck-facing spells. Hidden words
+    may now be phrases — `/hide "look at the shelves" <gift>` — so a chip's own words can
+    be the key that answers it.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.

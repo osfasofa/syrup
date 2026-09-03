@@ -512,7 +512,11 @@ editing live is heard live). `look` also names what lies about ("lying here: �
 when already on your ring). Crossing out a trigger has its author form: `/hide forget
 <word>`. #8 landed without `/card` — that word joins GRANTABLE with #12, when it can
 answer. Open questions 1 and 2 were decided by building: narration on every arrival;
-`go`/`take` post as notes and do not ride the bus separately.*
+`go`/`take` post as notes and do not ride the bus separately. Same day, #9 landed as
+`/instrument`, `/hide` learned quoted phrases, and the house got its builder:
+`scripts/furnish-house.mjs` (CAMPAIGN §5 as a script, one fresh context per room,
+refuses to grow a room twice) plus `tests/browser/house.mjs`, the newborn's walk through
+all six rooms — 27 green on a rehearsal copy.*
 
 1. ✅ **`kind:'scene'` — narrate on arrival and on `look`.** New entry kind; never rendered
    in the feed (filter like triggers); latest non-gone scene wins. Narration: first line
@@ -540,7 +544,7 @@ answer. Open questions 1 and 2 were decided by building: narration on every arri
    the campaign and the colophon grant them by trigger and they must be giftable like
    the rest (this also settles HANDOFF's flagged inconsistency: nothing stays
    xyzzy-only once xyzzy is gone).
-9. **Full mode as a grant** (CAMPAIGN C3): a grantable unlock that makes full mode
+9. ✅ (`/instrument`, CHARTER §68) **Full mode as a grant** (CAMPAIGN C3): a grantable unlock that makes full mode
    available as loot — the summit's W6 gift flips the same door the settings page /
    `?mode=full` opens. The existing doors stay (never delete a tier); this adds the
    earned one.

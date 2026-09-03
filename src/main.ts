@@ -2623,7 +2623,7 @@ async function openGift(word: string, box: string): Promise<{ spell?: string; li
   }
 }
 /** What a hidden word may teach — junk words never enter the vocabulary. */
-const GRANTABLE = ['/world', '/branch', '/key', '/hide', '/name', '/me', '/mount', '/disc', '/scene'];
+const GRANTABLE = ['/world', '/branch', '/key', '/hide', '/name', '/me', '/mount', '/disc', '/scene', '/instrument'];
 
 // ------------- THE NEWBORN (owner, 2026-09-01). You cannot name yourself:
 // the app names you at birth. And you are born to almost nothing — one
@@ -3263,16 +3263,20 @@ function handleCommand(raw: string): void {
   if (c === 'hide' && hasSpell('/hide')) {
     const sess = session;
     if (!sess) return;
-    const [word = '', ...restParts] = arg.split(/\s+/);
+    // A secret may be a phrase: /hide "look at the shelves" <gift> — the
+    // trigger hears the whole utterance, so a chip's words can be a key.
+    const quoted = /^"([^"]+)"\s*(.*)$/.exec(arg) ?? /^forget\s+"([^"]+)"\s*$/.exec(arg);
+    const [word = '', ...restParts] = quoted ? (arg.startsWith('forget') ? ['forget', `"${quoted[1] ?? ''}"`] : [quoted[1] ?? '', ...(quoted[2] ?? '').split(/\s+/)]) : arg.split(/\s+/);
     const rest = restParts.join(' ').trim();
     const live = sess.spool.entries.filter((e) => e.kind === 'trigger' && !Session.goneOf(e));
     if (word === 'forget' && rest) {
       // Crossing out a trigger retires it — the entry idiom, applied to secrets.
+      const phrase = rest.replace(/^"|"$/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
       void (async () => {
-        const match = await sha256Hex(`match:${rest.toLowerCase()}`);
+        const match = await sha256Hex(`match:${phrase}`);
         const hits = live.filter((e) => (e.data as { match?: string } | undefined)?.match === match);
         for (const e of hits) sess.windGone(e);
-        tickerHelp(hits.length > 0 ? `🕯 "${rest.toLowerCase()}" is forgotten here — ${String(hits.length)} secret${hits.length === 1 ? '' : 's'} crossed out` : `nothing here answers to "${rest.toLowerCase()}"`);
+        tickerHelp(hits.length > 0 ? `🕯 "${phrase}" is forgotten here — ${String(hits.length)} secret${hits.length === 1 ? '' : 's'} crossed out` : `nothing here answers to "${phrase}"`);
       })();
       return;
     }
@@ -3280,7 +3284,7 @@ function handleCommand(raw: string): void {
       tickerHelp(`hide a secret here: /hide <word> <a /spell, a spool, or a whisper> — this room hides ${String(live.length)}; /hide forget <word> crosses one out`);
       return;
     }
-    const w = word.toLowerCase();
+    const w = word.replace(/\s+/g, ' ').trim().toLowerCase();
     void (async () => {
       let gift: Record<string, string>;
       let saidAs: string;
@@ -3336,6 +3340,19 @@ function handleCommand(raw: string): void {
     } else {
       tickerHelp(`the record is a ${recView.fmt} — /disc 45 or /disc 33 to reshape it`);
     }
+    return;
+  }
+  if (c === 'instrument' && hasSpell('/instrument')) {
+    // The summit's gift flips the same door the settings page opens.
+    tickerHelp(basic ? 'the whole instrument — two turntables, a deck still warm…' : 'just the session again', '#e0a53d');
+    try {
+      localStorage.setItem(MODE_KEY, basic ? 'full' : 'basic');
+    } catch {
+      /* fine */
+    }
+    window.setTimeout(() => {
+      location.reload();
+    }, 600);
     return;
   }
   if (c === 'world' && hasSpell('/world')) {
@@ -4197,6 +4214,10 @@ const main = document.querySelector<HTMLElement>('main') ?? document.body;
 const footer = document.querySelector<HTMLElement>('main > footer') ?? document.createElement('footer');
 
 function paintStage(): void {
+  // The instrument is loot (CAMPAIGN C3): holding /instrument brings the
+  // mode key back to the settings page. The other doors (?mode=full, the
+  // toggle in full mode) stay — a tier is never deleted.
+  document.body.classList.toggle('instrument', hasSpell('/instrument'));
   // On a phone the links keep their footer page; the links card is a desk thing.
   const shown = leaves(layout.tree).filter((id) =>
     basic ? id === 'session' : !layout.hidden.includes(id) && !(narrow.matches && (id === 'links' || id.startsWith('tape-'))),
