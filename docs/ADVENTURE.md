@@ -489,8 +489,8 @@ ships first, and whether a SYRUP-born game joins the loom's portfolio under its 
    with a natural tour-date forcing function) — and whether it joins the loom's vessel
    portfolio and naming or wears Prometheizz's colors on its own door. Owner's call;
    the vessel constitution binds either way.
-6. **The `/scene` word** — or something more in-flavor for the spell's name. Cheap to
-   decide at build time; the entry kind stays `scene` regardless.
+6. **The `/scene` word** — shipped as `/scene` for now; something more in-flavor is a
+   one-line rename in `handleCommand` + `GRANTABLE`. The entry kind stays `scene` regardless.
 7. ~~Where is card-making earned?~~ — answered by the mailbox loop (owner,
    2026-09-03): **`/card` rides inside every card** — receiving one teaches making
    one. The campaign seeds the chain: the first card lies in the antechamber's
@@ -502,29 +502,41 @@ ships first, and whether a SYRUP-born game joins the loom's portfolio under its 
 *The collision-rule channel: docs land here, code lands from the src session. Each ask is
 self-contained; landmines that bind it are named. Ordered — earlier asks unblock later ones.*
 
-1. **`kind:'scene'` — narrate on arrival and on `look`.** New entry kind; never rendered
+*Status, 2026-09-03: **phase A landed** (asks #1–#8; CHARTER §67; suite
+`tests/browser/adventure.mjs`, seeded, 26 green). Notes from the build, where it went
+beyond the letter: `/scene`'s choice grammar is bracketed phrases in the prose —
+`/scene one lamp. [ look at the shelves ] [ go: the vault ]` — the chips say exactly what
+the brackets held, so CAMPAIGN's chip notation is the authoring syntax; the verb parser
+tolerates `go: the vault` for that reason. A scene changing under you re-narrates (a GM
+editing live is heard live). `look` also names what lies about ("lying here: 🗝 …", marked
+when already on your ring). Crossing out a trigger has its author form: `/hide forget
+<word>`. #8 landed without `/card` — that word joins GRANTABLE with #12, when it can
+answer. Open questions 1 and 2 were decided by building: narration on every arrival;
+`go`/`take` post as notes and do not ride the bus separately.*
+
+1. ✅ **`kind:'scene'` — narrate on arrival and on `look`.** New entry kind; never rendered
    in the feed (filter like triggers); latest non-gone scene wins. Narration: first line
    spliced onto the notice tape, full body into the noticelog. Landmines: never `el()` a
    detachable node in a render path (hold refs); `renderWorld`'s first-line guard stays;
    narration obeys the awake ladder (nothing before the terminal exists).
-2. **`/scene <text>`** — winds a new scene and crosses out the old; bare `/scene` reads
+2. ✅ **`/scene <text>`** — winds a new scene and crosses out the old; bare `/scene` reads
    the current one to the notice tape. Add to `GRANTABLE`; not in `BASE_COMMANDS`;
    untabbable until held, like the others.
-3. **Choice chips.** Scenes with `data.choices` render chips (generalize the `#sayhints`
+3. ✅ **Choice chips.** Scenes with `data.choices` render chips (generalize the `#sayhints`
    pattern) after narration; tapping a chip puts its `say` through the console's normal
    say path — a real utterance, loud where speech is loud. No new event system.
-4. **The four verbs**, alive only in scene-bearing rooms: `look`/`l` and `inventory`/`i`
+4. ✅ **The four verbs**, alive only in scene-bearing rooms: `look`/`l` and `inventory`/`i`
    silent (no note posted); `go <petname>` resolving against the room's door petnames then
    falling through to `/go`; `take <name>` as the word form of the existing key/item take.
    Anything unmatched stays plain speech.
-5. **Trigger retirement**: `speakTrigger` skips crossed-out triggers (closes CHARTER §61's
+5. ✅ **Trigger retirement**: `speakTrigger` skips crossed-out triggers (closes CHARTER §61's
    open edge).
-6. **Persist fired triggers** (localStorage next to `syrup.spells.v1`; keyed by entry id)
+6. ✅ **Persist fired triggers** (localStorage next to `syrup.spells.v1`; keyed by entry id)
    — groundwork for phase B's `when: fired`, and de-dup for future `on:'enter'`.
-7. **Tests** (the src session's lane, noted for completeness): seed `adventure.mjs` for
+7. ✅ **Tests** (the src session's lane, noted for completeness): seed `adventure.mjs` for
    the newborn boot (it predates the ladder — HANDOFF §1) and grow it to walk a scene +
    chip + verb loop. Suites seed state via `addInitScript`; no product backdoors.
-8. **GRANTABLE grows**: add `/mount`, `/disc`, `/scene`, and `/card` to `GRANTABLE` —
+8. ✅ (minus `/card`, see #12) **GRANTABLE grows**: add `/mount`, `/disc`, `/scene`, and `/card` to `GRANTABLE` —
    the campaign and the colophon grant them by trigger and they must be giftable like
    the rest (this also settles HANDOFF's flagged inconsistency: nothing stays
    xyzzy-only once xyzzy is gone).

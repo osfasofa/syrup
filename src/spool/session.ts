@@ -50,6 +50,15 @@ export const KIND_RENAME = 'rename';
 export const KIND_SPOOL = 'spool';
 /** A thing lying in the room — a key, someday more (VISION: the satchel). */
 export const KIND_ITEM = 'item';
+/** The room's prose and its offered choices (ADVENTURE §5): never in the
+ *  feed, spoken only through narration and chips. */
+export const KIND_SCENE = 'scene';
+
+/** One tappable utterance: touching the chip SAYS `say` (ADVENTURE §3). */
+export interface Choice {
+  say: string;
+  label?: string;
+}
 
 export interface MarksData {
   device: string;
@@ -203,6 +212,40 @@ export class Session {
    *  `role` is the loom's small open vocabulary (home, next, prev, offshoot). */
   windSpool(body: string, link: string, role?: string): void {
     this.spool.wind({ kind: KIND_SPOOL, body, data: { device: this.device, who: this.who, link, ...(role ? { role } : {}) } });
+  }
+
+  /** Describe the room: a new scene crosses out the old one (the entry
+   *  idiom — wind new, soft-delete old; rewind is archaeology). */
+  windScene(body: string, choices: Choice[]): Entry {
+    const prior = this.scene();
+    if (prior) this.windGone(prior);
+    return this.spool.wind({ kind: KIND_SCENE, body, data: { device: this.device, who: this.who, ...(choices.length > 0 ? { choices } : {}) } });
+  }
+
+  /** The room's scene: the latest one not crossed out, or none — in which
+   *  case this is a chat room and the verbs are just words in it. */
+  scene(): Entry | null {
+    for (let i = this.spool.entries.length - 1; i >= 0; i -= 1) {
+      const e = this.spool.entries[i];
+      if (e?.kind === KIND_SCENE && !Session.goneOf(e)) return e;
+    }
+    return null;
+  }
+
+  /** The room's doors, as wound: petname + link, crossed-out ones skipped. */
+  doors(): { entry: Entry; name: string; link: string }[] {
+    const out: { entry: Entry; name: string; link: string }[] = [];
+    for (const e of this.spool.entries) {
+      if (e.kind !== KIND_SPOOL || Session.goneOf(e)) continue;
+      const link = (e.data as { link?: string } | undefined)?.link;
+      if (link) out.push({ entry: e, name: e.body, link });
+    }
+    return out;
+  }
+
+  /** Things lying in the room, not yet crossed out. */
+  items(): Entry[] {
+    return this.spool.entries.filter((e) => e.kind === KIND_ITEM && !Session.goneOf(e));
   }
 
   /** Say what tempo this page runs at; the other side chooses to match. */

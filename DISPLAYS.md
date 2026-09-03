@@ -25,6 +25,9 @@ for being superseded; it gets tiered.*
 - **the doorlist** (`renderWorld`): the world's TUI tree (box-drawing).
 - **the noticelog**: the console's double-tap history.
 - **hint chips** (`#sayhints`): completions, share grades, branch ceremonies.
+- **choice chips** (`#choices`, `paintChoices`): a scene's offered utterances — tapping
+  one says its words (ADVENTURE §3). The playable floor's starter tier; narration's own
+  starter tier is the notice tape + noticelog (`narrate`).
 
 ## Timelines (things that span time)
 

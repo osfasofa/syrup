@@ -402,6 +402,7 @@
       .sayhints { display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; padding: 0 3px; }
       .sayhints[hidden] { display: none; }
       .sayhints button { font-size: 0.74rem; min-height: 30px; padding: 0.15rem 0.55rem; color: var(--purple); }
+      .sayhints.choices button { color: var(--warn); border-color: var(--warn); }
       .sayrow input.cmd { color: var(--purple); font-weight: 700; }
       .feed .ftrack { display: inline-flex; gap: 28px; }
       .feed .ftext.loop { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%); touch-action: pan-y; cursor: grab; }
@@ -801,6 +802,7 @@
         <canvas id="bustape" aria-label="the room's happenings, rolling by"></canvas>
         <canvas id="noticetape" aria-label="the spool's console — notices roll by once and move on; double-tap for the history"></canvas>
         <ol id="noticelog" class="noticelog" hidden></ol>
+        <div class="row sayhints choices" id="choices" hidden></div>
         <div class="row sayhints" id="sayhints" hidden></div>
         <div class="row sayrow">
           <input id="say" type="text" placeholder="type something" maxlength="500" aria-label="type something" />

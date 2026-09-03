@@ -12,7 +12,7 @@ import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
 import { Cassette } from './cassette/cassette';
 import { clampBpm, TempoStore } from './tempo/tempo';
-import { Session, deviceName, setDeviceName, type MarksData, type TakeData } from './spool/session';
+import { Session, deviceName, setDeviceName, type Choice, type MarksData, type TakeData } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { fetchTakeWav, Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
@@ -23,7 +23,7 @@ import { clearIntent, intents, markIntent } from './share/intent';
 import { colorOf } from './ui/who';
 import { Tickler, type TickSeg } from './ui/tickler';
 import { Spindle } from './ui/spindle';
-import { generateCode, newSpool, openSpool, type Spool } from 'spools';
+import { generateCode, newSpool, openSpool, type Entry, type Spool } from 'spools';
 import { NoticeTape } from './ui/noticetape';
 import { LanesView } from './world/lanes';
 import { RecordView } from './world/record';
@@ -1637,19 +1637,7 @@ function renderFeed(): void {
           take.className = 'chip keytake';
           take.textContent = 'take';
           take.addEventListener('click', () => {
-            rememberLink(lk3.code, lk3.link);
-            void openSatchel(true).then((st) => {
-              if (st && !st.entries.some((x) => x.kind === 'item' && (x.data as { link?: string } | undefined)?.link === lk3.link)) {
-                st.wind({ kind: 'item', body: e.body || `a key to ${lk3.code}`, data: { item: 'key', link: lk3.link } });
-              }
-            });
-            tickerHelp(`🗝 ${e.body || 'the key'} is on your ring now`, '#7ee787');
-            void renderLinksDesk();
-            // The ring refresh is what flips every sealed door to this
-            // room — repaint the feed once it lands.
-            void refreshLinkSpindle().then(() => {
-              renderFeed();
-            });
+            takeItem(e);
           });
           li.appendChild(take);
         } else if (lk3 && held) {
@@ -2635,7 +2623,7 @@ async function openGift(word: string, box: string): Promise<{ spell?: string; li
   }
 }
 /** What a hidden word may teach — junk words never enter the vocabulary. */
-const GRANTABLE = ['/world', '/branch', '/key', '/hide', '/name', '/me'];
+const GRANTABLE = ['/world', '/branch', '/key', '/hide', '/name', '/me', '/mount', '/disc', '/scene'];
 
 // ------------- THE NEWBORN (owner, 2026-09-01). You cannot name yourself:
 // the app names you at birth. And you are born to almost nothing — one
@@ -2666,6 +2654,8 @@ function setAwake(n: number): void {
     /* fine */
   }
   paintAwake();
+  // The room may have been waiting to speak until there was a console.
+  if (session) watchScene();
 }
 paintAwake();
 document.addEventListener(
@@ -2684,7 +2674,27 @@ document.addEventListener(
   },
   { passive: true },
 );
-const firedTriggers = new Set<string>();
+/** Triggers this device already fired, by entry id — remembered across
+ *  loads (ADVENTURE §9: private state lives beside the spells), so a
+ *  whisper answers once and phase B's `when: fired` has ground to stand on. */
+const FIRED_KEY = 'syrup.fired.v1';
+const firedTriggers = new Set<string>(
+  ((): string[] => {
+    try {
+      return JSON.parse(localStorage.getItem(FIRED_KEY) ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  })(),
+);
+function markFired(id: string): void {
+  firedTriggers.add(id);
+  try {
+    localStorage.setItem(FIRED_KEY, JSON.stringify([...firedTriggers].slice(-400)));
+  } catch {
+    /* fine */
+  }
+}
 
 // Words of power: the room's spool can be read by anyone in it, so a
 // trigger is stored as a HASH — speaking the word is the only way in.
@@ -2705,10 +2715,11 @@ async function speakTrigger(said: string): Promise<void> {
   if (!sess) return;
   const mhex = await sha256Hex(`match:${norm}`);
   for (const e of sess.spool.entries) {
-    if (e.kind !== 'trigger') continue;
+    // A crossed-out trigger is retired (CHARTER §61's open edge, closed).
+    if (e.kind !== 'trigger' || Session.goneOf(e)) continue;
     const d = e.data as { match?: string; box?: string } | undefined;
     if (d?.match !== mhex || !d.box || firedTriggers.has(e.id)) continue;
-    firedTriggers.add(e.id);
+    markFired(e.id);
     const gift = await openGift(norm, d.box);
     if (!gift) continue;
     if (gift.spell && GRANTABLE.includes(gift.spell)) {
@@ -2738,6 +2749,190 @@ async function speakTrigger(said: string): Promise<void> {
       tickerHelp(`🕯 a whisper: ${gift.note}`, '#cdbcd9');
     }
   }
+}
+
+// ------------- THE PLAYABLE FLOOR (ADVENTURE §5, phase A). A room that
+// holds a scene narrates itself; its choices are chips that SAY words; four
+// bare verbs live only where a scene does. Text is the floor, never the
+// ceiling: a client without chips can always just type.
+
+/** Narration: the first sentence rides the notice tape (the starter tier,
+ *  cramped on purpose — ADVENTURE §8), the whole body waits in the log. */
+function narrate(text: string, color = '#cdbcd9'): void {
+  const firstLine = text.split('\n')[0] ?? text;
+  const first = /^(.*?[.!?…])(\s|$)/.exec(firstLine)?.[1] ?? firstLine;
+  noticeTape.say(first.trim(), color);
+  noticeLog.unshift({ at: Date.now(), text });
+  if (noticeLog.length > 60) noticeLog.length = 60;
+  paintNoticeLog();
+}
+/** A line for the log only — the tape keeps whatever it was saying. */
+function narrateAside(text: string): void {
+  noticeLog.unshift({ at: Date.now(), text });
+  if (noticeLog.length > 60) noticeLog.length = 60;
+  paintNoticeLog();
+}
+
+const choiceRow = el('choices');
+/** The scene's choices, as chips: tapping one SAYS its words through the
+ *  console's own mouth — no second event system (ADVENTURE §3). */
+function paintChoices(): void {
+  const sc = session?.scene() ?? null;
+  const choices = ((sc?.data as { choices?: Choice[] } | undefined)?.choices ?? []).filter((c) => typeof c.say === 'string' && c.say.trim());
+  choiceRow.textContent = '';
+  choiceRow.hidden = choices.length === 0;
+  for (const c of choices.slice(0, 8)) {
+    const b = document.createElement('button');
+    b.textContent = c.label?.trim() || c.say;
+    b.setAttribute('data-say', c.say);
+    b.addEventListener('click', () => {
+      pendingShare = null;
+      pendingBranch = null;
+      sayInput.value = c.say;
+      sayIt();
+      paintHints();
+    });
+    choiceRow.appendChild(b);
+  }
+}
+
+/** The ways on, each wearing its grade honestly: a locked door in prose is
+ *  a hook, not a bug report (ADVENTURE §5). */
+function waysOn(): string {
+  const sess = session;
+  if (!sess) return '';
+  const doors = sess.doors().map((d) => {
+    const lk = parseSpoolLink(d.link);
+    const open = lk ? linkHasKey(ringFlip(lk).link) : false;
+    return `${d.name || (lk?.code ?? 'somewhere')}${open ? '' : ' 🔒'}`;
+  });
+  return doors.length > 0 ? `ways on: ${doors.join(' · ')}` : 'no way on but the way you came';
+}
+function lyingHere(): string | null {
+  const sess = session;
+  if (!sess) return null;
+  const things = sess.items().map((e) => {
+    const lk = parseSpoolLink((e.data as { link?: string } | undefined)?.link ?? '');
+    const held = lk ? spoolRows.some((r) => r.code === lk.code && r.link && linkHasKey(r.link)) : false;
+    return `🗝 ${e.body || 'something'}${held ? ' (on your ring)' : ''}`;
+  });
+  return things.length > 0 ? `lying here: ${things.join(' · ')}` : null;
+}
+
+/** Speak the room: the scene, then the ways on, then what lies about. */
+function narrateScene(): boolean {
+  const sc = session?.scene() ?? null;
+  if (!sc) return false;
+  narrate(sc.body);
+  narrateAside(waysOn());
+  const lying = lyingHere();
+  if (lying) narrateAside(lying);
+  paintChoices();
+  return true;
+}
+
+/** The room speaks first (ADVENTURE §11): on arrival — and again whenever
+ *  its scene changes under you, so an author editing live is heard live.
+ *  Nothing before the terminal exists: at awake 0 the words wait. */
+let narratedScene: string | null = null;
+function watchScene(): void {
+  const sess = session;
+  if (!sess) return;
+  const sc = sess.scene();
+  const id = sc?.id ?? null;
+  if (id === narratedScene) return;
+  if (sc && awakeLevel === 0) return;
+  narratedScene = id;
+  if (sc) narrateScene();
+  else paintChoices();
+}
+
+/** The parser that is barely a parser: reading is silent, speaking is
+ *  loud. Returns how the words were handled, or null for plain speech. */
+function playVerb(text: string): 'silent' | 'loud' | null {
+  const sess = session;
+  if (!sess || !sess.scene()) return null;
+  const m = /^(look|l|inventory|i|go|take)\b:?\s*(.*)$/i.exec(text.trim());
+  if (!m) return null;
+  const verb = (m[1] ?? '').toLowerCase();
+  const rest = (m[2] ?? '').trim();
+  if (verb === 'look' || verb === 'l') {
+    if (rest) return null;
+    narrateScene();
+    return 'silent';
+  }
+  if (verb === 'inventory' || verb === 'i') {
+    if (rest) return null;
+    const words = spells();
+    const keys = spoolRows.filter((r) => r.link && linkHasKey(r.link) && r.code !== sess.spool.code).map((r) => r.label ?? r.code);
+    narrate(`you carry ${words.length > 0 ? words.join(' ') : 'no words yet'} · on your ring: ${keys.length > 0 ? keys.join(', ') : 'nothing'}`);
+    return 'silent';
+  }
+  if (verb === 'go') {
+    if (!rest) return null;
+    const want = rest.toLowerCase();
+    const door = sess.doors().find((d) => d.name.toLowerCase() === want) ?? sess.doors().find((d) => d.name.toLowerCase().startsWith(want));
+    sess.note(text);
+    const lk = door ? parseSpoolLink(door.link) : null;
+    if (lk) {
+      const held = ringFlip(lk);
+      if (!linkHasKey(held.link)) narrate(`${door?.name ?? lk.code} is locked. you hold no key — keys come from people`);
+      else handleCommand(`/go ${held.link}`);
+    } else {
+      handleCommand(`/go ${rest}`);
+    }
+    return 'loud';
+  }
+  if (verb === 'take') {
+    if (!rest) return null;
+    const want = rest.toLowerCase();
+    const items = sess.items();
+    const it = items.find((e) => e.body.toLowerCase() === want) ?? items.find((e) => e.body.toLowerCase().includes(want)) ?? (want === 'key' || want === 'the key' ? items[0] : undefined);
+    if (!it) return null;
+    sess.note(text);
+    takeItem(it);
+    return 'loud';
+  }
+  return null;
+}
+
+/** Take a thing lying in the room — the word form and the chip share this.
+ *  Taking does not consume (CHARTER §59): every solver gets the key. */
+function takeItem(e: Entry): void {
+  const di = e.data as { link?: string } | undefined;
+  const lk = di?.link ? parseSpoolLink(di.link) : null;
+  if (!lk) {
+    tickerHelp(`${e.body || 'that'} will not be picked up`);
+    return;
+  }
+  rememberLink(lk.code, lk.link);
+  void openSatchel(true).then((st) => {
+    if (st && !st.entries.some((x) => x.kind === 'item' && (x.data as { link?: string } | undefined)?.link === lk.link)) {
+      st.wind({ kind: 'item', body: e.body || `a key to ${lk.code}`, data: { item: 'key', link: lk.link } });
+    }
+  });
+  tickerHelp(`🗝 ${e.body || 'the key'} is on your ring now`, '#7ee787');
+  void renderLinksDesk();
+  // The ring refresh is what flips every sealed door to this room —
+  // repaint the feed once it lands.
+  void refreshLinkSpindle().then(() => {
+    renderFeed();
+  });
+}
+
+/** `/scene` grammar: prose, with any [ bracketed ] phrases lifted out as
+ *  choices — the chips say exactly what the brackets held. */
+function parseSceneText(arg: string): { body: string; choices: Choice[] } {
+  const choices: Choice[] = [];
+  const body = arg
+    .replace(/\[([^\]]+)\]/g, (_m, inner: string) => {
+      const say = inner.replace(/\s+/g, ' ').trim();
+      if (say) choices.push({ say });
+      return ' ';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { body, choices: choices.slice(0, 8) };
 }
 
 /** A spool link, found in pasted or typed text. */
@@ -3048,14 +3243,41 @@ function handleCommand(raw: string): void {
     renderFeed();
     return;
   }
+  if (c === 'scene' && hasSpell('/scene')) {
+    const sess = session;
+    if (!sess) return;
+    if (!arg) {
+      if (!narrateScene()) tickerHelp('this room has no scene — /scene <prose> [ a choice ] [ another ] gives it one');
+      return;
+    }
+    const { body, choices } = parseSceneText(arg.slice(0, 1200));
+    if (!body) {
+      tickerHelp('a scene needs words — /scene <prose> [ a choice ]');
+      return;
+    }
+    sess.windScene(body, choices);
+    // The wind's own change event narrates it; this covers a quiet relay.
+    watchScene();
+    return;
+  }
   if (c === 'hide' && hasSpell('/hide')) {
     const sess = session;
     if (!sess) return;
     const [word = '', ...restParts] = arg.split(/\s+/);
     const rest = restParts.join(' ').trim();
+    const live = sess.spool.entries.filter((e) => e.kind === 'trigger' && !Session.goneOf(e));
+    if (word === 'forget' && rest) {
+      // Crossing out a trigger retires it — the entry idiom, applied to secrets.
+      void (async () => {
+        const match = await sha256Hex(`match:${rest.toLowerCase()}`);
+        const hits = live.filter((e) => (e.data as { match?: string } | undefined)?.match === match);
+        for (const e of hits) sess.windGone(e);
+        tickerHelp(hits.length > 0 ? `🕯 "${rest.toLowerCase()}" is forgotten here — ${String(hits.length)} secret${hits.length === 1 ? '' : 's'} crossed out` : `nothing here answers to "${rest.toLowerCase()}"`);
+      })();
+      return;
+    }
     if (!word || !rest) {
-      const n = sess.spool.entries.filter((e) => e.kind === 'trigger').length;
-      tickerHelp(`hide a secret here: /hide <word> <a /spell, a spool, or a whisper> — this room hides ${String(n)}`);
+      tickerHelp(`hide a secret here: /hide <word> <a /spell, a spool, or a whisper> — this room hides ${String(live.length)}; /hide forget <word> crosses one out`);
       return;
     }
     const w = word.toLowerCase();
@@ -3215,6 +3437,17 @@ function sayIt(): void {
     pendingShare = { text, link: lk.link, code: lk.code };
     paintShareChoice();
     tickerHelp(`how much of ${lk.code} goes along? the key opens it; the door only shows it`, '#cdbcd9');
+    return;
+  }
+  // The four verbs, alive only where a scene is: reading is silent,
+  // speaking is loud (already posted by the verb). Everything else is speech.
+  const played = playVerb(text);
+  if (played) {
+    sayInput.value = '';
+    if (played === 'loud') {
+      void speakTrigger(text);
+      renderFeed();
+    }
     return;
   }
   void speakTrigger(text);
@@ -3511,7 +3744,9 @@ Session.start()
       incoming.sync(s);
       rebuildStape();
       noteLinkMeta();
+      watchScene();
     });
+    watchScene();
     receiveMarks();
     rebuildStape();
     // Presence: say who this device is, and hear who else is here.
@@ -4917,6 +5152,7 @@ declare global {
       stape: () => SessionTape;
       spindles: { xf: Spindle; links: Spindle; panels: Spindle };
       settingsHelp: () => string;
+      noticeLog: () => string[];
       busText: () => string;
       tapestry: () => { view: string; beads: number; spurs: number };
       tapestryHits: () => { x: number; y: number; code: string; sealed: boolean }[];
@@ -4969,6 +5205,7 @@ window.__syrup = {
   stape: () => stape,
   spindles: { xf: spXf, links: spLinks, panels: spPanels },
   settingsHelp: () => noticeTape.text,
+  noticeLog: () => noticeLog.map((n) => n.text),
   busText: () => busTape.text,
   tapestry: () => ({ view: worldViewName, beads: lastTapestry?.beads.length ?? 0, spurs: lastTapestry?.spurs.length ?? 0 }),
   tapestryHits: () => activeView().walkPoints(),

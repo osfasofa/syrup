@@ -17,8 +17,8 @@ from a scratch dir if that bothers you.
 
 | state | suites |
 |---|---|
-| **green** (seeded for the newborn boot) | tapestry, worldsecret, tunnels, feedticker(-live), settingspage(-live/-stage), consoleglobal(-live), basicmode(-live/-stage), looppages(-live), basiccenter(-live), bus, newborn |
-| **STALE** — still type a name into `#say` (the retired name gate); re-seed with the awake+name initScript before trusting a run | adventure, hidden, branch, mount, sandbox, solar, moons, hearsplice |
+| **green** (seeded for the newborn boot) | tapestry, worldsecret, tunnels, feedticker(-live), settingspage(-live/-stage), consoleglobal(-live), basicmode(-live/-stage), looppages(-live), basiccenter(-live), bus, newborn, adventure (the playable floor: scene, chips, verbs, trigger retirement, fired memory) |
+| **STALE** — still type a name into `#say` (the retired name gate); re-seed with the awake+name initScript before trusting a run | hidden, branch, mount, sandbox, solar, moons, hearsplice |
 | retired (tested the dead gate; not rescued) | namegate, presence |
 
 Live-suite debris: suites that join rooms leave tiny orphan spools on the

@@ -628,6 +628,24 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     with it; full mode ignores the ladder. Deeper rungs (earning the room itself, invitations)
     are the next ladder, recorded in VISION. The what-is-your-name gate (42) is retired.
 
+67. **The playable floor** (ADVENTURE §5, phase A; 2026-09-03). A room may hold a
+    `scene` — its prose plus optional `data.choices` — never in the feed, never on the bus:
+    the latest one not crossed out is the room's scene, and the room SPEAKS FIRST (on
+    arrival, on `look`, and again when its scene changes under you): the first sentence
+    splices onto the notice tape, the whole body waits in the noticelog, then the ways on,
+    each door wearing its grade honestly (🔒 for a door you cannot open), then what lies
+    about. Choices are chips that SAY their words through the console's own mouth — no
+    second event system; a tapped chip is as loud as speech. Four bare verbs live only
+    where a scene does, split by one rule — reading is silent, speaking is loud: `look`/`l`
+    and `inventory`/`i` post nothing; `go <petname>` and `take <thing>` post the words,
+    then act (a locked door talks back; taking does not consume). Everything unmatched is
+    speech, where the triggers already listen. Authoring is earned: `/scene <prose>
+    [ a choice ] [ another ]` is a GRANTABLE spell — so are /mount and /disc now, and
+    nothing stays cheat-only. Housekeeping from the same round: a crossed-out trigger is
+    retired (`/hide forget <word>`; closes 61's edge), and fired triggers are remembered
+    per device (`syrup.fired.v1`) so a whisper answers once. Text is the floor, never the
+    ceiling — a client without chips can always just type.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.
