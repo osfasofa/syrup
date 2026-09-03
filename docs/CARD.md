@@ -91,6 +91,13 @@ The colophon is **on by default and the maker can strike it** (`[ no colophon ]`
 seal time — it's their card). Default-on because the loop is the point; strikable
 because a card with a magician's "no, I won't say how" is also a legitimate art form.
 
+**Blessed, and the origin on the record (owner, 2026-09-03).** The colophon has a name
+older than the printing jargon: **Nana.** The owner's grandmother printed cards — and
+then taught the owner to make them too. That is the whole mechanism, one generation
+up: culture travels by someone who loves you showing you how. Every card's last chip
+is her move, generalized. The words above are blessed as drafted; the sentence was
+hers before it was ours.
+
 ## 3. Receiving — the mailbox moment
 
 The opener clicks a link. What happens next is phase A plus things already live:
@@ -126,8 +133,8 @@ ignore-and-preserve contract working, and honestly not a bad card either.
 
 ## 6. Open questions
 
-1. **The colophon's exact words** — drafted above; the owner's redline applies (it is
-   the most-read sentence the product will ever ship — every card carries it).
+1. ~~The colophon's exact words~~ — blessed 2026-09-03, origin recorded in §2. Nana's
+   move; changed only by a new blessing.
 2. **Card dress in the lists** — does a card wear ✉ in the stash/links desk, or stay
    indistinguishable from any room? Lean: the label is enough; dress is the client's
    taste later. Decider: seeing one in the list.
