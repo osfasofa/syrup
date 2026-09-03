@@ -420,6 +420,29 @@ link. Its parts, priced honestly:
   would wind. Sugar over the model, zero new model; the card opens fine in any client
   that can open a room. Ask #12, once its ceremony is designed.
 
+**The mailbox loop** (owner, 2026-09-03 — "you find a house with a mailbox, you open
+the mailbox, and it's a card… then it lets you make whatever you want to send to
+somebody else"; also, for the record: "spools are cools"). The genre's most famous
+opening move — a small mailbox with something inside — becomes the card's whole
+distribution system: **every card arrives as a mailbox moment, and the card's last
+gift is `/card` itself.** Receiving one teaches you to make one; making spreads
+exactly and only by being given. A chain letter that respects you — hand-to-hand
+propagation with zero growth machinery, which is the one kind the ethos allows.
+(The homage stays structural: no game's trademark ever ships in a string.) Corollaries:
+
+- **Cards are rooms, so presence works**: opened while the sender stands inside, a
+  card is an adventure you go through *with* them; opened alone at 3 a.m., a keepsake.
+  Both already work; neither needs code.
+- **Medium-agnostic by construction**: authors get the scene, musicians get the
+  plates, everyone gets the memes — the same three payloads, no hierarchy.
+- **Theme-agnostic too, completely generic on purpose** (owner: "a card about
+  cowboys… one about Italian food or Italian music, or one about all three"). The
+  platform imposes no genre, no template, no occasion — a card is a blank room and
+  whatever it's about is entirely the maker's. The verb is the product: *you spool
+  something for somebody.*
+- **The register is visits, not residency**: people go there, do things with people,
+  and leave. Shows, not feeds — the touring-band model as room design.
+
 The card is also a serious contender for the first cartridge abroad (§13 D): it is the
 mixtape story generalized, and the cheapest thing on the list that a stranger would
 *feel*.
@@ -466,11 +489,11 @@ ships first, and whether a SYRUP-born game joins the loom's portfolio under its 
    colors on its own door. Owner's call; the vessel constitution binds either way.
 6. **The `/scene` word** — or something more in-flavor for the spell's name. Cheap to
    decide at build time; the entry kind stays `scene` regardless.
-7. **Where is card-making earned?** The card's whole point is ease — making things for
-   each other — which argues for `/card` arriving *early* (a low rung of the house, or
-   even base once the ceremony exists), while full builderhood (`/scene`, `/branch`
-   raw) stays a summit prize. Lean: early. Owner's call, with the campaign's pacing in
-   hand.
+7. ~~Where is card-making earned?~~ — answered by the mailbox loop (owner,
+   2026-09-03): **`/card` rides inside every card** — receiving one teaches making
+   one. The campaign seeds the chain: the first card lies in the antechamber's
+   mailbox (CAMPAIGN §3, P9). Full builderhood (`/scene`, `/branch` raw) stays the
+   summit's.
 
 ## 15. Asks (for src/)
 

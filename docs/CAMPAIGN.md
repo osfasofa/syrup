@@ -37,7 +37,7 @@ Two front doors, both honored:
 | act | room | player learns (by doing) | granted there | word |
 |---|---|---|---|---|
 | 0 | (birth — no room) | touch, the mic question, first words | the terminal, the world | — (shipped awake ladder) |
-| I | the antechamber | `look`, chips, `go`, a locked door, `take`, the ring | key: the vault | W1 `opensesame` |
+| I | the antechamber | `look`, chips, `go`, a locked door, `take`, the ring | key: the vault · **/card** (the mailbox, P9) | W1 `opensesame` |
 | II | the vault | secret words are real; spells exist | **/world** | W2 `skylight` |
 | III | the attic | reading the world screen; the ring | **/key** | W3 `skeleton` |
 | IV | the cellar | hiding words; leaving secrets | **/hide** | W4 `speakeasy` |
@@ -93,6 +93,15 @@ line + the noticelog's full read.
 - **P3 — the shelf whisper** (chip: `look at the shelves`):
   `hand-labelled, every one. somebody loved these enough to name them. one shelf sits
   empty, dusted, waiting on yours.`
+- **P9 — the mailbox** (round two, 2026-09-03; chip: `open the mailbox`):
+  `a small mailbox by the door, flag up. inside, a card — handmade, signed by nobody.
+  it says: this is how you make one. take it.`
+  — and the grant: `you learn /card — spool something for somebody.`
+  The genre's most famous opening move, seeding the mailbox loop (ADVENTURE §12):
+  every card carries /card, so making spreads only by receiving; the campaign's
+  mailbox is where the chain starts. Mechanism: the chip speaks its phrase; a trigger
+  on that exact phrase gifts /card + the whisper — overt by chip on purpose (pacing,
+  not secrecy). Depends on the /card ceremony existing (ADVENTURE ask #12).
 - **P4 — the vault**:
   `the vault. cold, close, dark — money never lived here; memories did. above you,
   painted shut, a window in the roof. say what it is and mean it.`
@@ -144,8 +153,11 @@ Back-to-front, honoring the landmines (HANDOFF §5):
    attic dropped by W2's gift? — no: keys lie in rooms per the chain (the attic key
    lies in the vault, taken by hand). Keep key-taking manual: `take` is a verb we're
    teaching.
-4. **The antechamber last** (it exists — grow, never regenerate): scene P2/P3 + the two
-   chips; `opensesame` stands as W1.
+4. **The antechamber last** (it exists — grow, never regenerate): scene P2/P3 + the
+   chips (now three: shelves, vault, mailbox); `opensesame` stands as W1; the mailbox
+   trigger (P9) gifts /card — only wired once the /card ceremony ships (ask #12; the
+   mailbox can wait furnished-but-unarmed until then, the chip whispering "the flag is
+   down" or simply absent).
 5. **Retire xyzzy** — only now, with the house live (the §1 sequencing landmine).
 6. **Walk the whole campaign as a newborn** in a fresh private window before telling a
    soul. The walk is the test; `adventure.mjs` (src lane) covers mechanics, not poetry.
