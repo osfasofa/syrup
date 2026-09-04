@@ -1,5 +1,18 @@
 # HANDOFF — session context that lives nowhere else
 
+## 0. RESUME HERE (shelved 2026-09-04, owner moved on to other work)
+
+The playable layer is built through phase A and rehearsed; the owner has NOT yet played it by hand. Pick up in this order:
+
+1. **Owner plays the rehearsal house** on staging (§7, the sepia-dune-923 link) in a fresh private window — tap, type anything, then follow CAMPAIGN §2's words room by room. Or skip the ladder entirely: `?mode=full` on any link opens the instrument.
+2. **Grow the real antechamber** — owner-run only (the auto-mode classifier blocks Claude from writing into the live demo room with its key):
+   `node scripts/furnish-house.mjs 'https://prometheizz-tapestry.vercel.app/' '<antechamber link from §7>'` then `node tests/browser/house.mjs '<same link>'`. Refuses to run twice.
+3. **Ask #10, retire xyzzy** — only after step 2 (CAMPAIGN §1 landmine). Delete the built-in `TRIGGERS` entry, rewrite `worldsecret.mjs` to earn /world from a room trigger (hidden.mjs shows the shape), CHARTER §56 stands as history.
+4. **Ask #12, the /card ceremony** (`docs/CARD.md`, blessed) — the biggest open build; arms the antechamber's mailbox (CAMPAIGN P9). **Ask #11, images via the blob pipeline** — staging-only to test (dev has no `/api/blob`). Either order; #12's picture step waits on #11.
+5. Prod is still the 2026-09-01 build; promotion of the game work is the owner's word, as always.
+
+Everything below is the long-form context; §1 is the thread list, §4 the map of main.ts, §5 the landmines, §7 the secrets and links.
+
 ## 1. OPEN THREADS
 
 - ~~Prod promotion~~ — done 2026-09-01: owner walked the newborn flow and blessed it (§6). No longer a thread.
