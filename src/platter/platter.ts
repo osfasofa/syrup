@@ -157,8 +157,10 @@ export class Platter {
   stylus: 'ride' | 'arm' = 'ride';
   /** Which way the groove winds from the outside in. A real record's winds
    *  counter-clockwise (the platter turns clockwise under a fixed stylus),
-   *  which is −1 here; +1 is the mirror the phosphor view grew up with. */
-  hand: 1 | -1 = 1;
+   *  which is −1 here and the default since 2026-09-05 (owner: "default
+   *  view should be groove as cut"); +1 is the mirror the phosphor view
+   *  grew up with, kept as a switch. */
+  hand: 1 | -1 = -1;
   private lastPointerAngle = 0;
   private lastMoveMs = 0;
   private lastFrameMs = 0;

@@ -691,6 +691,15 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     is the CONSOLE card; the chat is the terminal. The old `hear` switch and the sources row are
     the starter tier, kept in the patch's defaults bit for bit.
 
+72. **One instrument, twice; the groove as cut** (owner, 2026-09-05: "deck a and deck b should be
+    the same instrument, just two instances… each one has an on and an off, so motor toggle,
+    reverse toggle. default view should be groove as cut"). A deck is one class and one face:
+    deck B's markup is deck A's, stamped (`scripts/stamp-deck-b.mjs`; `tests/node/decks.test.mjs`
+    fails the build if they drift) — the page keeps two sections because §2 counts two platters.
+    Each deck's transport is the motor (on and off), reverse, the end-of-record mode and the
+    strip view; the rest is the tune. The groove winds as a record is cut by default now; §24's
+    mirror stays as the switch, kept per browser for whoever chose it.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.

@@ -153,6 +153,9 @@ Line numbers drifted all session — search the FUNCTION NAMES, trust the order 
    leaves (a save with console cards migrates). Card grids (`.metronome/.listener/.microphone/
    .cassette`) pin their one track to `minmax(0,1fr)` so a wrapping row cannot widen the card
    — the desk's middle column is narrower with the dock beside it.
+17g. **Decks are one instrument, twice (2026-09-05)**: edit deck A's section in index.html, then
+   `node scripts/stamp-deck-b.mjs` — `tests/node/decks.test.mjs` fails if B drifts. The groove's
+   default hand is `-1` (as cut); `syrup.groove-hand = 'mirror'` keeps the mirror.
 18. **Stage system**: `CARD_IDS`, `cards` map, MODE block (`const basic` is defined LATE — see §5 TDZ note), `narrow`, **`paintStage`** (paged roster excludes links/tape-* on narrow; world page inserted when basic+hasSpell; seats + renderWorld; hiddenlist; removeFromTree), arrange/drag, stage horizontal swipe (excludes inputs/canvas/.zroom).
 19. **Frame loops**: the main rAF and the probe's `__syrup.frame(now)` — both drive ui frames, cassette, stape, all ticklers, spindles ×3, noticeTape, busTape, and `if (basic && hasSpell('/world')) activeView().frame(...)`.
 20. **Probe `window.__syrup`** (bottom): ctx, decks(), fader, cassette, listener, session(), stape(), stage{paged,page,go}, spindles, settingsHelp, busText, tapestry()/tapestryHits()/tapestryFocus()/tapestryFrame()/tapestryDisc(), pipeline, incoming, crate, booted.

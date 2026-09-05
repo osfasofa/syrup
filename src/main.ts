@@ -772,8 +772,9 @@ class DeckUI {
     paintStylus();
 
     // The groove's hand: as a record is cut (counter-clockwise from the
-    // outside in, so a fixed arm sees the platter turn clockwise), or the
-    // mirror the phosphor view began with.
+    // outside in, so a fixed arm sees the platter turn clockwise) — the
+    // default since 2026-09-05 — or the mirror the phosphor view began
+    // with, kept as a switch.
     const handBtn = q<HTMLButtonElement>('.hand');
     const paintHand = (): void => {
       const cut = this.platter.hand === -1;
@@ -784,7 +785,7 @@ class DeckUI {
         : 'the groove winds in clockwise, a mirror of a real record — tap for as cut';
     };
     try {
-      if (localStorage.getItem(HAND_KEY) === 'cut') this.platter.hand = -1;
+      if (localStorage.getItem(HAND_KEY) === 'mirror') this.platter.hand = 1;
     } catch {
       /* fine */
     }
