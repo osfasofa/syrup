@@ -173,7 +173,9 @@ own — **Q8**.)
 
 Built 2026-09-05 (UX-007, second half): the console is a named rack frame in the layout tree
 holding the mic card, the cassette, the listener and the crate; racks nest and survive every
-move; the board's mic row points at the mic card.
+move; the board's mic row points at the mic card. The cassette card is titled CASSETTE again
+(the console is the rack); the board still rides the cassette card and wants to move up into
+the frame — a follow-up.
 
 ## 8. Phases and tickets (build order)
 

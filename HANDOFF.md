@@ -137,7 +137,7 @@ Line numbers drifted all session — search the FUNCTION NAMES, trust the order 
    rack drawn by `render` as `<section class="rack" data-rack>` with a header; `remove` keeps a rack
    down to one card (only an empty rack collapses); `insert/swap/move` rebuild splits with `{...n}`
    so the field survives (main.ts's `removeFromTree` too). `DEFAULT_LAYOUT`'s middle column starts
-   with the console rack [microphone, cassette, listener, crate]. The mic is a card of its own
+   with the console rack [microphone, cassette, listener, crate]. The cassette card is CASSETTE again (the console is the rack frame; the board still rides the cassette card — moving it into the frame is open). The mic is a card of its own
    (`#microphone`, `#mic` and `#source-note` moved into it; its meter is in `boardLevels`). Leaves
    order (phones, presets) is now deck-a, microphone, cassette, listener, crate, metronome, session,
    xfade, deck-b. `racks(tree)` lists the frames.
