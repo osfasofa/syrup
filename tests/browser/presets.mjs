@@ -31,7 +31,7 @@ const drag = async (p, fromSel, toSel, fx = 0.15) => {
 };
 const A = await mk(base, 'screw');
 const before = await order(A);
-await drag(A, '#deck-b > header', '#cassette');
+await drag(A, '#deck-b > header', '#metronome');
 const mine = await order(A);
 await say(A, '/rack keep my desk');
 ok('A keeps the rack in the satchel', await until(A, async () => (await presets(A)).satchel.includes('my desk')), JSON.stringify(await presets(A)));

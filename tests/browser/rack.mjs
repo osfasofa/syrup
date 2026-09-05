@@ -45,19 +45,19 @@ const drag = async (fromSel, toSel, fx, fy) => {
   await p.waitForTimeout(200);
 };
 
-await drag('#deck-b > header', '#cassette', 0.15, 0.5);
+await drag('#deck-b > header', '#metronome', 0.15, 0.5);
 const l1 = await leaves();
-ok('deck B dragged to the cassette\'s left lands there', l1 && l1.order.indexOf('deck-b') === l1.order.indexOf('cassette') - 1 && l1.order[0] === 'deck-a', JSON.stringify(l1));
+ok('deck B dragged to the metronome\'s left lands there', l1 && l1.order.indexOf('deck-b') === l1.order.indexOf('metronome') - 1 && l1.order[0] === 'deck-a', JSON.stringify(l1));
 
 await p.click('#deck-a > header .cardctl .lock');
 await p.waitForTimeout(150);
 const l2 = await leaves();
 const locked = await p.evaluate(() => document.getElementById('deck-a').classList.contains('locked') && document.querySelector('#deck-a > header .cardctl .lock').textContent === '🔒');
 ok('deck A locks', locked && l2.locked.includes('deck-a'), JSON.stringify(l2.locked));
-await drag('#deck-a > header', '#crate', 0.85, 0.5);
+await drag('#deck-a > header', '#xfade', 0.85, 0.5);
 const l3 = await leaves();
 ok('a locked card does not lift', JSON.stringify(l3.order) === JSON.stringify(l2.order), JSON.stringify(l3.order));
-await drag('#crate > header', '#deck-a', 0.5, 0.5);
+await drag('#xfade > header', '#deck-a', 0.5, 0.5);
 const l4 = await leaves();
 ok('nothing lands ON a locked card (a swap would move it)', JSON.stringify(l4.order) === JSON.stringify(l2.order), JSON.stringify(l4.order));
 

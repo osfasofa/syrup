@@ -177,6 +177,12 @@ move; the board's mic row points at the mic card. The cassette card is titled CA
 (the console is the rack); the board still rides the cassette card and wants to move up into
 the frame — a follow-up.
 
+Built 2026-09-05 (the dock): the console left the desk's tree and became its own layer — a
+column on a wide screen, a sheet above the tickers on a phone, folding to a strip; its cards
+are welded (they fold, they never leave, never hide); the board sits under the CONSOLE word.
+Owner's word: "our console always needs to be available… certain things should not be able to
+be moved out of the console… another z-index layer."
+
 ## 8. Phases and tickets (build order)
 
 | ticket | what | depends on |

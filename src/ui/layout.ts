@@ -5,7 +5,8 @@
 // shows the zone it would land in (left, right, above, below, or on top to
 // swap) and dropping there splits the target's leaf; removing a card
 // collapses splits with one child. The tree is saved per browser and the
-// default is the desk layout: A | [console: mic / cassette / listener / crate] / metronome / session / crossfader | B.
+// default is the desk layout: A | metronome / session / crossfader | B. The console
+// (mic, cassette, listener, crate) is not on the desk: it is the dock, its own layer.
 //
 // Arranging is opt-in (the footer's switch): with it off nothing here reacts
 // to a hand, so a platter is always a platter.
@@ -30,18 +31,6 @@ export const DEFAULT_LAYOUT: LayoutNode = {
       kind: 'split',
       dir: 'col',
       children: [
-        // The console: the person's things, a rack inside the rack.
-        {
-          kind: 'split',
-          dir: 'col',
-          rack: { id: 'console', name: 'console' },
-          children: [
-            { kind: 'card', id: 'microphone' },
-            { kind: 'card', id: 'cassette' },
-            { kind: 'card', id: 'listener' },
-            { kind: 'card', id: 'crate' },
-          ],
-        },
         { kind: 'card', id: 'metronome' },
         { kind: 'card', id: 'session' },
         { kind: 'card', id: 'xfade' },
@@ -81,7 +70,9 @@ export function loadLayout(known: string[]): LayoutState {
     const st = JSON.parse(raw) as LayoutState;
     // A save from before locks existed has none.
     st.locked = Array.isArray(st.locked) ? st.locked : [];
-    return reconcile(st, known, { dropUnknown: false }) ?? fallback;
+    // A card that left the desk (the console's, to the dock) is dropped
+    // leaf by leaf; the rest of the save stands.
+    return reconcile(st, known, { dropUnknown: true }) ?? fallback;
   } catch {
     return fallback;
   }

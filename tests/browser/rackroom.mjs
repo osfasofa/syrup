@@ -51,9 +51,9 @@ const rackItem = async (p, card, label) => {
 const A = await mk(base, 'screw');
 await say(A, '/rack mint shared');
 ok('A mints the room shared', await until(A, async () => (await rack(A)).policy === 'shared'), JSON.stringify(await rack(A)));
-await drag(A, '#deck-b > header', '#cassette');
+await drag(A, '#deck-b > header', '#metronome');
 const a1 = await order(A);
-ok('A moved deck B beside the cassette', a1.indexOf('deck-b') === a1.indexOf('cassette') - 1 && a1[0] === 'deck-a', JSON.stringify(a1));
+ok('A moved deck B beside the metronome', a1.indexOf('deck-b') === a1.indexOf('metronome') - 1 && a1[0] === 'deck-a', JSON.stringify(a1));
 const link = await A.evaluate(() => window.__syrup.session().link);
 const B = await mk(link, 'pokey');
 ok('B lands on the room\'s rack', await until(B, async () => same(await order(B), a1)), JSON.stringify(await order(B)));
@@ -64,7 +64,7 @@ ok('A follows B\'s move', await until(A, async () => same(await order(A), b1)), 
 const bus = await A.evaluate(() => window.__syrup.busText());
 ok('A\'s bus names who moved it', bus.includes('pokey') && bus.includes('rack'), bus);
 await A.click('#layout-reset');
-const preset = ['deck-a', 'microphone', 'cassette', 'listener', 'crate', 'metronome', 'session', 'xfade', 'deck-b'];
+const preset = ['deck-a', 'metronome', 'session', 'xfade', 'deck-b'];
 ok('reset puts it back as minted, for both', (await until(A, async () => same(await order(A), preset))) && (await until(B, async () => same(await order(B), preset))), JSON.stringify(await order(B)));
 // a hand on a card is shown to the room
 await B.evaluate(() => window.scrollTo(0, 0));
@@ -80,7 +80,7 @@ ok('the rack line says shared, minted by screw', line.includes('shared') && line
 // ---- seed: branch a room with the seed policy, walk in fresh
 await A.evaluate(() => localStorage.setItem('syrup.spells.v1', JSON.stringify(['/branch'])));
 await A.reload(); await A.waitForFunction(() => !!window.__syrup?.session(), null, { timeout: 20000 }); await A.waitForTimeout(800);
-await drag(A, '#deck-b > header', '#cassette'); // the desk the child inherits
+await drag(A, '#deck-b > header', '#metronome'); // the desk the child inherits
 const seedPreset = await order(A);
 await say(A, '/branch the cellar');
 await A.evaluate(() => [...document.querySelectorAll('#sayhints button')][0].click());
@@ -98,13 +98,13 @@ const A2 = await mk(cellar, 'screw');
 await until(A2, async () => (await rack(A2)).policy === 'seed');
 await A2.waitForTimeout(1500);
 ok('A in the seed room keeps the preset — B\'s move is B\'s', same(await order(A2), seedPreset), JSON.stringify(await order(A2)));
-ok('A follows pokey by choice', (await rackItem(A2, 'cassette', 'follow pokey')) && (await until(A2, async () => same(await order(A2), b2))), JSON.stringify(await order(A2)));
+ok('A follows pokey by choice', (await rackItem(A2, 'metronome', 'follow pokey')) && (await until(A2, async () => same(await order(A2), b2))), JSON.stringify(await order(A2)));
 const seedLine = await A2.evaluate(() => window.__syrup.rack().line);
 ok('the rack line says following pokey', seedLine.includes('following pokey'), seedLine);
 
 // ---- offer: minted with a moved desk; a visitor keeps their own until they apply
 const A3 = await mk(base, 'screw');
-await drag(A3, '#deck-b > header', '#cassette');
+await drag(A3, '#deck-b > header', '#metronome');
 const offerPreset = await order(A3);
 await say(A3, '/rack mint offer');
 await until(A3, async () => (await rack(A3)).policy === 'offer');
@@ -112,7 +112,7 @@ const link3 = await A3.evaluate(() => window.__syrup.session().link);
 const B3 = await mk(link3, 'pokey');
 await until(B3, async () => (await rack(B3)).policy === 'offer');
 ok('an offer is not adopted: B keeps its own desk', same(await order(B3), preset), JSON.stringify(await order(B3)));
-ok('B applies the room\'s rack by hand', (await rackItem(B3, 'cassette', "apply the room's rack")) && same(await order(B3), offerPreset), JSON.stringify(await order(B3)));
+ok('B applies the room\'s rack by hand', (await rackItem(B3, 'metronome', "apply the room's rack")) && same(await order(B3), offerPreset), JSON.stringify(await order(B3)));
 await A.waitForTimeout(2000);
 await b.close();
 console.log(fail.length ? `\n${fail.length} FAILED` : '\nall green');

@@ -78,7 +78,7 @@ await p.click('#metronome .bpm-down');
 // Paged: its own page.
 await p.evaluate(() => window.__syrup.stage.paged(true));
 await p.waitForTimeout(300);
-await p.evaluate(() => window.__syrup.stage.go(2));
+await p.evaluate(() => window.__syrup.stage.go(1));
 await p.waitForTimeout(500);
 const r6 = await p.evaluate(() => document.getElementById('pagehead').querySelector('.ph-name').textContent);
 ok('a page of its own on a phone', r6 === 'metronome', r6);

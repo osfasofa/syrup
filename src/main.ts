@@ -4081,7 +4081,7 @@ Session.start()
         if (raw) {
           sessionStorage.removeItem(MINT_KEY);
           const m = JSON.parse(raw) as { rack?: unknown; preset?: unknown };
-          const preset = parseRack(m.preset, CARD_IDS);
+          const preset = parseRack(m.preset, DESK_IDS);
           if (isPolicy(m.rack) && preset) {
             s.windMint(m.rack, preset);
             tickerHelp(`a fresh room, minted — rack ${m.rack}: ${POLICY_HINT[m.rack]}`, '#cdbcd9');
@@ -4091,7 +4091,7 @@ Session.start()
         /* fine */
       }
     }
-    rackMem = loadRackMem(s.spool.code, CARD_IDS);
+    rackMem = loadRackMem(s.spool.code, DESK_IDS);
     s.onChange(() => {
       renderLink();
       watchBus();
@@ -4160,7 +4160,7 @@ const tabBtn = el<HTMLButtonElement>('tab');
 // The board (UX-007): each input's switches — record, hear, send — one
 // button a pin, in a grid with a meter per row; the welded pins (in 1 is
 // always heard, in 2 is never sent) are drawn solid, not as buttons.
-const pinBtns = Array.from(el('cassette').querySelectorAll<HTMLButtonElement>('.pt'));
+const pinBtns = Array.from(el('dock').querySelectorAll<HTMLButtonElement>('.pt'));
 const paintPins = (): void => {
   for (const b of pinBtns) b.classList.toggle('on', sources.pin(b.dataset['in'] as Input, b.dataset['to'] as Dest));
 };
@@ -4174,7 +4174,7 @@ for (const b of pinBtns) {
   });
 }
 paintPins();
-const boardLevels = [...Array.from(el('cassette').querySelectorAll<HTMLElement>('.lv[data-lv]')), ...Array.from(el('microphone').querySelectorAll<HTMLElement>('.lv[data-lv]'))];
+const boardLevels = Array.from(document.querySelectorAll<HTMLElement>('.lv[data-lv]'));
 const sourceNote = el('source-note');
 if (!Sources.tabPossible) {
   tabBtn.disabled = true;
@@ -4552,7 +4552,62 @@ const CARD_IDS = ['deck-a', 'microphone', 'cassette', 'metronome', 'crate', 'ses
 let arranging = false;
 const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
 const stage = el('stage');
-let layout: LayoutState = loadLayout(CARD_IDS);
+// The dock (SOFA.md D7): the console's cards are welded to their own layer —
+// they fold, they never leave, they are not on the desk's tree. The desk
+// arranges the rest.
+const DOCK_IDS = ['microphone', 'cassette', 'listener', 'crate'];
+const DESK_IDS = CARD_IDS.filter((id) => !DOCK_IDS.includes(id));
+const dockEl = el('dock');
+const dockCardsEl = dockEl.querySelector<HTMLElement>('.dockcards') ?? dockEl;
+const DOCK_KEY = 'syrup.dock.v1';
+const dockMin = new Set<string>();
+{
+  let saved: { folded?: unknown; min?: unknown } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(DOCK_KEY) ?? '{}') as { folded?: unknown; min?: unknown };
+  } catch {
+    /* fine */
+  }
+  if (Array.isArray(saved.min)) for (const m of saved.min) if (typeof m === 'string' && DOCK_IDS.includes(m)) dockMin.add(m);
+  document.body.classList.toggle('dock-folded', saved.folded === true);
+  for (const id of DOCK_IDS) {
+    const c = cards.get(id);
+    if (!c) continue;
+    c.classList.add('welded');
+    c.classList.toggle('min', dockMin.has(id));
+    dockCardsEl.appendChild(c);
+  }
+}
+function saveDock(): void {
+  try {
+    localStorage.setItem(DOCK_KEY, JSON.stringify({ folded: document.body.classList.contains('dock-folded'), min: [...dockMin] }));
+  } catch {
+    /* fine */
+  }
+}
+function foldDock(folded: boolean): void {
+  document.body.classList.toggle('dock-folded', folded);
+  saveDock();
+}
+function toggleDockMin(id: string): void {
+  if (dockMin.has(id)) dockMin.delete(id);
+  else dockMin.add(id);
+  cards.get(id)?.classList.toggle('min', dockMin.has(id));
+  saveDock();
+}
+el<HTMLButtonElement>('dock-fold').addEventListener('click', () => foldDock(true));
+dockEl.querySelector<HTMLButtonElement>('.ds-open')?.addEventListener('click', () => foldDock(false));
+dockEl.querySelector<HTMLButtonElement>('.ds-mic')?.addEventListener('click', () => el<HTMLButtonElement>('mic').click());
+dockEl.querySelector<HTMLButtonElement>('.ds-rec')?.addEventListener('click', () => el<HTMLButtonElement>('rec').click());
+dockEl.querySelector<HTMLButtonElement>('.ds-play')?.addEventListener('click', () => el('cassette').querySelector<HTMLButtonElement>('.play')?.click());
+dockEl.querySelector<HTMLButtonElement>('.ds-stop')?.addEventListener('click', () => el('cassette').querySelector<HTMLButtonElement>('.stop')?.click());
+/** The strip's lamps follow the real buttons. */
+function paintDockStrip(): void {
+  dockEl.querySelector('.ds-mic')?.classList.toggle('on', sources.micOn);
+  dockEl.querySelector('.ds-rec')?.classList.toggle('on', el('rec').classList.contains('on'));
+  dockEl.querySelector('.ds-play')?.classList.toggle('on', el('cassette').querySelector('.play')?.classList.contains('on') ?? false);
+}
+let layout: LayoutState = loadLayout(DESK_IDS);
 
 // ------------------------------------------------------------------ the rack in the room (UX-006)
 //
@@ -4577,12 +4632,12 @@ function roomRack(): RoomRack {
   const mint = s.mint();
   const md = mint ? (mint.data as { rack?: unknown; preset?: unknown }) : null;
   const policy = md && isPolicy(md.rack) ? md.rack : null;
-  const preset = md ? parseRack(md.preset, CARD_IDS) : null;
+  const preset = md ? parseRack(md.preset, DESK_IDS) : null;
   const r = s.rack();
-  const live = r ? parseRack((r.data as { rack?: unknown }).rack, CARD_IDS) : null;
+  const live = r ? parseRack((r.data as { rack?: unknown }).rack, DESK_IDS) : null;
   const shown: Record<string, RackPreset> = {};
   for (const pr of s.peers()) {
-    const v = pr.rack ? parseRack(pr.rack, CARD_IDS) : null;
+    const v = pr.rack ? parseRack(pr.rack, DESK_IDS) : null;
     if (v) shown[pr.device] = v;
   }
   return { policy, preset, live, shown };
@@ -4729,12 +4784,12 @@ function resetDesk(): void {
     return;
   }
   if (roomPolicy === 'seed' && s) {
-    layout = room.preset ? applyRack(room.preset, layout) : { ...defaultLayout(CARD_IDS), locked: layout.locked };
+    layout = room.preset ? applyRack(room.preset, layout) : { ...defaultLayout(DESK_IDS), locked: layout.locked };
     commitLayout();
     return;
   }
   resetLayout();
-  layout = loadLayout(CARD_IDS);
+  layout = loadLayout(DESK_IDS);
   personal = layout;
   paintStage();
   paintRackLine();
@@ -4764,7 +4819,7 @@ function rackMenuItems(): MenuItem[] {
   const roomRackValue = room.live ?? room.preset;
   const mintItems = (): MenuItem[] =>
     POLICIES.map((pol) => ({ kind: 'action', label: `mint this room — ${pol}`, hint: `${POLICY_HINT[pol]}; this desk is its preset`, run: () => handleCommand(`/rack mint ${pol}`) }));
-  const applyPeers = (): MenuItem[] => peers.filter((pr) => pr.rack).map((pr) => ({ kind: 'action', label: `apply ${pr.who}'s rack`, run: () => takeRack(parseRack(pr.rack, CARD_IDS) ?? snapshot(layout)) }));
+  const applyPeers = (): MenuItem[] => peers.filter((pr) => pr.rack).map((pr) => ({ kind: 'action', label: `apply ${pr.who}'s rack`, run: () => takeRack(parseRack(pr.rack, DESK_IDS) ?? snapshot(layout)) }));
   switch (room.policy) {
     case null:
       items.push({ kind: 'action', label: "apply the room's rack", hint: 'someone left one here', disabled: () => !roomRackValue, run: () => roomRackValue && takeRack(roomRackValue) });
@@ -4817,7 +4872,7 @@ function rackMenuItems(): MenuItem[] {
 function presetOf(e: Entry): { name: string; rack: RackPreset; entry: Entry } | null {
   const d = e.data as { item?: unknown; rack?: unknown };
   if (d.item !== 'preset') return null;
-  const rack = parseRack(d.rack, CARD_IDS);
+  const rack = parseRack(d.rack, DESK_IDS);
   return rack ? { name: e.body || 'a rack', rack, entry: e } : null;
 }
 
@@ -4954,6 +5009,7 @@ function paintStage(): void {
   seatConsole(basic && narrow.matches);
   renderWorld();
   for (const [id, card] of cards) {
+    if (DOCK_IDS.includes(id)) continue;
     card.classList.toggle('min', layout.minimised.includes(id));
     card.classList.toggle('locked', layout.locked.includes(id));
     const lock = card.querySelector<HTMLButtonElement>(':scope > header .cardctl .lock');
@@ -5381,6 +5437,11 @@ function seatConsole(dock: boolean): void {
 }
 
 function goToCard(id: string): void {
+  if (DOCK_IDS.includes(id)) {
+    foldDock(false);
+    cards.get(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   if (narrow.matches) {
     // The links live on the footer page here, and the page list never
     // carries a links card — mirror paintStage's roster exactly.
@@ -5498,7 +5559,7 @@ const spPanels = new Spindle(el<HTMLCanvasElement>('panelspindle'));
 spPanels.list(() =>
   CARD_IDS.flatMap((id, i) => {
     const name = id === 'deck-a' ? 'A' : id === 'deck-b' ? 'B' : (CARD_NAMES[id] ?? id);
-    const active = !layout.hidden.includes(id);
+    const active = DOCK_IDS.includes(id) || !layout.hidden.includes(id);
     return [
       ...(i > 0 ? [{ text: '·', color: '#39323f' }] : []),
       {
@@ -5643,6 +5704,7 @@ for (const [id, card] of cards) {
     const prev = i > 0 ? order[i - 1] : undefined;
     const next = i >= 0 && i < order.length - 1 ? order[i + 1] : undefined;
     const locked = layout.locked.includes(id);
+    const welded = DOCK_IDS.includes(id);
     const shift = (target: string | undefined, zone: Zone): void => {
       if (!target || locked) return;
       layout.tree = move(layout.tree, id, target, zone);
@@ -5651,9 +5713,10 @@ for (const [id, card] of cards) {
     return [
       {
         kind: 'action',
-        label: locked ? 'locked in place' : 'lock in place',
-        hint: 'movement only — it still minimises and hides',
+        label: welded ? 'welded to the console' : locked ? 'locked in place' : 'lock in place',
+        hint: welded ? 'the console is yours and always here; its things never leave it' : 'movement only — it still minimises and hides',
         checked: () => layout.locked.includes(id),
+        disabled: () => welded,
         run: () => {
           layout.locked = layout.locked.includes(id) ? layout.locked.filter((l) => l !== id) : [...layout.locked, id];
           commitLayout();
@@ -5663,8 +5726,12 @@ for (const [id, card] of cards) {
         kind: 'action',
         label: 'minimised',
         hint: 'just the header',
-        checked: () => layout.minimised.includes(id),
+        checked: () => (welded ? dockMin.has(id) : layout.minimised.includes(id)),
         run: () => {
+          if (welded) {
+            toggleDockMin(id);
+            return;
+          }
           layout.minimised = layout.minimised.includes(id) ? layout.minimised.filter((m) => m !== id) : [...layout.minimised, id];
           commitLayout();
         },
@@ -5672,7 +5739,8 @@ for (const [id, card] of cards) {
       {
         kind: 'action',
         label: 'hide',
-        hint: 'the footer and the panels tape bring it back',
+        hint: welded ? 'the console never hides — fold it instead' : 'the footer and the panels tape bring it back',
+        disabled: () => welded,
         run: () => {
           if (!layout.hidden.includes(id)) layout.hidden = [...layout.hidden, id];
           commitLayout();
@@ -5716,6 +5784,7 @@ for (const [id, card] of cards) {
     });
     ctl.appendChild(b);
   };
+  const welded = DOCK_IDS.includes(id);
   mk('🔓', 'lock it in place', () => {
     layout.locked = layout.locked.includes(id) ? layout.locked.filter((l) => l !== id) : [...layout.locked, id];
     commitLayout();
@@ -5723,13 +5792,22 @@ for (const [id, card] of cards) {
   const lockBtn = ctl.lastElementChild;
   if (lockBtn) lockBtn.classList.add('lock');
   mk('▾', 'minimise to the header', () => {
+    if (welded) {
+      toggleDockMin(id);
+      return;
+    }
     layout.minimised = layout.minimised.includes(id) ? layout.minimised.filter((m) => m !== id) : [...layout.minimised, id];
     commitLayout();
   });
+  const minBtn = ctl.lastElementChild;
+  if (minBtn) minBtn.classList.add('min');
   mk('×', 'hide (the footer brings it back)', () => {
+    if (welded) return;
     if (!layout.hidden.includes(id)) layout.hidden = [...layout.hidden, id];
     commitLayout();
   });
+  const hideBtn = ctl.lastElementChild;
+  if (hideBtn) hideBtn.classList.add('hide');
   header.appendChild(ctl);
 }
 
@@ -5763,7 +5841,7 @@ let over: { id: string; zone: Zone } | null = null;
 function cardAt(x: number, y: number): HTMLElement | null {
   for (const e of document.elementsFromPoint(x, y)) {
     const c = (e as HTMLElement).closest?.('.card') as HTMLElement | null;
-    if (c && cards.has(c.id) && c.id !== lifting?.id) return c;
+    if (c && cards.has(c.id) && !DOCK_IDS.includes(c.id) && c.id !== lifting?.id) return c;
   }
   return null;
 }
@@ -5772,7 +5850,7 @@ for (const [id, card] of cards) {
   const header = card.querySelector<HTMLElement>(':scope > header');
   if (!header) continue;
   header.addEventListener('pointerdown', (e) => {
-    if (!arranging || layout.locked.includes(id) || (e.target as HTMLElement).closest('button')) return;
+    if (!arranging || DOCK_IDS.includes(id) || layout.locked.includes(id) || (e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     lifting = { id, pointerId: e.pointerId };
     session?.setLifting(id);
@@ -5889,6 +5967,7 @@ function paintBoard(): void {
     if (bar) bar.style.width = `${String(Math.min(100, Math.round(p * 100)))}%`;
     m.classList.toggle('hot', p > 0.98);
   }
+  paintDockStrip();
 }
 
 // ------------------------------------------------------------------ frame loop

@@ -23,7 +23,7 @@ const labels = () => p.evaluate(() => [...document.querySelectorAll('.menu-pop >
 const closed = () => p.evaluate(() => !document.querySelector('.menu-pop'));
 
 // A header's right-click: the module menu at the pointer.
-await p.click('#cassette > header', { button: 'right', position: { x: 60, y: 10 } });
+await p.click('#metronome > header', { button: 'right', position: { x: 60, y: 10 } });
 await p.waitForSelector('.menu-pop[data-menu="context"]');
 const h = await labels();
 ok('right-click on a header: the module menu', h[0] === 'lock in place' && h.includes('reset the desk'), JSON.stringify(h));

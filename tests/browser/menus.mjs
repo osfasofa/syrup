@@ -18,7 +18,8 @@ await p.evaluate(() => window.__syrup.booted);
 await p.waitForTimeout(400);
 
 const bars = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#stage .card')].map((c) => [c.id, [...c.querySelectorAll(':scope > header .menubar .mb')].map((m) => m.textContent)])));
-ok('every card on the desk wears the bar', Object.values(bars).every((m) => m[0] === 'module') && bars['deck-a']?.[1] === 'settings' && bars['cassette']?.[1] === 'settings' && bars['xfade']?.length === 1, JSON.stringify(bars));
+const dockBars = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#dock .card')].map((c) => [c.id, [...c.querySelectorAll(':scope > header .menubar .mb')].map((m) => m.textContent)])));
+ok('every card on the desk wears the bar, and the console\'s too', Object.values(bars).every((m) => m[0] === 'module') && bars['deck-a']?.[1] === 'settings' && bars['xfade']?.length === 1 && dockBars['cassette']?.[1] === 'settings' && dockBars['microphone']?.[0] === 'module', JSON.stringify({ bars, dockBars }));
 
 // settings → look → arm
 await p.click('#deck-a > header .menubar .mb[data-menu="settings"]');

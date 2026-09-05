@@ -366,11 +366,11 @@
       .sources button.on { color: var(--purple); }
       .sources.board { display: grid; gap: 0.35rem; justify-items: center; }
       .sources.board .label { width: 100%; }
-      .sources .grid { display: grid; grid-template-columns: auto repeat(3, 3.4rem) minmax(5rem, 8rem); gap: 0.25rem 0.4rem; align-items: center; max-width: 100%; }
+      .sources .grid { display: grid; grid-template-columns: minmax(0, auto) repeat(3, 2.9rem) minmax(2.5rem, 1fr); gap: 0.25rem 0.3rem; align-items: center; width: 100%; max-width: 100%; }
       .sources .bh { color: var(--dim); font-size: 0.62rem; letter-spacing: 0.08em; text-align: center; }
-      .sources .bn { display: flex; gap: 0.3rem; align-items: center; justify-content: flex-end; color: var(--dim); font-size: 0.72rem; white-space: nowrap; }
-      .sources .bn button { font-size: 0.72rem; min-height: 30px; padding: 0.2rem 0.5rem; }
-      .sources .pt { font-size: 0.66rem; min-height: 30px; padding: 0.2rem 0.3rem; color: var(--dim); width: 100%; }
+      .sources .bn { display: flex; gap: 0.3rem; align-items: center; justify-content: flex-end; color: var(--dim); font-size: 0.7rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      .sources .bn button { font-size: 0.68rem; min-height: 28px; padding: 0.2rem 0.4rem; }
+      .sources .pt { font-size: 0.64rem; min-height: 28px; padding: 0.2rem 0.2rem; color: var(--dim); width: 100%; min-width: 0; }
       .sources .pt.on { color: var(--purple); border-color: var(--purple); }
       .sources .weld { text-align: center; color: #4a3d55; font-size: 0.8rem; }
       .sources .weld.on { color: #7a5aa0; }
@@ -605,6 +605,9 @@
       .listener .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
       /* The metronome: the page's beat as lamps, a bar of light, and a tick. */
       .metronome { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.5rem; }
+      /* A card that is a grid must not let a wrapping row size its one track: pin the track, let rows wrap. */
+      .metronome, .listener, .microphone, .cassette { grid-template-columns: minmax(0, 1fr); }
+      .metronome > *, .listener > *, .microphone > *, .cassette > * { min-width: 0; }
       .metronome header { align-items: center; }
       .metronome h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
       .metronome .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
@@ -619,6 +622,38 @@
       .microphone .mic-state { color: var(--dim); font-size: 0.72rem; }
       .microphone .microw .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .microphone #mic.on { color: var(--purple); border-color: var(--purple); }
+      /* The dock: the console as its own layer (SOFA.md D7). A column on a
+         wide screen, a sheet above the tickers on a phone; folds to a strip. */
+      :root { --dock-w: 21.5rem; }
+      body.dock-folded { --dock-w: 4.4rem; }
+      body:not(.paged):not(.basic) main { padding-right: calc(var(--dock-w) + 1.5rem); }
+      #dock { position: fixed; top: 0; right: 0; bottom: calc(var(--ticklerbar-h, 2.8rem) + 0.4rem); width: var(--dock-w); z-index: 8; background: #1f1727; border-left: 1px solid #3b2d47; box-shadow: -10px 0 32px rgba(0, 0, 0, 0.45); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-content: start; gap: 0.55rem; padding: 0.6rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; box-sizing: border-box; }
+      #dock > * { min-width: 0; }
+      #dock .card { min-width: 0; max-width: 100%; }
+      #dock .card > * { min-width: 0; max-width: 100%; }
+      #dock .dockhead { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+      #dock .dockhead h2 { white-space: nowrap; }
+      #dock .dockhead h2 { margin: 0; font-size: 0.78rem; letter-spacing: 0.24em; color: var(--purple); font-weight: 700; }
+      #dock .dock-note { color: var(--dim); font-size: 0.66rem; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #dock .dock-fold, #dock .ds-open { font-size: 0.7rem; min-height: 28px; padding: 0.2rem 0.5rem; color: var(--dim); }
+      #dock .dockboard { background: var(--panel); border: 1px solid #3b2d47; border-radius: 12px; padding: 0.5rem 0.6rem; }
+      #dock .dockstrip { display: none; }
+      #dock .dockcards { display: grid; gap: 0.5rem; align-content: start; }
+      #dock .dockcards > .card { border-color: #3b2d47; }
+      body.dock-folded #dock { padding: 0.5rem 0.35rem; grid-template-rows: auto; }
+      body.dock-folded #dock .dockhead, body.dock-folded #dock .dockboard, body.dock-folded #dock .dockcards { display: none; }
+      body.dock-folded #dock .dockstrip { display: grid; gap: 0.4rem; }
+      #dock .dockstrip button { min-height: 34px; padding: 0.2rem; font-size: 0.7rem; color: var(--dim); }
+      #dock .dockstrip button.on { color: var(--purple); border-color: var(--purple); }
+      #dock .dockstrip .ds-rec.on { color: #fff; background: var(--rec); }
+      #dock .dockstrip .lv { height: 5px; }
+      .card.welded > header .grip { display: none !important; }
+      .card.welded > header .cardctl .lock, .card.welded > header .cardctl .hide { display: none; }
+      body.basic #dock { display: none; }
+      body.paged #dock { top: auto; left: 0; right: 0; width: auto; height: min(62dvh, 40rem); border-left: 0; border-top: 1px solid #3b2d47; border-radius: 14px 14px 0 0; box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.45); }
+      body.paged.dock-folded #dock { height: auto; padding: 0.35rem 0.6rem; }
+      body.paged.dock-folded #dock .dockstrip { grid-auto-flow: column; grid-template-columns: auto auto auto auto 1fr auto; align-items: center; }
+      body.paged:not(.basic) main { padding-bottom: 4.2rem; }
       /* A named rack inside the rack: a frame with its name over its guts. */
       .rack { border: 1px dashed var(--edge); border-radius: 14px; padding: 0.45rem; display: grid; gap: 0.45rem; min-width: 0; }
       .rack > header { display: flex; align-items: center; padding: 0 0.3rem; }
@@ -1153,35 +1188,7 @@
           <button data-rate="0.92">−8%</button>
           <button data-rate="1" class="on">1×</button>
         </div>
-        <div class="row sources board" data-role="board">
-          <span class="label">the board — what records, what you hear, what you send · the send is always on · switches, never faders</span>
-          <div class="grid" role="grid">
-            <span class="bh"></span><span class="bh">rec</span><span class="bh">hear</span><span class="bh">send</span><span class="bh">level</span>
-            <span class="bn" title="the mic card — on this console by default">mic</span>
-            <button class="pt" data-in="mic" data-to="record" title="the mic onto the cassette">rec</button>
-            <button class="pt" data-in="mic" data-to="hear" title="hear the mic through the speakers — it feeds back over an open room">hear</button>
-            <button class="pt" data-in="mic" data-to="send" title="the mic on the send">send</button>
-            <div class="meter lv" data-lv="mic"><div></div></div>
-            <span class="bn" title="the crossfader's mix">in 1 · the floor</span>
-            <button class="pt" data-in="in1" data-to="record" title="the floor onto the cassette">rec</button>
-            <span class="weld on" title="always heard — the floor is what you are playing">●</span>
-            <button class="pt" data-in="in1" data-to="send" title="the floor on the send">send</button>
-            <div class="meter lv" data-lv="in1"><div></div></div>
-            <span class="bn" title="other people: a sofa-mate, a station on the air — or tab audio when alone">in 2 <button id="tab" data-role="tab" title="tab audio, desktop Chrome only">tab audio</button></span>
-            <button class="pt" data-in="in2" data-to="record" title="in 2 onto the cassette">rec</button>
-            <button class="pt" data-in="in2" data-to="hear" title="hear in 2 through the speakers">hear</button>
-            <span class="weld off" title="never sent — no echo across a sofa">—</span>
-            <div class="meter lv" data-lv="in2"><div></div></div>
-            <span class="bn" title="the tape playing back">cassette</span>
-            <span class="weld off" title="the cassette is the tape itself">—</span>
-            <span class="weld on" title="always heard">●</span>
-            <span class="weld on" title="always on the send">●</span>
-            <div class="meter lv" data-lv="cassette"><div></div></div>
-            <span class="bn" title="what you hand out">send</span>
-            <span class="weld off"></span><span class="weld off"></span><span class="weld off"></span>
-            <div class="meter lv sendmeter" id="sendlevel" data-lv="send"><div></div></div>
-          </div>
-        </div>
+        
         <div class="takes picker">
           <span class="label">takes on this side — cut one to make a plate</span>
           <button class="prev" aria-label="previous">◀</button>
@@ -1226,6 +1233,57 @@
         <canvas id="finetickler" aria-label="the fine print, rolling by"></canvas>
       </footer>
     </main>
+    <!-- The dock (SOFA.md D7, UX-007): the console — the person's things, carried,
+         always at hand. Its own layer over the desk: a column on a wide screen, a
+         sheet above the tickers on a phone; folds to a strip. Its cards are welded:
+         they fold, they never leave. -->
+    <aside id="dock" class="dock" aria-label="the console — your things, always at hand">
+      <header class="dockhead">
+        <h2>CONSOLE</h2>
+        <span class="note dock-note">yours · carried · always here</span>
+        <button class="dock-fold" id="dock-fold" title="fold the console to a strip">fold</button>
+      </header>
+      <div class="dockstrip">
+        <button class="ds-mic" title="the mic">mic</button>
+        <button class="ds-rec" title="record on the cassette">●</button>
+        <button class="ds-play" title="play the cassette">play</button>
+        <button class="ds-stop" title="stop the cassette">stop</button>
+        <div class="meter lv" data-lv="send" title="the send"><div></div></div>
+        <button class="ds-open" title="open the console">≡</button>
+      </div>
+      <div class="dockboard">
+        <div class="row sources board" data-role="board">
+          <span class="label">the board — what records, what you hear, what you send · the send is always on · switches, never faders</span>
+          <div class="grid" role="grid">
+            <span class="bh"></span><span class="bh">rec</span><span class="bh">hear</span><span class="bh">send</span><span class="bh">level</span>
+            <span class="bn" title="the mic card — on this console by default">mic</span>
+            <button class="pt" data-in="mic" data-to="record" title="the mic onto the cassette">rec</button>
+            <button class="pt" data-in="mic" data-to="hear" title="hear the mic through the speakers — it feeds back over an open room">hear</button>
+            <button class="pt" data-in="mic" data-to="send" title="the mic on the send">send</button>
+            <div class="meter lv" data-lv="mic"><div></div></div>
+            <span class="bn" title="the crossfader's mix">in 1 · the floor</span>
+            <button class="pt" data-in="in1" data-to="record" title="the floor onto the cassette">rec</button>
+            <span class="weld on" title="always heard — the floor is what you are playing">●</span>
+            <button class="pt" data-in="in1" data-to="send" title="the floor on the send">send</button>
+            <div class="meter lv" data-lv="in1"><div></div></div>
+            <span class="bn" title="other people: a sofa-mate, a station on the air — or tab audio when alone">in 2 <button id="tab" data-role="tab" title="tab audio, desktop Chrome only">tab audio</button></span>
+            <button class="pt" data-in="in2" data-to="record" title="in 2 onto the cassette">rec</button>
+            <button class="pt" data-in="in2" data-to="hear" title="hear in 2 through the speakers">hear</button>
+            <span class="weld off" title="never sent — no echo across a sofa">—</span>
+            <div class="meter lv" data-lv="in2"><div></div></div>
+            <span class="bn" title="the tape playing back">cassette</span>
+            <span class="weld off" title="the cassette is the tape itself">—</span>
+            <span class="weld on" title="always heard">●</span>
+            <span class="weld on" title="always on the send">●</span>
+            <div class="meter lv" data-lv="cassette"><div></div></div>
+            <span class="bn" title="what you hand out">send</span>
+            <span class="weld off"></span><span class="weld off"></span><span class="weld off"></span>
+            <div class="meter lv sendmeter" id="sendlevel" data-lv="send"><div></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="dockcards"></div>
+    </aside>
     <div id="ticklerbar">
       <div id="spindles">
         <canvas id="xfspindle" aria-label="the crossfader on a tape — drag it under the playhead; double-tap to centre"></canvas>

@@ -50,6 +50,12 @@ for being superseded; it gets tiered.*
 
 ## Frames (things that hold things)
 
+- **the dock** (`#dock`, D7): the console as its own layer — always at hand, over the desk, a
+  column on a wide screen and a sheet above the tickers on a phone; the CONSOLE word, the
+  board, then the welded cards (mic, cassette, listener, crate). Folds to a strip: mic, ●,
+  play, stop, the send's level. The starter tier beneath it is the console rack frame on the
+  desk (kept below).
+
 - **the rack frame** (`.rack[data-rack]`, `render` in `src/ui/layout.ts`, D7): a named rack
   inside the rack — a dashed frame with its name over its guts. The console is the first:
   mic, cassette, listener, crate. Racks nest; the desk is the root.

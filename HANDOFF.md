@@ -141,6 +141,18 @@ Line numbers drifted all session — search the FUNCTION NAMES, trust the order 
    (`#microphone`, `#mic` and `#source-note` moved into it; its meter is in `boardLevels`). Leaves
    order (phones, presets) is now deck-a, microphone, cassette, listener, crate, metronome, session,
    xfade, deck-b. `racks(tree)` lists the frames.
+17f. **The dock (2026-09-05, after "bless the things")**: the console is its own LAYER — `<aside
+   id="dock">` fixed right of the desk (a sheet above the tickers on a phone; hidden in basic),
+   z-index 8, folds to a strip (`body.dock-folded`, `syrup.dock.v1` {folded, min}). `DOCK_IDS`
+   (microphone, cassette, listener, crate) are WELDED: seated into `.dockcards` at boot, never
+   in the desk's tree (`DESK_IDS` = the rest; every `loadLayout/parseRack/loadRackMem/defaultLayout`
+   call takes DESK_IDS), never lifted, never dropped onto, never hidden; minimise is the dock's
+   own (`dockMin`). The board lives in `.dockboard` under the CONSOLE word (`pinBtns` query the
+   dock; `boardLevels` query the document). `goToCard` on a dock id unfolds and scrolls. The
+   strip's lamps mirror the real buttons (`paintDockStrip`). `loadLayout` now drops unknown
+   leaves (a save with console cards migrates). Card grids (`.metronome/.listener/.microphone/
+   .cassette`) pin their one track to `minmax(0,1fr)` so a wrapping row cannot widen the card
+   — the desk's middle column is narrower with the dock beside it.
 18. **Stage system**: `CARD_IDS`, `cards` map, MODE block (`const basic` is defined LATE — see §5 TDZ note), `narrow`, **`paintStage`** (paged roster excludes links/tape-* on narrow; world page inserted when basic+hasSpell; seats + renderWorld; hiddenlist; removeFromTree), arrange/drag, stage horizontal swipe (excludes inputs/canvas/.zroom).
 19. **Frame loops**: the main rAF and the probe's `__syrup.frame(now)` — both drive ui frames, cassette, stape, all ticklers, spindles ×3, noticeTape, busTape, and `if (basic && hasSpell('/world')) activeView().frame(...)`.
 20. **Probe `window.__syrup`** (bottom): ctx, decks(), fader, cassette, listener, session(), stape(), stage{paged,page,go}, spindles, settingsHelp, busText, tapestry()/tapestryHits()/tapestryFocus()/tapestryFrame()/tapestryDisc(), pipeline, incoming, crate, booted.
@@ -163,7 +175,7 @@ Other files worth knowing cold: `src/world/disc.ts` (DISC_FORMATS 45/33, smoothe
 - **iOS**: inputs must be ≥16px or Safari zooms (media block + maximum-scale=1); stage has `clip-path: inset(0 1px)` and rows carry 3px insets — bordered elements without the inset get shaved.
 - **snapStrip must stay whole-pixel** (+ its resize listener); %-transforms bleed neighboring pages.
 - **#say has maxlength=500** — it was 120 and silently truncated pasted keyed links, corrupting `k`.
-- **localStorage inventory**: syrup.rack.v1.<code> (per-room rack memory: visited/follow/local desk), sessionStorage syrup.mint.v1 (a pending mint across the new-link reload), syrup.arm.<deck> (pivot {a,d}), syrup.camera.<deck>, syrup.metronome.v1 (tone on, accent, level), syrup.mode.v1, syrup.awake.v1, syrup.name, syrup.spells.v1, syrup.fired.v1 (fired trigger entry ids, capped 400), syrup.satchel.v1, syrup.worldview.v1, syrup.disc.v1, syrup.constellation.v1, syrup.layout.v1, syrup.linkmeta.*, spools:stash (SDK registry).
+- **localStorage inventory**: syrup.dock.v1 (the console folded, its cards minimised), syrup.rack.v1.<code> (per-room rack memory: visited/follow/local desk), sessionStorage syrup.mint.v1 (a pending mint across the new-link reload), syrup.arm.<deck> (pivot {a,d}), syrup.camera.<deck>, syrup.metronome.v1 (tone on, accent, level), syrup.mode.v1, syrup.awake.v1, syrup.name, syrup.spells.v1, syrup.fired.v1 (fired trigger entry ids, capped 400), syrup.satchel.v1, syrup.worldview.v1, syrup.disc.v1, syrup.constellation.v1, syrup.layout.v1, syrup.linkmeta.*, spools:stash (SDK registry).
 - **`#sayhints` vs `#choices`**: `paintHints` hides/clears `#sayhints` on every input — scene chips live in their own `#choices` row for that reason. Don't merge them.
 - **The mint is first-by-order and never crossed out**; `rack` entries are crossed out like scenes. `Session.feed()` still allow-lists take|note|spool|item, so both stay invisible; the peek filter in `mountSpool` is `take` only. Never persist or wind inside `paintStage` — `commitLayout()` is the one door.
 - **A scene is one entry that never renders**: `renderFeed`, `renderWorld`, the tapestry model and `watchBus` all filter by kind allowlists, so `scene` (and `trigger`) stay invisible for free — any new consumer of `spool.entries` must filter too.

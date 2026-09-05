@@ -15,7 +15,7 @@ const first = await p.evaluate(() => ({ code: window.__syrup.session().spool.cod
 ok('a bare boot is unminted: your own desk', !first.r.minted && first.r.policy === null && first.r.source === 'personal', JSON.stringify(first.r));
 // move the desk, then mint a fresh room from it
 const rect = async (sel) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, sel);
-const a = await rect('#deck-b > header'); const t = await rect('#cassette');
+const a = await rect('#deck-b > header'); const t = await rect('#metronome');
 await p.mouse.move(a.x + 30, a.y + a.h / 2); await p.mouse.down();
 for (let i = 1; i <= 10; i++) { await p.mouse.move(a.x + 30 + ((t.x + t.w * 0.15 - a.x - 30) * i) / 10, a.y + a.h / 2 + ((t.y + t.h / 2 - a.y - a.h / 2) * i) / 10); await p.waitForTimeout(20); }
 await p.mouse.up(); await p.waitForTimeout(200);
