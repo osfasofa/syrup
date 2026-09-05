@@ -19,7 +19,7 @@ const { DEFAULT_LAYOUT, leaves, move, remove, zoneAt } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`
 );
 
-const ALL = ['deck-a', 'cassette', 'crate', 'session', 'listener', 'xfade', 'deck-b'];
+const ALL = ['deck-a', 'cassette', 'metronome', 'crate', 'session', 'listener', 'xfade', 'deck-b'];
 
 test('the default has every card once', () => {
   assert.deepEqual([...leaves(DEFAULT_LAYOUT)].sort(), [...ALL].sort());
@@ -41,7 +41,7 @@ test('dropping B left of A puts them side by side in the same row', () => {
 
 test('removing the last card of a split collapses it', () => {
   let t = DEFAULT_LAYOUT;
-  for (const id of ['crate', 'session', 'listener', 'xfade']) t = remove(t, id);
+  for (const id of ['metronome', 'crate', 'session', 'listener', 'xfade']) t = remove(t, id);
   // the middle column is now a single card, not a one-child split
   const middle = t.children[1];
   assert.equal(middle.kind, 'card');

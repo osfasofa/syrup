@@ -5,7 +5,7 @@
 // shows the zone it would land in (left, right, above, below, or on top to
 // swap) and dropping there splits the target's leaf; removing a card
 // collapses splits with one child. The tree is saved per browser and the
-// default is the desk layout: A | cassette / crate / listener / crossfader | B.
+// default is the desk layout: A | cassette / metronome / crate / listener / crossfader | B.
 //
 // Arranging is opt-in (the footer's switch): with it off nothing here reacts
 // to a hand, so a platter is always a platter.
@@ -24,6 +24,7 @@ export const DEFAULT_LAYOUT: LayoutNode = {
       dir: 'col',
       children: [
         { kind: 'card', id: 'cassette' },
+        { kind: 'card', id: 'metronome' },
         { kind: 'card', id: 'crate' },
         { kind: 'card', id: 'session' },
         { kind: 'card', id: 'listener' },
@@ -40,31 +41,63 @@ export interface LayoutState {
   tree: LayoutNode;
   minimised: string[];
   hidden: string[];
+  /** Cards a hand cannot lift (UX-002): movement only — they still minimise and hide. */
+  locked: string[];
 }
 
-export function loadLayout(known: string[]): LayoutState {
-  // A known card the tree does not carry starts hidden (new cards arrive
-  // quietly; the panel spindle lights the way to them).
-  const fallback: LayoutState = {
+/** The desk as it starts: a known card the default tree does not carry
+ *  starts hidden (new cards arrive quietly; the panel spindle lights the
+ *  way to them). */
+export function defaultLayout(known: string[]): LayoutState {
+  return {
     tree: clone(DEFAULT_LAYOUT),
     minimised: [],
     hidden: known.filter((k) => !leaves(DEFAULT_LAYOUT).includes(k)),
+    locked: [],
   };
+}
+
+export function loadLayout(known: string[]): LayoutState {
+  const fallback = defaultLayout(known);
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fallback;
     const st = JSON.parse(raw) as LayoutState;
-    const ids = leaves(st.tree);
-    // Every known card must appear exactly once; one the save has never
-    // met joins the hidden list rather than voiding the whole layout.
-    const seen = new Set(ids);
-    if (ids.length !== seen.size) return fallback;
-    for (const id of known) if (!seen.has(id) && !st.hidden.includes(id)) st.hidden = [...st.hidden, id];
-    for (const id of ids) if (!known.includes(id)) return fallback;
-    return st;
+    // A save from before locks existed has none.
+    st.locked = Array.isArray(st.locked) ? st.locked : [];
+    return reconcile(st, known, { dropUnknown: false }) ?? fallback;
   } catch {
     return fallback;
   }
+}
+
+/**
+ * Hold a layout to this build's cards. Every known card must appear exactly
+ * once: one the layout has never met joins the hidden list rather than
+ * voiding the layout; a card this build does not have is dropped leaf by
+ * leaf when `dropUnknown` (a rack from another build), else the whole thing
+ * is refused (a save of our own that no longer makes sense). Null = refused.
+ */
+export function reconcile(st: LayoutState, known: string[], opts: { dropUnknown: boolean }): LayoutState | null {
+  let tree = st.tree;
+  const ids = leaves(tree);
+  if (ids.length !== new Set(ids).size) return null;
+  for (const id of ids) {
+    if (known.includes(id)) continue;
+    if (!opts.dropUnknown) return null;
+    const t = remove(tree, id);
+    if (!t) return null;
+    tree = t;
+  }
+  const seen = new Set(leaves(tree));
+  const hidden = st.hidden.filter((h) => known.includes(h));
+  for (const id of known) if (!seen.has(id) && !hidden.includes(id)) hidden.push(id);
+  return {
+    tree,
+    hidden,
+    minimised: st.minimised.filter((m) => known.includes(m)),
+    locked: st.locked.filter((l) => known.includes(l)),
+  };
 }
 
 export function saveLayout(st: LayoutState): void {

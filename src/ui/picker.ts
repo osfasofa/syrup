@@ -11,6 +11,8 @@ export interface PickerItem<T> {
   verbs: { label: string; enabled?: boolean; run: (btn: HTMLButtonElement) => void }[];
 }
 
+import { onContext, type MenuItem } from './menu';
+
 export class Picker<T> {
   private items: PickerItem<T>[] = [];
   private index = 0;
@@ -39,6 +41,26 @@ export class Picker<T> {
     this.nextBtn = q<HTMLButtonElement>('.next');
     this.prevBtn.addEventListener('click', () => this.step(-1));
     this.nextBtn.addEventListener('click', () => this.step(1));
+    // Right-click / long-press anywhere on the picker: the chosen item's
+    // verbs, and a step either way (UX-004).
+    onContext(root, () => this.contextItems());
+  }
+
+  /** The chosen item's verbs as menu items, then previous / next. */
+  contextItems(): MenuItem[] {
+    const it = this.items[this.index];
+    const out: MenuItem[] = [];
+    if (it) {
+      for (const v of it.verbs) {
+        out.push({ kind: 'action', label: v.label, disabled: () => v.enabled === false, run: () => v.run(document.createElement('button')) });
+      }
+    }
+    if (this.items.length > 1) {
+      if (out.length > 0) out.push({ kind: 'sep' });
+      out.push({ kind: 'action', label: 'previous', run: () => this.step(-1) });
+      out.push({ kind: 'action', label: 'next', run: () => this.step(1) });
+    }
+    return out;
   }
 
   set(items: PickerItem<T>[]): void {
