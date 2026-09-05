@@ -685,7 +685,7 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     in 1 (the floor — the crossfader's mix; default, re-patchable someday), in 2 (other people:
     a sofa-mate, a station, tab audio when alone), two outputs (the ears) and a SEND (what you
     hand out) that is always on and goes nowhere until patched. The patch is switches, never
-    faders (§3): each input has `record`, `hear` and `send` pins, except two welded ones — in 1
+    faders (§3): the console's BOARD — a grid of inputs by rec / hear / send with a meter a row, never a fader (owner asked "do we need a mixer?" the same day; answered: a board now, trims when the sofa lands, as a narrow amendment) — gives each input `record`, `hear` and `send` pins, except two welded ones — in 1
     is always heard (the floor is what you are playing) and in 2 is never sent (no echo across
     a sofa). The send carries the mic, in 1 and the cassette's own playback. The cassette card
     is the CONSOLE card; the chat is the terminal. The old `hear` switch and the sources row are

@@ -33,6 +33,7 @@ export class Sources {
   readonly inputs: Record<Input, GainNode>;
   private readonly pins: Record<Input, Partial<Record<Dest, GainNode>>>;
   private readonly sendMeter: AnalyserNode;
+  private readonly inMeters: Record<Input, AnalyserNode>;
   private readonly meterBuf: Float32Array<ArrayBuffer>;
   private state: PatchState = DEFAULT_PATCH;
   private mic: CaptureState | null = null;
@@ -49,6 +50,13 @@ export class Sources {
     this.meterBuf = new Float32Array(new ArrayBuffer(this.sendMeter.fftSize * 4));
     this.send.connect(this.sendMeter);
     this.inputs = { mic: ctx.createGain(), in1: ctx.createGain(), in2: ctx.createGain() };
+    const meter = (n: GainNode): AnalyserNode => {
+      const a = ctx.createAnalyser();
+      a.fftSize = 1024;
+      n.connect(a);
+      return a;
+    };
+    this.inMeters = { mic: meter(this.inputs.mic), in1: meter(this.inputs.in1), in2: meter(this.inputs.in2) };
     this.pins = { mic: {}, in1: {}, in2: {} };
     const to: Record<Dest, GainNode> = { record: this.bus, hear: this.monitor, send: this.send };
     for (const i of INPUTS) {
@@ -96,7 +104,16 @@ export class Sources {
 
   /** The send's level right now, 0…1 (peak of the last block). */
   sendPeak(): number {
-    this.sendMeter.getFloatTimeDomainData(this.meterBuf);
+    return this.peakOf(this.sendMeter);
+  }
+
+  /** An input's level right now, before its pins. */
+  peak(input: Input): number {
+    return this.peakOf(this.inMeters[input]);
+  }
+
+  private peakOf(a: AnalyserNode): number {
+    a.getFloatTimeDomainData(this.meterBuf);
     let peak = 0;
     for (let i = 0; i < this.meterBuf.length; i++) {
       const v = Math.abs(this.meterBuf[i] ?? 0);

@@ -364,13 +364,18 @@
       .sources .note { width: 100%; text-align: center; color: var(--warn); font-size: 0.7rem; min-height: 1em; }
       .sources button { font-size: 0.8rem; color: var(--dim); }
       .sources button.on { color: var(--purple); }
-      .sources.pins { display: grid; gap: 0.3rem; justify-items: center; }
-      .sources.pins .label { width: 100%; }
-      .sources .pin { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; justify-content: center; }
-      .sources .pname { color: var(--dim); font-size: 0.72rem; min-width: 6.5rem; text-align: right; }
-      .sources .pt { font-size: 0.7rem; min-height: 30px; padding: 0.2rem 0.5rem; color: var(--dim); }
+      .sources.board { display: grid; gap: 0.35rem; justify-items: center; }
+      .sources.board .label { width: 100%; }
+      .sources .grid { display: grid; grid-template-columns: auto repeat(3, 3.4rem) minmax(5rem, 8rem); gap: 0.25rem 0.4rem; align-items: center; max-width: 100%; }
+      .sources .bh { color: var(--dim); font-size: 0.62rem; letter-spacing: 0.08em; text-align: center; }
+      .sources .bn { display: flex; gap: 0.3rem; align-items: center; justify-content: flex-end; color: var(--dim); font-size: 0.72rem; white-space: nowrap; }
+      .sources .bn button { font-size: 0.72rem; min-height: 30px; padding: 0.2rem 0.5rem; }
+      .sources .pt { font-size: 0.66rem; min-height: 30px; padding: 0.2rem 0.3rem; color: var(--dim); width: 100%; }
       .sources .pt.on { color: var(--purple); border-color: var(--purple); }
-      .sources .sendmeter { width: 10rem; }
+      .sources .weld { text-align: center; color: #4a3d55; font-size: 0.8rem; }
+      .sources .weld.on { color: #7a5aa0; }
+      .sources .lv { width: 100%; }
+      .sources .lv.hot > div { background: var(--rec); }
       .takes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
       .takes li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.5rem; align-items: center; background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.8rem; cursor: grab; }
       .takes li.dragging { opacity: 0.5; }
@@ -1126,28 +1131,33 @@
           <button data-rate="0.92">−8%</button>
           <button data-rate="1" class="on">1×</button>
         </div>
-        <div class="row sources pins" data-role="pins">
-          <span class="label">the pins — what records, what you hear, what you send · the send is always on</span>
-          <div class="pin">
-            <button id="mic" data-role="mic" title="open the microphone">mic</button>
+        <div class="row sources board" data-role="board">
+          <span class="label">the board — what records, what you hear, what you send · the send is always on · switches, never faders</span>
+          <div class="grid" role="grid">
+            <span class="bh"></span><span class="bh">rec</span><span class="bh">hear</span><span class="bh">send</span><span class="bh">level</span>
+            <span class="bn"><button id="mic" data-role="mic" title="open the microphone">mic</button></span>
             <button class="pt" data-in="mic" data-to="record" title="the mic onto the cassette">rec</button>
             <button class="pt" data-in="mic" data-to="hear" title="hear the mic through the speakers — it feeds back over an open room">hear</button>
             <button class="pt" data-in="mic" data-to="send" title="the mic on the send">send</button>
-          </div>
-          <div class="pin">
-            <span class="pname" title="the crossfader's mix — always heard; the floor is what you are playing">in 1 · the floor</span>
+            <div class="meter lv" data-lv="mic"><div></div></div>
+            <span class="bn" title="the crossfader's mix">in 1 · the floor</span>
             <button class="pt" data-in="in1" data-to="record" title="the floor onto the cassette">rec</button>
+            <span class="weld on" title="always heard — the floor is what you are playing">●</span>
             <button class="pt" data-in="in1" data-to="send" title="the floor on the send">send</button>
-          </div>
-          <div class="pin">
-            <span class="pname" title="other people: a sofa-mate, a station on the air — or tab audio when alone. Never sent: no echo">in 2</span>
-            <button id="tab" data-role="tab" title="tab audio, desktop Chrome only">tab audio</button>
+            <div class="meter lv" data-lv="in1"><div></div></div>
+            <span class="bn" title="other people: a sofa-mate, a station on the air — or tab audio when alone">in 2 <button id="tab" data-role="tab" title="tab audio, desktop Chrome only">tab audio</button></span>
             <button class="pt" data-in="in2" data-to="record" title="in 2 onto the cassette">rec</button>
             <button class="pt" data-in="in2" data-to="hear" title="hear in 2 through the speakers">hear</button>
-          </div>
-          <div class="pin">
-            <span class="pname" title="what you hand out: the mic, the floor and the cassette playing back">send</span>
-            <div class="meter sendmeter" id="sendlevel"><div></div></div>
+            <span class="weld off" title="never sent — no echo across a sofa">—</span>
+            <div class="meter lv" data-lv="in2"><div></div></div>
+            <span class="bn" title="the tape playing back">cassette</span>
+            <span class="weld off" title="the cassette is the tape itself">—</span>
+            <span class="weld on" title="always heard">●</span>
+            <span class="weld on" title="always on the send">●</span>
+            <div class="meter lv" data-lv="cassette"><div></div></div>
+            <span class="bn" title="what you hand out">send</span>
+            <span class="weld off"></span><span class="weld off"></span><span class="weld off"></span>
+            <div class="meter lv sendmeter" id="sendlevel" data-lv="send"><div></div></div>
           </div>
           <span class="note" id="source-note"></span>
         </div>

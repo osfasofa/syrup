@@ -4157,9 +4157,9 @@ Session.start()
 
 const micBtn = el<HTMLButtonElement>('mic');
 const tabBtn = el<HTMLButtonElement>('tab');
-// The patch panel (UX-007): each input's switches — record, hear, send —
-// one button a pin; the welded pins (in 1 is always heard, in 2 is never
-// sent) have no button. The send's level rides `.sendlevel`.
+// The board (UX-007): each input's switches — record, hear, send — one
+// button a pin, in a grid with a meter per row; the welded pins (in 1 is
+// always heard, in 2 is never sent) are drawn solid, not as buttons.
 const pinBtns = Array.from(el('cassette').querySelectorAll<HTMLButtonElement>('.pt'));
 const paintPins = (): void => {
   for (const b of pinBtns) b.classList.toggle('on', sources.pin(b.dataset['in'] as Input, b.dataset['to'] as Dest));
@@ -4174,7 +4174,7 @@ for (const b of pinBtns) {
   });
 }
 paintPins();
-const sendLevelEl = el('sendlevel');
+const boardLevels = Array.from(el('cassette').querySelectorAll<HTMLElement>('.lv[data-lv]'));
 const sourceNote = el('source-note');
 if (!Sources.tabPossible) {
   tabBtn.disabled = true;
@@ -5878,13 +5878,16 @@ addEventListener('pagehide', () => {
   for (const d of [uiA.deck, uiB.deck, cassette.deck, listener.deck]) if (d) releaseDeck(d);
 });
 
-/** The send's meter on the console: how loud what you hand out is. */
-function paintSendLevel(): void {
-  const bar = sendLevelEl.firstElementChild as HTMLElement | null;
-  if (!bar) return;
-  const p = sources.sendPeak();
-  bar.style.width = `${String(Math.min(100, Math.round(p * 100)))}%`;
-  sendLevelEl.classList.toggle('hot', p > 0.98);
+/** The board's meters: each input before its pins, the cassette playing back, the send. */
+function paintBoard(): void {
+  for (const m of boardLevels) {
+    const which = m.dataset['lv'];
+    const p =
+      which === 'send' ? sources.sendPeak() : which === 'cassette' ? (cassette.deck?.status().outPeak ?? 0) : which === 'mic' || which === 'in1' || which === 'in2' ? sources.peak(which) : 0;
+    const bar = m.firstElementChild as HTMLElement | null;
+    if (bar) bar.style.width = `${String(Math.min(100, Math.round(p * 100)))}%`;
+    m.classList.toggle('hot', p > 0.98);
+  }
 }
 
 // ------------------------------------------------------------------ frame loop
@@ -5895,7 +5898,7 @@ function frame(nowMs: number): void {
   cassette.frame();
   metronome.frame();
   listener.frame();
-  paintSendLevel();
+  paintBoard();
   player.frame();
   stape.frame();
   paintStapeRow();

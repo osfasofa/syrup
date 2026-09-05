@@ -131,7 +131,7 @@ Line numbers drifted all session — search the FUNCTION NAMES, trust the order 
    reaches the cassette and the listener ONLY through in 1's `record` pin now — the direct
    `fader.out.connect(c.engine.node)` / `listenBus` wires are gone; the speakers still get
    `fader.out` directly); the cassette deck's node → `sources.send` (playback on the send);
-   the pins row is the console card's `.row.sources.pins` ("patch" is a forbidden shipped word — CHARTER §3 — so the face says pins; the code keeps patch.ts) (`.pt[data-in][data-to]`, `#sendlevel`);
+   the board is the console card's `.row.sources.board` — a grid: rows mic / in 1 / in 2 / cassette / send, columns rec / hear / send / level, welded cells drawn solid (`.weld`), a `.lv[data-lv]` meter per row painted by `paintBoard()` from `sources.peak(input)` / the cassette's `outPeak` / `sendPeak()` ("patch" and "mixer" are forbidden shipped words — CHARTER §3 — so the face says board; the code keeps patch.ts; switches, never faders — trims wait for the sofa) (`.pt[data-in][data-to]`, `#sendlevel`);
    `#hear` is gone. Probe: `__syrup.sources.pin/setPin/patch/sendPeak`. Suite `console.mjs`.
 18. **Stage system**: `CARD_IDS`, `cards` map, MODE block (`const basic` is defined LATE — see §5 TDZ note), `narrow`, **`paintStage`** (paged roster excludes links/tape-* on narrow; world page inserted when basic+hasSpell; seats + renderWorld; hiddenlist; removeFromTree), arrange/drag, stage horizontal swipe (excludes inputs/canvas/.zroom).
 19. **Frame loops**: the main rAF and the probe's `__syrup.frame(now)` — both drive ui frames, cassette, stape, all ticklers, spindles ×3, noticeTape, busTape, and `if (basic && hasSpell('/world')) activeView().frame(...)`.

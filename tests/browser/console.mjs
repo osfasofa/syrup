@@ -21,8 +21,8 @@ await p.waitForTimeout(300);
 const drive = async (ms) => { for (let t = 0; t < ms; t += 16) { await p.evaluate(() => window.__syrup.frame(performance.now())); await p.waitForTimeout(16); } };
 const peakOver = async (ms) => { let m = 0; const t0 = Date.now(); while (Date.now() - t0 < ms) { m = Math.max(m, await p.evaluate(() => window.__syrup.sources.sendPeak())); await p.evaluate(() => window.__syrup.frame(performance.now())); await p.waitForTimeout(40); } return m; };
 
-const face = await p.evaluate(() => ({ h2: document.querySelector('#cassette > header h2').textContent, pins: [...document.querySelectorAll('#cassette .pt')].map((b2) => `${b2.dataset.in}:${b2.dataset.to}${b2.classList.contains('on') ? '*' : ''}`), noHear: !document.getElementById('hear'), name: [...document.querySelectorAll('.menu-pop')].length }));
-ok('the card is the console; seven pins, the defaults lit', face.h2 === 'CONSOLE' && face.pins.join(' ') === 'mic:record* mic:hear mic:send* in1:record* in1:send* in2:record* in2:hear' && face.noHear, JSON.stringify(face));
+const face = await p.evaluate(() => ({ h2: document.querySelector('#cassette > header h2').textContent, pins: [...document.querySelectorAll('#cassette .pt')].map((b2) => `${b2.dataset.in}:${b2.dataset.to}${b2.classList.contains('on') ? '*' : ''}`), noHear: !document.getElementById('hear'), welds: [...document.querySelectorAll('#cassette .weld')].filter((w) => w.textContent.trim()).length, meters: document.querySelectorAll('#cassette .lv[data-lv]').length }));
+ok('the card is the console; a board of seven pins at their defaults, five welds, five meters', face.h2 === 'CONSOLE' && face.pins.join(' ') === 'mic:record* mic:hear mic:send* in1:record* in1:send* in2:record* in2:hear' && face.noHear && face.welds === 5 && face.meters === 5, JSON.stringify(face));
 
 // The floor on the send: a record on deck A, playing.
 await p.setInputFiles('#deck-a .file', wav);
@@ -33,6 +33,14 @@ await drive(600);
 const quiet0 = await peakOver(400);
 const sendOn = await peakOver(800);
 ok('the floor rides the send', sendOn > 0.02, `peak ${sendOn.toFixed(3)} (warm-up ${quiet0.toFixed(3)})`);
+// The test record swells and dips, so a meter is read as a peak over a moment.
+const rows = { in1: 0, in2: 0, bar: 0 };
+for (let i = 0; i < 20; i++) {
+  const r = await p.evaluate(() => ({ in1: window.__syrup.sources.peak('in1'), in2: window.__syrup.sources.peak('in2'), bar: parseInt(document.querySelector('#cassette .lv[data-lv="in1"] > div').style.width || '0', 10) }));
+  rows.in1 = Math.max(rows.in1, r.in1); rows.in2 = Math.max(rows.in2, r.in2); rows.bar = Math.max(rows.bar, r.bar);
+  await p.evaluate(() => window.__syrup.frame(performance.now())); await p.waitForTimeout(40);
+}
+ok('the board meters in 1 while the floor plays, and in 2 stays still', rows.in1 > 0.02 && rows.in2 < 0.001 && rows.bar > 0, JSON.stringify(rows));
 await p.click('#cassette .pt[data-in="in1"][data-to="send"]');
 await drive(300);
 const sendOff = await peakOver(600);
@@ -55,7 +63,7 @@ ok('…and not with it off', inPeakOff < inPeak / 10, String(inPeakOff));
 const rule = await p.evaluate(() => { const s = window.__syrup.sources; s.setPin('in2', 'send', true); return { in2send: s.pin('in2', 'send'), in1hear: s.pin('in1', 'hear'), patch: s.patch }; });
 ok('in 2 is never sent; the floor is always heard (welded pins)', rule.in2send === false && rule.in1hear === false && rule.patch.in2.send === undefined, JSON.stringify(rule));
 const menu = await p.evaluate(() => { window.__syrup.menus.get('cassette').show('settings'); const subs = [...document.querySelectorAll('.menu-pop .mi-sub .mi-label')].map((e) => e.textContent); return subs; });
-ok('the pins row reads as a settings submenu', menu.includes('pins'), JSON.stringify(menu));
+ok('the board reads as a settings submenu', menu.includes('board'), JSON.stringify(menu));
 await p.keyboard.press('Escape');
 await b.close();
 console.log(fail.length ? `\n${fail.length} FAILED` : '\nall green');

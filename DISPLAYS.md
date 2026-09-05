@@ -42,9 +42,11 @@ for being superseded; it gets tiered.*
 
 ## Panels (things you patch)
 
-- **the patch panel** (the console card's `.row.sources.patch`, UX-007): three inputs, seven
-  pins, a send meter. The starter tier beneath it is the old sources row (mic · tab audio ·
-  hear), kept as the patch's defaults.
+- **the board** (the console card's `.row.sources.board`, UX-007): a grid — rows mic, in 1,
+  in 2, cassette, send; columns rec, hear, send, level — seven switches, welded cells drawn
+  solid, a meter per row. Switches, never faders (CHARTER §3); trims wait for the sofa. The
+  starter tier beneath it is the old sources row (mic · tab audio · hear), kept as the
+  defaults.
 
 ## Lines (things that say where you are)
 
