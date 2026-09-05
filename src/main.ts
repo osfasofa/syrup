@@ -4878,7 +4878,7 @@ const CARD_NAMES: Record<string, string> = {
   'deck-a': 'deck A',
   'deck-b': 'deck B',
   microphone: 'mic',
-  cassette: 'console',
+  cassette: 'cassette',
   metronome: 'metronome',
   crate: 'crate',
   session: 'session',
