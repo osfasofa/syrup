@@ -5,14 +5,21 @@
 // shows the zone it would land in (left, right, above, below, or on top to
 // swap) and dropping there splits the target's leaf; removing a card
 // collapses splits with one child. The tree is saved per browser and the
-// default is the desk layout: A | cassette / metronome / crate / listener / crossfader | B.
+// default is the desk layout: A | [console: mic / cassette / listener / crate] / metronome / session / crossfader | B.
 //
 // Arranging is opt-in (the footer's switch): with it off nothing here reacts
 // to a hand, so a platter is always a platter.
 
 export type Zone = 'left' | 'right' | 'top' | 'bottom' | 'swap';
 
-export type LayoutNode = { kind: 'split'; dir: 'row' | 'col'; children: LayoutNode[] } | { kind: 'card'; id: string };
+/** A named rack: a split that is a thing of its own — a frame with a name,
+ *  whose guts are the cards inside (SOFA.md D7: things nest). A rack keeps
+ *  its frame down to one card; only an empty rack is gone. */
+export interface RackFrame {
+  id: string;
+  name: string;
+}
+export type LayoutNode = { kind: 'split'; dir: 'row' | 'col'; children: LayoutNode[]; rack?: RackFrame } | { kind: 'card'; id: string };
 
 export const DEFAULT_LAYOUT: LayoutNode = {
   kind: 'split',
@@ -23,11 +30,20 @@ export const DEFAULT_LAYOUT: LayoutNode = {
       kind: 'split',
       dir: 'col',
       children: [
-        { kind: 'card', id: 'cassette' },
+        // The console: the person's things, a rack inside the rack.
+        {
+          kind: 'split',
+          dir: 'col',
+          rack: { id: 'console', name: 'console' },
+          children: [
+            { kind: 'card', id: 'microphone' },
+            { kind: 'card', id: 'cassette' },
+            { kind: 'card', id: 'listener' },
+            { kind: 'card', id: 'crate' },
+          ],
+        },
         { kind: 'card', id: 'metronome' },
-        { kind: 'card', id: 'crate' },
         { kind: 'card', id: 'session' },
-        { kind: 'card', id: 'listener' },
         { kind: 'card', id: 'xfade' },
       ],
     },
@@ -129,8 +145,8 @@ export function remove(n: LayoutNode, id: string): LayoutNode | null {
   if (n.kind === 'card') return n.id === id ? null : n;
   const children = n.children.map((c) => remove(c, id)).filter((c): c is LayoutNode => c !== null);
   if (children.length === 0) return null;
-  if (children.length === 1) return children[0] ?? null;
-  return { kind: 'split', dir: n.dir, children };
+  if (children.length === 1 && !n.rack) return children[0] ?? null;
+  return { ...n, children };
 }
 
 /** Put `id` next to `target` in `zone`. `id` must not already be in the tree. */
@@ -151,14 +167,14 @@ export function insert(n: LayoutNode, target: string, id: string, zone: Zone): L
     const children = [...n.children];
     const me: LayoutNode = { kind: 'card', id };
     children.splice(zone === 'left' || zone === 'top' ? idx : idx + 1, 0, me);
-    return { kind: 'split', dir: n.dir, children };
+    return { ...n, children };
   }
-  return { kind: 'split', dir: n.dir, children: n.children.map((c) => insert(c, target, id, zone)) };
+  return { ...n, children: n.children.map((c) => insert(c, target, id, zone)) };
 }
 
 export function swap(n: LayoutNode, a: string, b: string): LayoutNode {
   if (n.kind === 'card') return n.id === a ? { kind: 'card', id: b } : n.id === b ? { kind: 'card', id: a } : n;
-  return { kind: 'split', dir: n.dir, children: n.children.map((c) => swap(c, a, b)) };
+  return { ...n, children: n.children.map((c) => swap(c, a, b)) };
 }
 
 /** Move `id` into `zone` of `target`: remove, then insert (or swap). */
@@ -181,7 +197,18 @@ export function render(root: HTMLElement, tree: LayoutNode, cards: Map<string, H
     const box = document.createElement('div');
     box.className = `split ${n.dir}`;
     for (const c of n.children) box.appendChild(build(c));
-    return box;
+    if (!n.rack) return box;
+    // A named rack: a frame with its name over its guts.
+    const frame = document.createElement('section');
+    frame.className = 'rack';
+    frame.dataset['rack'] = n.rack.id;
+    const head = document.createElement('header');
+    const h3 = document.createElement('h3');
+    h3.textContent = n.rack.name;
+    head.appendChild(h3);
+    frame.appendChild(head);
+    frame.appendChild(box);
+    return frame;
   };
   root.appendChild(build(tree));
 }
@@ -196,4 +223,10 @@ export function zoneAt(rect: DOMRect, x: number, y: number): Zone {
   if (fy < edge) return 'top';
   if (fy > 1 - edge) return 'bottom';
   return 'swap';
+}
+
+/** The named racks in a tree, outermost first. */
+export function racks(n: LayoutNode): RackFrame[] {
+  if (n.kind === 'card') return [];
+  return [...(n.rack ? [n.rack] : []), ...n.children.flatMap(racks)];
 }

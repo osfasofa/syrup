@@ -133,6 +133,14 @@ Line numbers drifted all session — search the FUNCTION NAMES, trust the order 
    `fader.out` directly); the cassette deck's node → `sources.send` (playback on the send);
    the board is the console card's `.row.sources.board` — a grid: rows mic / in 1 / in 2 / cassette / send, columns rec / hear / send / level, welded cells drawn solid (`.weld`), a `.lv[data-lv]` meter per row painted by `paintBoard()` from `sources.peak(input)` / the cassette's `outPeak` / `sendPeak()` ("patch" and "mixer" are forbidden shipped words — CHARTER §3 — so the face says board; the code keeps patch.ts; switches, never faders — trims wait for the sofa) (`.pt[data-in][data-to]`, `#sendlevel`);
    `#hear` is gone. Probe: `__syrup.sources.pin/setPin/patch/sendPeak`. Suite `console.mjs`.
+17e. **Racks nest (D7, 2026-09-05)**: `LayoutNode` splits may carry `rack: {id, name}` — a named
+   rack drawn by `render` as `<section class="rack" data-rack>` with a header; `remove` keeps a rack
+   down to one card (only an empty rack collapses); `insert/swap/move` rebuild splits with `{...n}`
+   so the field survives (main.ts's `removeFromTree` too). `DEFAULT_LAYOUT`'s middle column starts
+   with the console rack [microphone, cassette, listener, crate]. The mic is a card of its own
+   (`#microphone`, `#mic` and `#source-note` moved into it; its meter is in `boardLevels`). Leaves
+   order (phones, presets) is now deck-a, microphone, cassette, listener, crate, metronome, session,
+   xfade, deck-b. `racks(tree)` lists the frames.
 18. **Stage system**: `CARD_IDS`, `cards` map, MODE block (`const basic` is defined LATE — see §5 TDZ note), `narrow`, **`paintStage`** (paged roster excludes links/tape-* on narrow; world page inserted when basic+hasSpell; seats + renderWorld; hiddenlist; removeFromTree), arrange/drag, stage horizontal swipe (excludes inputs/canvas/.zroom).
 19. **Frame loops**: the main rAF and the probe's `__syrup.frame(now)` — both drive ui frames, cassette, stape, all ticklers, spindles ×3, noticeTape, busTape, and `if (basic && hasSpell('/world')) activeView().frame(...)`.
 20. **Probe `window.__syrup`** (bottom): ctx, decks(), fader, cassette, listener, session(), stape(), stage{paged,page,go}, spindles, settingsHelp, busText, tapestry()/tapestryHits()/tapestryFocus()/tapestryFrame()/tapestryDisc(), pipeline, incoming, crate, booted.

@@ -612,6 +612,18 @@
       .metronome .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
       .metronome .ticks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .metronome .tick.on { color: var(--warn); border-color: var(--warn); }
+      /* The mic: a thing of its own on the console (SOFA.md D7). */
+      .microphone { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.5rem; }
+      .microphone header { align-items: center; }
+      .microphone h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
+      .microphone .mic-state { color: var(--dim); font-size: 0.72rem; }
+      .microphone .microw .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .microphone #mic.on { color: var(--purple); border-color: var(--purple); }
+      /* A named rack inside the rack: a frame with its name over its guts. */
+      .rack { border: 1px dashed var(--edge); border-radius: 14px; padding: 0.45rem; display: grid; gap: 0.45rem; min-width: 0; }
+      .rack > header { display: flex; align-items: center; padding: 0 0.3rem; }
+      .rack > header h3 { margin: 0; font-size: 0.66rem; letter-spacing: 0.22em; color: var(--dim); font-weight: 400; text-transform: uppercase; }
+      .rack > .split { min-width: 0; }
       .keeps .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .keeps .keep { min-width: 3.6rem; }
       .keeps .side { color: var(--warn); border-color: var(--warn); }
@@ -878,6 +890,16 @@
         </div>
       </section>
 
+      <section class="microphone card" id="microphone" data-role="microphone">
+        <header><h2>MIC</h2><span class="note mic-state"></span></header>
+        <div class="meter lv" data-lv="mic"><div></div></div>
+        <div class="row microw" data-role="mic">
+          <span class="label">the microphone — a thing of its own: its permission, its raw or processed answer, its feedback caveat · on the console's board by default</span>
+          <button id="mic" data-role="mic" title="open the microphone">mic</button>
+          <span class="note" id="source-note"></span>
+        </div>
+      </section>
+
       <section class="listener card" id="listener" data-role="listener">
         <header><h2>LISTENER</h2><span class="side-note note"></span><span class="counter">0:00.0</span></header>
         <canvas class="strip" aria-label="the last half minute"></canvas>
@@ -1135,7 +1157,7 @@
           <span class="label">the board — what records, what you hear, what you send · the send is always on · switches, never faders</span>
           <div class="grid" role="grid">
             <span class="bh"></span><span class="bh">rec</span><span class="bh">hear</span><span class="bh">send</span><span class="bh">level</span>
-            <span class="bn"><button id="mic" data-role="mic" title="open the microphone">mic</button></span>
+            <span class="bn" title="the mic card — on this console by default">mic</span>
             <button class="pt" data-in="mic" data-to="record" title="the mic onto the cassette">rec</button>
             <button class="pt" data-in="mic" data-to="hear" title="hear the mic through the speakers — it feeds back over an open room">hear</button>
             <button class="pt" data-in="mic" data-to="send" title="the mic on the send">send</button>
@@ -1159,7 +1181,6 @@
             <span class="weld off"></span><span class="weld off"></span><span class="weld off"></span>
             <div class="meter lv sendmeter" id="sendlevel" data-lv="send"><div></div></div>
           </div>
-          <span class="note" id="source-note"></span>
         </div>
         <div class="takes picker">
           <span class="label">takes on this side — cut one to make a plate</span>

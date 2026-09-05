@@ -53,7 +53,7 @@ await say(A, '/rack mint shared');
 ok('A mints the room shared', await until(A, async () => (await rack(A)).policy === 'shared'), JSON.stringify(await rack(A)));
 await drag(A, '#deck-b > header', '#cassette');
 const a1 = await order(A);
-ok('A moved deck B beside the cassette', a1[1] === 'deck-b' && a1[2] === 'cassette', JSON.stringify(a1));
+ok('A moved deck B beside the cassette', a1.indexOf('deck-b') === a1.indexOf('cassette') - 1 && a1[0] === 'deck-a', JSON.stringify(a1));
 const link = await A.evaluate(() => window.__syrup.session().link);
 const B = await mk(link, 'pokey');
 ok('B lands on the room\'s rack', await until(B, async () => same(await order(B), a1)), JSON.stringify(await order(B)));
@@ -64,7 +64,7 @@ ok('A follows B\'s move', await until(A, async () => same(await order(A), b1)), 
 const bus = await A.evaluate(() => window.__syrup.busText());
 ok('A\'s bus names who moved it', bus.includes('pokey') && bus.includes('rack'), bus);
 await A.click('#layout-reset');
-const preset = ['deck-a', 'cassette', 'metronome', 'crate', 'session', 'listener', 'xfade', 'deck-b'];
+const preset = ['deck-a', 'microphone', 'cassette', 'listener', 'crate', 'metronome', 'session', 'xfade', 'deck-b'];
 ok('reset puts it back as minted, for both', (await until(A, async () => same(await order(A), preset))) && (await until(B, async () => same(await order(B), preset))), JSON.stringify(await order(B)));
 // a hand on a card is shown to the room
 await B.evaluate(() => window.scrollTo(0, 0));

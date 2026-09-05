@@ -48,6 +48,12 @@ for being superseded; it gets tiered.*
   starter tier beneath it is the old sources row (mic · tab audio · hear), kept as the
   defaults.
 
+## Frames (things that hold things)
+
+- **the rack frame** (`.rack[data-rack]`, `render` in `src/ui/layout.ts`, D7): a named rack
+  inside the rack — a dashed frame with its name over its guts. The console is the first:
+  mic, cassette, listener, crate. Racks nest; the desk is the root.
+
 ## Lines (things that say where you are)
 
 - **the rack line** (`#rackline`, footer, `paintRackLine`): where the room's rack stands —

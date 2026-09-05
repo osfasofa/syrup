@@ -171,6 +171,10 @@ own — **Q8**.)
 - **Every tier is kept** (DISPLAYS.md): the cassette's face, the sources row, basic mode, the
   session card are starter gear; the console, the sofa and the green room are payoffs.
 
+Built 2026-09-05 (UX-007, second half): the console is a named rack frame in the layout tree
+holding the mic card, the cassette, the listener and the crate; racks nest and survive every
+move; the board's mic row points at the mic card.
+
 ## 8. Phases and tickets (build order)
 
 | ticket | what | depends on |

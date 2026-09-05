@@ -19,7 +19,7 @@ const { DEFAULT_LAYOUT, leaves, move, remove, zoneAt } = await import(
   `data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`
 );
 
-const ALL = ['deck-a', 'cassette', 'metronome', 'crate', 'session', 'listener', 'xfade', 'deck-b'];
+const ALL = ['deck-a', 'microphone', 'cassette', 'listener', 'crate', 'metronome', 'session', 'xfade', 'deck-b'];
 
 test('the default has every card once', () => {
   assert.deepEqual([...leaves(DEFAULT_LAYOUT)].sort(), [...ALL].sort());
@@ -39,13 +39,28 @@ test('dropping B left of A puts them side by side in the same row', () => {
   assert.deepEqual(t.children.slice(0, 2).map((c) => c.id), ['deck-b', 'deck-a']);
 });
 
-test('removing the last card of a split collapses it', () => {
+test('removing the last card of a split collapses it; a named rack keeps its frame', () => {
   let t = DEFAULT_LAYOUT;
-  for (const id of ['metronome', 'crate', 'session', 'listener', 'xfade']) t = remove(t, id);
-  // the middle column is now a single card, not a one-child split
+  for (const id of ['metronome', 'session', 'xfade']) t = remove(t, id);
+  // the middle column is now the console rack alone, still a rack
   const middle = t.children[1];
-  assert.equal(middle.kind, 'card');
-  assert.equal(middle.id, 'cassette');
+  assert.equal(middle.kind, 'split');
+  assert.equal(middle.rack?.id, 'console');
+  for (const id of ['microphone', 'listener', 'crate']) t = remove(t, id);
+  const rack = t.children[1];
+  assert.equal(rack.kind, 'split', 'a rack with one card is still a rack');
+  assert.equal(rack.rack?.name, 'console');
+  assert.deepEqual(leaves(rack), ['cassette']);
+  t = remove(t, 'cassette');
+  assert.equal(t.children.length, 2, 'an empty rack is gone');
+});
+
+test('a move keeps the rack it happened in', () => {
+  const t = move(DEFAULT_LAYOUT, 'deck-b', 'cassette', 'bottom');
+  const middle = t.children[1];
+  const rack = middle.children[0];
+  assert.equal(rack.rack?.id, 'console');
+  assert.deepEqual(leaves(rack), ['microphone', 'cassette', 'deck-b', 'listener', 'crate'], 'dropped below the cassette, inside the console');
 });
 
 test('swap exchanges two cards in place', () => {

@@ -4174,7 +4174,7 @@ for (const b of pinBtns) {
   });
 }
 paintPins();
-const boardLevels = Array.from(el('cassette').querySelectorAll<HTMLElement>('.lv[data-lv]'));
+const boardLevels = [...Array.from(el('cassette').querySelectorAll<HTMLElement>('.lv[data-lv]')), ...Array.from(el('microphone').querySelectorAll<HTMLElement>('.lv[data-lv]'))];
 const sourceNote = el('source-note');
 if (!Sources.tabPossible) {
   tabBtn.disabled = true;
@@ -4547,7 +4547,7 @@ const bootAll = (async () => {
 // a LOCK on a card keeps it where it is (movement only — it still minimises
 // and hides). On a phone the pages keep their swipe and nothing lifts.
 
-const CARD_IDS = ['deck-a', 'cassette', 'metronome', 'crate', 'session', 'listener', 'xfade', 'links', 'tape-xfade', 'tape-links', 'tape-panels', 'deck-b'];
+const CARD_IDS = ['deck-a', 'microphone', 'cassette', 'metronome', 'crate', 'session', 'listener', 'xfade', 'links', 'tape-xfade', 'tape-links', 'tape-panels', 'deck-b'];
 /** Whether headers lift: the desk in full mode. Set by paintStage. */
 let arranging = false;
 const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
@@ -4877,6 +4877,7 @@ function renderLifts(): void {
 const CARD_NAMES: Record<string, string> = {
   'deck-a': 'deck A',
   'deck-b': 'deck B',
+  microphone: 'mic',
   cassette: 'console',
   metronome: 'metronome',
   crate: 'crate',
@@ -4985,8 +4986,8 @@ function removeFromTree(tree: LayoutState['tree'], id: string): LayoutState['tre
     if (n.kind === 'card') return n.id === id ? null : n;
     const children = n.children.map(strip).filter((c): c is LayoutState['tree'] => c !== null);
     if (children.length === 0) return null;
-    if (children.length === 1) return children[0] ?? null;
-    return { kind: 'split', dir: n.dir, children };
+    if (children.length === 1 && !n.rack) return children[0] ?? null;
+    return { ...n, children };
   };
   return strip(tree);
 }
