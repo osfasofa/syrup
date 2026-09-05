@@ -185,7 +185,7 @@ Each ticket: a node test for the pure parts, a Playwright suite (two contexts on
 relay where people meet), a CHARTER entry in the owner's voice, HANDOFF §4/§5, DISPLAYS.md
 tiers, the README kinds table, `just check-all` green, staged when it lands.
 
-## 7b. Things and places (D7 — amendment of 2026-09-05, afternoon; **pending its blessing**)
+## 7b. Things and places (D7 — amendment of 2026-09-05, afternoon; **BLESSED the same day: "bless the things"**)
 
 The riff went on after the blessing, and the engine corrected one premise: **a cassette
 track is stereo.** Each of the four tracks holds a left and right pair (the worklet writes
@@ -201,7 +201,7 @@ and whatever. each house should have its own gear. a person should have some gea
 with them… we should be thinking about this as nested modules… treating this like physical
 objects.*
 
-The rules **(proposed, from the owner's words)**:
+The rules (blessed with D7):
 
 - **Things.** Every module is a thing with a face (its card), inputs, outputs and guts. The
   board is how things meet — switches between one thing's outs and another's ins, never a
