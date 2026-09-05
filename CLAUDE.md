@@ -2,9 +2,9 @@
 
 Internally this is **SYRUP**; the shipped surface says **Prometheizz**, nothing else. It began as a
 chopped-and-screwed tape toy (two turntables and a cassette on the SOFAKIT deck engine) and pivoted
-on 2026-08-31 into an **unlockable audio/chat/game app**: the front door is a dumb-looking session
-chat; behind it, spools splice, branch and rejoin into shareable worlds, and the instrument is
-*earned*. The trust model is the game mechanic — a sealed link is a locked door, a full link wound
+on 2026-08-31 into an **unlockable audio/chat/game app**: spools splice, branch and rejoin into
+shareable worlds. Since 2026-09-04 (CHARTER §69) the page **opens as the full instrument**; the
+session chat / rooms / playable floor are kept whole behind `just the session` / `?mode=basic`. The trust model is the game mechanic — a sealed link is a locked door, a full link wound
 into a room is a found key.
 
 ## Where things are decided (read in this order)
@@ -16,6 +16,9 @@ into a room is a found key.
 4. **`docs/ADVENTURE.md`** + **`docs/CAMPAIGN.md`** + **`docs/CARD.md`** — the playable
    layer: the game platform (with the asks channel for code, §15), the blessed teaching
    campaign (the house), and the card ceremony. Design of record for all game work.
+4b. **`docs/SOFA.md`** — the building and its parts (house/front/door/green room/floor/console/
+   crate/sofa/hall), the person as a console, plates and albums, the sofa, grades, on the air.
+   Blessed 2026-09-05 ("bless the sofa"); design of record for UX-007…011.
 5. **`VENDOR.md`** — the platform pin and the rules for it.
 6. **`HANDOFF.md`** — session context that lives nowhere else: open threads, dead ends, the map of
    `main.ts`, the landmine list, secrets. **Read §5 (landmines) before touching `src/main.ts`.**

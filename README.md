@@ -58,6 +58,8 @@ same spool should degrade sanely on them:
 | `trigger` | `{device, match, box}` | a hidden word: `match` = sha256('match:'+word), `box` = the gift sealed AES-GCM under sha256('key:'+word) |
 | `scene` | body = the room's prose, `{device, choices?:[{say,label?}]}` | the room describes itself; choices are chips that say words. Never rendered in a feed |
 | `take:gone` | `{device}`, `parent` = any entry | a cross-out: the parent is retired (soft delete — the record keeps it) |
+| `mint` | `{device, who, rack: 'shared'\|'seed'\|'offer', preset}` | the room's root (UX-006): its rack policy and the rack as minted; written once, the first by order wins, never crossed out |
+| `rack` | `{device, who, rack: preset}` | the room's live rack; the newest not crossed out is the one |
 
 ## Honesty
 

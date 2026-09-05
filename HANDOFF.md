@@ -64,6 +64,23 @@ Line numbers drifted all session — search the FUNCTION NAMES, trust the order 
 1. **Imports + `el()`** (top): sofakit boot/deck/print, cutPlate, Session, spools SDK (`generateCode`, `newSpool`, `openSpool`, stash), share pipeline/incoming, Tickler/NoticeTape/Spindle, world (RecordView/LanesView/tapestry-model/disc), memo.
 2. **Audio glue**: ctx + resume-on-gesture listeners, `Crossfader`, hamster/cuts.
 3. **`class DeckUI`** (~110–1290, the biggest block): zone strip + vertical swipe, `paintView`, `onCut` wiring, `adoptKey`/`loadedKey`, `put`/`load` → printFile (silent no-op if deck unbooted — see §5), `frame()`.
+3a. **Platter arm + camera** (`src/platter/arm.ts`, pure + node-tested; `src/platter/platter.ts`):
+   on the arm view ONE physics — the record's angle is decided by the groove under the head
+   (`recordAngle(headAngle(pivot, rad), u, turns, hand)`); a per-frame jump > `JUMP_RAD`
+   (a seek, a loop wrap, a head set down) is absorbed by `Spring` and seen springing back.
+   `camera` (0…1, the deck's `.camera` slider) is a viewpoint: 0 still, 1 rides the platter
+   (`cameraAngle`), with `cameraFit` pulling back so the pivot's orbit fits. The head ring is
+   draggable in BOTH styluses (arm: along the arc; ride: `nearestOnSpiral`) and emits
+   `onSeek(progress)` on release — the only position the platter writes (owner, 2026-09-04);
+   the pivot drags (`clampPivot`) and emits `onPivot`. `.disc` lost its `border-radius: 50%` so
+   the pivot in the corner is not clipped. The ride stylus keeps the flywheel view untouched.
+3b. **Metronome** (`const metronome = new MetronomePane(...)`, right after the cassette): the
+   page's beat as a card — `src/tempo/metronome.ts` (BeatClock with a first-order motor,
+   Metronome scheduler; pure, node-tested) and `src/tempo/pane.ts` (lamps canvas, the "doo"
+   tone at the beat's tape speed via `playbackRate`, prefs). Follows `cassette.deck.status()`
+   speed/pos each frame; free-runs otherwise. Its scheduler also runs off a 40 ms timer so a
+   background tab keeps the beat (1.6 s lookahead when hidden). In both frame loops; probe
+   `__syrup.metronome()`.
 4. **Feed block**: `feedCount`, `feedAudioOf`, `feedLine`/`loopOverflowing` marquee state (offsets keyed by `data-fid`), feed pointer/click delegation (`.tunnel` sealed handling FIRST, wake/sleep rows), **`renderFeed`** (branches: note | take | spool | item; gone→dots; pending; trash windGone; ends by calling loopOverflowing + renderWorld + scrollTop), `pendingPlates`, `sharePlate`/`cutDeck`/`cutMark`, cassette + listener wiring.
 5. **Stape region**: outbar els, `stapeAudio`, `new SessionTape`, `pendingAutoplay`/`tryAutoplay`, `rebuildStape` (arrival grow-in + autoplay seed, `seenClipIds`), transport buttons (bound ONCE), `drawStape`/`paintStapeRow`.
 6. **Console block**: `sayInput`, `paintPresence`, `noticeLog`/`tickerHelp`/`paintNoticeLog`, **`sayIt`** (order: text → '/' → handleCommand; awake<2→setAwake(2); bare spool link → rememberLink; keyed link among words → pendingShare ceremony; speakTrigger; session.note), Enter + say-send, talk start/end memo handlers.
@@ -79,6 +96,43 @@ Line numbers drifted all session — search the FUNCTION NAMES, trust the order 
 15. **Desks/seats**: `linksHome`/`seatLinksDesk` (via cards.get), `seatConsole`, `seatTapes`, `goToCard`.
 16. **Spindles**: `spXf`, `spLinks` (`refreshLinkSpindle` — ABSOLUTIZES fragment-only registry links), `spPanels`.
 17. **Tapestry**: `recView`/`lanesView` on #tapestry, worldview toggle (`syrup.worldview.v1`), `walkThrough`, `recView.peek` (openSpool persist:false, poll-stable, peekCache), constellation persistence, `tapestryModel`, **`renderWorld` — first line MUST stay `if (!basic || !hasSpell('/world')) return;`**, doorlist clicks.
+17b. **Rack + menus (UX-002/003, 2026-09-04)**: `arranging` is set in `paintStage` (desk, full
+   mode) — headers always lift except `layout.locked` cards (lock button in `.cardctl`, also in the
+   `module` menu); nothing swaps onto a locked card. `src/ui/menu.ts`: `MenuBar` per card
+   (`menuBars` map, probe `__syrup.menus`), `rowsMenu(card)` reads `.row[data-role]` as submenus
+   driving the face's own buttons/ranges/selects — give a new row a `data-role` and it is in the
+   menu for free. The list is a `.menu-pop` on `document.body` (fixed, z-index 12).
+   Context menus (UX-004): `onContext(el, itemsAt)` — right-click + touch long-press (dispatches
+   `pointercancel` to the element first). Bound on headers, `.disc` (`Platter.grooveAt`), `.rstrip`,
+   `.cstrip` (`Cassette.markInAt/markOutAt/seekTo/frameAtClient`) and every `Picker` root
+   (`contextItems()`). DeckUI's loop in/out are `markIn(frame)` / `markOut(frame)` now.
+17c. **The rack in the room (UX-006, 2026-09-04/05)**: `src/ui/rack.ts` (pure: `RackPreset`,
+   `parseRack` drops unknown leaves via `reconcile(..., {dropUnknown:true})`, `resolve`/`onMove`
+   = the policy table, `RackMem` per room in `syrup.rack.v1.<code>`), `session.ts` (`KIND_MINT`,
+   `KIND_RACK`, `mint()` first-by-order, `rack()` newest-not-gone, `windRack` crosses out every
+   live rack, `setLifting`/`setRackPresence` ride `hello()`, `fresh` from `start()`). In main.ts
+   the stage block owns `personal` (the browser's desk), `rackMem`, `roomPolicy`; EVERY layout
+   change goes through `commitLayout()` (never `saveLayout(); paintStage()` by hand — the policy
+   decides where a move goes); `watchRack()` is in the boot `onChange` list, `watchFollowed()` +
+   `renderLifts()` in `onPresence`; `applyRoom()` re-resolves and repaints only when the rack
+   differs (`sameRack`), keeping the phone's page by card id; `resetDesk()` per policy. Ceremonies:
+   `/rack mint <policy>` (BASE), `#link-new` → `openAt` chips → `sessionStorage syrup.mint.v1` →
+   the boot winds the mint when `s.fresh`; `paintBranchChoice` has a second row (policy) and
+   `doBranch` winds the child's mint FIRST. Probe `__syrup.rack()`. Suites: `rackroom.mjs` (two
+   contexts, real relay — saying anything scrolls the window to the chat, so drags scroll to 0,0
+   first; the `?mode=` query must go BEFORE the link's fragment), `mintroom.mjs`, `branch.mjs`,
+   `presets.mjs`. Presets: `presetOf`/`roomPresets`/`satchelPresets`/`keepPreset`/`findPreset`;
+   `item` entries with `data.item === 'preset'` (the feed's item arm has two branches now);
+   `newRoomCeremony(x, y, preset, from)` is the new-link chip list, reused by "a fresh room from…".
+17d. **The console (UX-007, 2026-09-05)**: `src/input/patch.ts` (pure pins: `canPatch`, `setPatch`,
+   `carries`, `DEFAULT_PATCH`), `src/input/sources.ts` (`inputs.{mic,in1,in2}` → per-pin gains →
+   `bus` (record) / `monitor` (hear) / `send` (+ `sendTap` media stream + `sendPeak()`),
+   `attachLive(node)` = in 2's live seam). main.ts: `fader.out` → `sources.inputs.in1` (the floor
+   reaches the cassette and the listener ONLY through in 1's `record` pin now — the direct
+   `fader.out.connect(c.engine.node)` / `listenBus` wires are gone; the speakers still get
+   `fader.out` directly); the cassette deck's node → `sources.send` (playback on the send);
+   the pins row is the console card's `.row.sources.pins` ("patch" is a forbidden shipped word — CHARTER §3 — so the face says pins; the code keeps patch.ts) (`.pt[data-in][data-to]`, `#sendlevel`);
+   `#hear` is gone. Probe: `__syrup.sources.pin/setPin/patch/sendPeak`. Suite `console.mjs`.
 18. **Stage system**: `CARD_IDS`, `cards` map, MODE block (`const basic` is defined LATE — see §5 TDZ note), `narrow`, **`paintStage`** (paged roster excludes links/tape-* on narrow; world page inserted when basic+hasSpell; seats + renderWorld; hiddenlist; removeFromTree), arrange/drag, stage horizontal swipe (excludes inputs/canvas/.zroom).
 19. **Frame loops**: the main rAF and the probe's `__syrup.frame(now)` — both drive ui frames, cassette, stape, all ticklers, spindles ×3, noticeTape, busTape, and `if (basic && hasSpell('/world')) activeView().frame(...)`.
 20. **Probe `window.__syrup`** (bottom): ctx, decks(), fader, cassette, listener, session(), stape(), stage{paged,page,go}, spindles, settingsHelp, busText, tapestry()/tapestryHits()/tapestryFocus()/tapestryFrame()/tapestryDisc(), pipeline, incoming, crate, booted.
@@ -101,8 +155,9 @@ Other files worth knowing cold: `src/world/disc.ts` (DISC_FORMATS 45/33, smoothe
 - **iOS**: inputs must be ≥16px or Safari zooms (media block + maximum-scale=1); stage has `clip-path: inset(0 1px)` and rows carry 3px insets — bordered elements without the inset get shaved.
 - **snapStrip must stay whole-pixel** (+ its resize listener); %-transforms bleed neighboring pages.
 - **#say has maxlength=500** — it was 120 and silently truncated pasted keyed links, corrupting `k`.
-- **localStorage inventory**: syrup.mode.v1, syrup.awake.v1, syrup.name, syrup.spells.v1, syrup.fired.v1 (fired trigger entry ids, capped 400), syrup.satchel.v1, syrup.worldview.v1, syrup.disc.v1, syrup.constellation.v1, syrup.layout.v1, syrup.linkmeta.*, spools:stash (SDK registry).
+- **localStorage inventory**: syrup.rack.v1.<code> (per-room rack memory: visited/follow/local desk), sessionStorage syrup.mint.v1 (a pending mint across the new-link reload), syrup.arm.<deck> (pivot {a,d}), syrup.camera.<deck>, syrup.metronome.v1 (tone on, accent, level), syrup.mode.v1, syrup.awake.v1, syrup.name, syrup.spells.v1, syrup.fired.v1 (fired trigger entry ids, capped 400), syrup.satchel.v1, syrup.worldview.v1, syrup.disc.v1, syrup.constellation.v1, syrup.layout.v1, syrup.linkmeta.*, spools:stash (SDK registry).
 - **`#sayhints` vs `#choices`**: `paintHints` hides/clears `#sayhints` on every input — scene chips live in their own `#choices` row for that reason. Don't merge them.
+- **The mint is first-by-order and never crossed out**; `rack` entries are crossed out like scenes. `Session.feed()` still allow-lists take|note|spool|item, so both stay invisible; the peek filter in `mountSpool` is `take` only. Never persist or wind inside `paintStage` — `commitLayout()` is the one door.
 - **A scene is one entry that never renders**: `renderFeed`, `renderWorld`, the tapestry model and `watchBus` all filter by kind allowlists, so `scene` (and `trigger`) stay invisible for free — any new consumer of `spool.entries` must filter too.
 - **xyzzy's sha256 sits in plain hex in main.ts** and the WORD is plaintext in CHARTER.md (~entry 56) and test files — fine while private (see §7).
 

@@ -40,6 +40,29 @@ for being superseded; it gets tiered.*
   peel at their timestamps; wheel/pinch zoom anchored at the cursor.
 - **the groove** (`src/world/record.ts`): time wound as a spiral — see Discs.
 
+## Panels (things you patch)
+
+- **the patch panel** (the console card's `.row.sources.patch`, UX-007): three inputs, seven
+  pins, a send meter. The starter tier beneath it is the old sources row (mic · tab audio ·
+  hear), kept as the patch's defaults.
+
+## Lines (things that say where you are)
+
+- **the rack line** (`#rackline`, footer, `paintRackLine`): where the room's rack stands —
+  its policy, who minted it, who moved it last, whom you follow. The starter tier of the rack
+  as a shared thing (UX-006); a hand on a card shows on that card's header as `✋ who`.
+
+## Pulses (things that beat)
+
+- **the metronome** (`src/tempo/metronome.ts` + `src/tempo/pane.ts`, card
+  `#metronome`): the page's one tempo as a row of lamps (the downbeat purple,
+  the lit one dying through its beat) over a bar of light that sweeps once a
+  bar, and a tone — a "doo" printed at 90 bpm and played back at the beat's
+  tape speed, so slower is lower. With the tape while the cassette moves
+  (spin-up and brake included), on its own through a motor of its own when
+  it stands; the tone goes to the speakers only, never onto a take. Tempo
+  controls are the cassette's (one store); `bar 1 now` restarts the phase.
+
 ## Discs (things that turn)
 
 The disc is a formal object (`src/world/disc.ts`): **platter edge, playable
@@ -48,7 +71,14 @@ a slender spindle (`/disc`). The groove merges into its circles at both
 ends — off the rim at birth, onto the label (the event horizon) at now.
 
 - **the instrument platter** (`src/platter/platter.ts`): the playable deck —
-  grooves, the cut, hands, stylus, marks.
+  grooves, the cut, hands, stylus, marks. Two styluses (CHARTER §23): `stylus
+  rides` (the flywheel's view) and the `arm` — since 2026-09-04 a real tonearm
+  (`src/platter/arm.ts`): a pivot off the disc you can drag, an arc the head
+  slides along, one physics (the groove under the head decides the record's
+  angle, a hard spring takes every jump) and a **camera** slider from still
+  (platter turns under the arm) to riding the platter (platter still, head
+  and arm go round). The head ring drags in both views and, set down, seeks
+  the record to that groove.
 - **the record view** (`src/world/record.ts`): a spool as a disc; static
   tonearm satellites, drag-your-own constellation, zoom-inside, spool
   relativity (any spool can be the frame).

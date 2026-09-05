@@ -654,6 +654,43 @@ Within SYRUP these are law, not guidance; the registry test fails the build on a
     may now be phrases — `/hide "look at the shelves" <gift>` — so a chip's own words can
     be the key that answers it.
 
+69. **The instrument is the front door** (owner, 2026-09-04: "i want this to open up as a full
+    instrument session… that stuff should be hidden"). The page opens as the whole desk
+    (`syrup.mode.v1` defaults to `full`). The session app — the chat, the rooms, the doors, the
+    playable floor — is kept whole and reachable (`just the session` on the settings page,
+    `?mode=basic`, the `/instrument` spell's door works both ways) but it is no longer the
+    ground: in full mode the room does not narrate and the parser does not play verbs; a
+    trigger word still grants its spells anywhere. Amends 41 and 68's framing, deletes nothing:
+    basic becomes a tier behind the instrument rather than in front of it.
+
+70. **The room is the rack** (owner, 2026-09-04: "the state of the room is the workspace… when
+    it's minted, the room is minted and it hasn't been moved — that's almost like the preset…
+    anybody can edit, honor system"). A room's rack — which modules, how tiled, which put away
+    or folded — is the room's, wound into the spool: a `mint` entry (the root: the rack policy
+    and the rack as minted; written once, the first by the spool's order wins, never crossed
+    out) and a `rack` entry (the live arrangement, the scene's idiom — wind the new, cross out
+    the prior). The policy is chosen when the room is made — from the new-link key, at a branch's
+    second step, or by `/rack mint` on a room that has none — and never changes; to change it,
+    fork. Three policies, said out loud: `shared` (one rack; every move by anyone moves everyone),
+    `seed` (the room seats you once; then your desk in that room is yours unless you follow the
+    room or a person), `offer` (never adopted; applied by hand). Rooms from before there were
+    mints have no policy and behave as `offer` until someone with the key mints them. Locks are
+    never room state — a lock is one hand's refusal to lift. The footer's rack line and the bus
+    say who minted it and who moved it last; a hand lifting a card shows on that card for
+    everyone (`✋ who`, display only — the honor system, not a lock). The browser's own desk is
+    untouched by any minted room: leave the room and it is back.
+
+71. **A person is a console** (owner, 2026-09-05; `docs/SOFA.md` §2, blessed "bless the sofa").
+    A person is a console: a cassette (four mono tracks, working memory), a microphone input,
+    in 1 (the floor — the crossfader's mix; default, re-patchable someday), in 2 (other people:
+    a sofa-mate, a station, tab audio when alone), two outputs (the ears) and a SEND (what you
+    hand out) that is always on and goes nowhere until patched. The patch is switches, never
+    faders (§3): each input has `record`, `hear` and `send` pins, except two welded ones — in 1
+    is always heard (the floor is what you are playing) and in 2 is never sent (no echo across
+    a sofa). The send carries the mic, in 1 and the cassette's own playback. The cassette card
+    is the CONSOLE card; the chat is the terminal. The old `hear` switch and the sources row are
+    the starter tier, kept in the patch's defaults bit for bit.
+
 ## 7. Open questions
 
 - Tempo of a dropped record: a control, tap-tempo, or a beat detector? Chop lengths depend on it.
