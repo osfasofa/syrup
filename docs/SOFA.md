@@ -185,19 +185,67 @@ Each ticket: a node test for the pure parts, a Playwright suite (two contexts on
 relay where people meet), a CHARTER entry in the owner's voice, HANDOFF §4/§5, DISPLAYS.md
 tiers, the README kinds table, `just check-all` green, staged when it lands.
 
+## 7b. Things and places (D7 — amendment of 2026-09-05, afternoon; **pending its blessing**)
+
+The riff went on after the blessing, and the engine corrected one premise: **a cassette
+track is stereo.** Each of the four tracks holds a left and right pair (the worklet writes
+`pcm[at]`, `pcm[at+1]` per frame into every armed track); every take and every plate is
+stereo; the only mono thing in the building is the mic, which the engine already spreads to
+both sides. So the console works in stereo by nature, and the sofa's eight mono tracks are
+**four stereo tracks: three seats and a sofa track — one cassette's worth**.
+
+**(owner, 2026-09-05)**: *the microphone should be its own deck… a first-class card. by
+default it gets patched into console… a console is basically a solo vessel: it has inputs,
+outputs, and guts… instruments could live wherever but by default a house would have a stereo
+and whatever. each house should have its own gear. a person should have some gear that travels
+with them… we should be thinking about this as nested modules… treating this like physical
+objects.*
+
+The rules **(proposed, from the owner's words)**:
+
+- **Things.** Every module is a thing with a face (its card), inputs, outputs and guts. The
+  board is how things meet — switches between one thing's outs and another's ins, never a
+  cable drawn (CHARTER §2–3 hold: modular in fact, never in picture).
+- **Things nest.** A console is a thing whose guts are things: a mic, a cassette, a listener,
+  a crate. Its card is a rack with cards inside; its board is the switches between them. The
+  console is the smallest vessel — one person and a tape, working alone — and a house is
+  where vessels dock. Racks nest; the desk is the root rack. **The mic is a first-class card**,
+  on the console's in 1 by default (the floor moves to in 2's company or a third input — to
+  settle when the console rack is drawn).
+- **A thing is in one place at a time.** Three kinds of place: **carried** (your gear: the
+  console with its defaults, the records you carry — lives in the satchel, appears where you
+  are, leaves with you); **placed** (the house's gear, minted with the house — a stereo, decks,
+  whatever; stays when you go); **shared** (the sofa's while people sit — the sofa track, the
+  seats, its board). A house with only a stereo is a listening room. The three racks of the
+  earlier riff (console / sofa / room) are these three places, each with the obvious policy:
+  yours, shared, the house's — the `mint` moves onto the thing that is placed (answers Q4).
+- **(owner, 2026-09-05)**: *the console is only visible to other people if they are on the
+  sofa with you — then you can chill and share.* Off the sofa, a person in the room is presence
+  and a name; on it, their console is a thing on the sofa the others can see (and, by the
+  board, hear).
+- **(owner, 2026-09-05)**: *if you forget your record in somebody else's house then it's
+  theirs.* Leaving a plate or an album on a house's floor places it: the house's now, gone from
+  your satchel. Sharing is leaving a copy in the green room (a take on the link); forgetting is
+  placing the thing itself.
+- **The harmonica** the owner mused about is synthesis if it makes its own sound (§3 refuses
+  it); the honest pocket gear is a real harmonica into the mic and the records you carry. A
+  pocket sound-maker is a charter conversation to have on purpose.
+
 ## 9. Open questions
 
 - **Q1** house or label for the domain (owner leaned house, 2026-09-05).
 - **Q2** if house: the campaign is retitled "the tour of the house" by a new blessing.
 - **Q3** the sofa track: the floor's record (proposed) or the sum of the room.
-- **Q4** the `mint` moves from the room to the sofa: a room can then hold several minted sofas.
+- **Q4** ~~the `mint` moves from the room to the sofa~~ — answered by D7: the mint sits on the thing that is placed (the house, a sofa); a room can hold several.
 - **Q5** does a cushion follow you between rooms, or does every sofa start fresh seating.
 - **Q6** who owns a sofa cut: the one who pressed cut, or all three carry the album home.
 - **Q7** three seats: enforced by the tape (a fourth cannot claim tracks) or honored.
 - **Q8** radio as a card, or as the console's patch panel with a wider patch.
 - **Q9** a keyed link lands in the green room, or the maker straight on the floor.
 - **Q10** on a wide screen the green room and the floor side by side, or one at a time.
-- **Q11** can in 1 ever be something other than the floor (owner: "not sure").
+- **Q11** can in 1 ever be something other than the floor (owner: "not sure"). D7 makes the mic a thing on the console's board by default; whether the floor keeps in 1 or the mic takes it is settled when the console rack is drawn.
+- **Q12** does the listener leave the console as its own thing (the ears' tape)?
+- **Q13** a record placed in a house: can the house's keeper hand it back, or trade it on?
 
 ## 10. Asks (for src/)
 
