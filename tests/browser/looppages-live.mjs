@@ -11,7 +11,7 @@ async function hswipe(p, x, y, dx) {
 // basic: two pages, infinite both ways
 const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
 const p = await c.newPage();
-await p.goto('https://prometheizz.vercel.app/');
+await p.goto('https://prometheizz.vercel.app/?mode=basic');
 await p.waitForFunction(() => !!window.__syrup, null, { timeout: 15000 });
 await p.waitForTimeout(1000);
 const feed = await p.evaluate(() => { const r = document.getElementById('feed').getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; });

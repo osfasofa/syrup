@@ -49,6 +49,7 @@ export class Cassette {
   private readonly strip: Strip;
   private readonly stockSel: HTMLSelectElement;
   private readonly rateBtns: HTMLButtonElement[];
+  private loopBtnEl: HTMLButtonElement | null = null;
 
   constructor(
     root: HTMLElement,
@@ -207,26 +208,17 @@ export class Cassette {
       return this.strip.snap ? Math.max(0, Math.min(d.tape.lengthFrames, snapFrame(tempo.get(), at, d.tape.sampleRate))) : at;
     };
     const loopBtn = q<HTMLButtonElement>('.cloop');
+    this.loopBtnEl = loopBtn;
     // In / out: the loop's points, set at the head — the strip's brackets by
-    // button. `out` engages the loop. `cut loop` makes a plate of the region.
+    // button (or at the pointer, from the strip's context menu). `out`
+    // engages the loop. `cut loop` makes a plate of the region.
     q<HTMLButtonElement>('.mark-in').addEventListener('click', () => {
       const d = this.deck;
-      if (!d) return;
-      const at = headAt(d);
-      const out = d.tape.loop.out > at + d.tape.sampleRate * 0.05 ? d.tape.loop.out : d.tape.lengthFrames;
-      this.playingGroup = null;
-      d.setLoop(at, out, this.looping);
+      if (d) this.markInAt(headAt(d));
     });
     q<HTMLButtonElement>('.mark-out').addEventListener('click', () => {
       const d = this.deck;
-      if (!d) return;
-      const at = headAt(d);
-      const inF = d.tape.loop.in < at - d.tape.sampleRate * 0.05 ? d.tape.loop.in : 0;
-      this.playingGroup = null;
-      this.looping = true;
-      loopBtn.classList.add('on');
-      d.setLoop(inF, at, true);
-      this.playingTo = -1;
+      if (d) this.markOutAt(headAt(d));
     });
     q<HTMLButtonElement>('.cut-loop').addEventListener('click', (e) => {
       const d = this.deck;
@@ -430,6 +422,40 @@ export class Cassette {
     await d.erase(g.track, g.start, g.stop);
     await deleteTakes(d.db, g.ids);
     await this.refresh();
+  }
+
+  /** Loop in at a frame; the out stays if it is past it, else the tape's end. */
+  markInAt(at: number): void {
+    const d = this.deck;
+    if (!d) return;
+    const out = d.tape.loop.out > at + d.tape.sampleRate * 0.05 ? d.tape.loop.out : d.tape.lengthFrames;
+    this.playingGroup = null;
+    d.setLoop(at, out, this.looping);
+  }
+
+  /** Loop out at a frame, and the loop is on; the in stays if before it, else the start. */
+  markOutAt(at: number): void {
+    const d = this.deck;
+    if (!d) return;
+    const inF = d.tape.loop.in < at - d.tape.sampleRate * 0.05 ? d.tape.loop.in : 0;
+    this.playingGroup = null;
+    this.looping = true;
+    this.loopBtnEl?.classList.add('on');
+    d.setLoop(inF, at, true);
+    this.playingTo = -1;
+  }
+
+  /** The head, to a frame. */
+  seekTo(frame: number): void {
+    const d = this.deck;
+    if (!d) return;
+    this.playingGroup = null;
+    d.seek(Math.max(0, Math.min(d.tape.lengthFrames, Math.round(frame))));
+  }
+
+  /** The tape frame under a screen x on the strip; null with no tape. */
+  frameAtClient(clientX: number): number | null {
+    return this.deck ? this.strip.frameAtClient(clientX) : null;
   }
 
   /** One line for the tickler. */

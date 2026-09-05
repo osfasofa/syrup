@@ -12,7 +12,8 @@ import { DECK_A, DECK_B, DECK_C, DECK_L } from './decks/profiles';
 import { Listener } from './listener/listener';
 import { Cassette } from './cassette/cassette';
 import { clampBpm, TempoStore } from './tempo/tempo';
-import { Session, deviceName, setDeviceName, type Choice, type MarksData, type TakeData } from './spool/session';
+import { MetronomePane } from './tempo/pane';
+import { KIND_MINT, Session, deviceName, setDeviceName, type Choice, type MarksData, type TakeData } from './spool/session';
 import { SharePipeline } from './share/pipeline';
 import { fetchTakeWav, Incoming } from './share/incoming';
 import { Crate, crateKey, type CrateItem } from './plates/crate';
@@ -36,14 +37,18 @@ import { deletePlate, type Plate, plateAudio, putPlate, updatePlate } from './pl
 import type { BankRecord } from './plates/bank';
 import { Picker } from './ui/picker';
 import { PlatePlayer } from './plates/player';
-import { leaves, loadLayout, move, render as renderLayout, resetLayout, saveLayout, zoneAt, type LayoutState, type Zone } from './ui/layout';
+import { defaultLayout, leaves, loadLayout, move, render as renderLayout, resetLayout, saveLayout, zoneAt, type LayoutState, type Zone } from './ui/layout';
+import { MenuBar, onContext, openAt, rowsMenu, type MenuItem } from './ui/menu';
+import { applyRack, EMPTY_MEM, isPolicy, loadRackMem, onMove, parseRack, POLICIES, resolve, sameRack, saveRackMem, snapshot, type RackMem, type RackPolicy, type RackPreset, type RoomRack, type Source } from './ui/rack';
 
 /** The drag type the crate's chosen item carries to a deck. */
 const PLATE_DRAG = 'application/x-syrup-plate';
 import type { TakeGroup } from './cassette/takes';
 import { Sources } from './input/sources';
+import type { Dest, Input } from './input/patch';
 import { Crossfader } from './mixer/crossfader';
 import { type GrooveMark, Platter } from './platter/platter';
+import { clampPivot } from './platter/arm';
 import { RecordStrip, type StripMark } from './platter/rstrip';
 import { waveformOf } from './platter/waveform';
 import { SPEED_MAX } from '@sk/audio/tape-fmt.gen';
@@ -81,7 +86,10 @@ try {
 } catch {
   /* fine */
 }
-const basic = (urlMode ?? storedMode ?? 'basic') !== 'full';
+// The instrument is the front door (owner, 2026-09-04): the page opens as
+// the whole desk. The session app — the chat, the rooms, the playable
+// floor — is still whole behind `just the session` / ?mode=basic.
+const basic = (urlMode ?? storedMode ?? 'full') !== 'full';
 document.body.classList.toggle('basic', basic);
 
 const narrowQuery = matchMedia('(max-width: 61.99rem)');
@@ -167,6 +175,10 @@ const fader = new Crossfader(ctx);
 fader.out.connect(ctx.destination);
 const sources = new Sources(ctx);
 sources.monitor.connect(ctx.destination);
+// In 1 is the floor (SOFA.md §2): the crossfader's mix into the console,
+// where its `record` and `send` switches decide where it goes. The speakers
+// still hear it directly — the floor is the instrument you are playing.
+fader.out.connect(sources.inputs.in1);
 
 const faderEl = el<HTMLInputElement>('fader');
 const hamsterBtn = el<HTMLButtonElement>('hamster');
@@ -201,6 +213,9 @@ for (const which of ['a', 'b'] as const) {
 // ------------------------------------------------------------------ a deck
 
 const STYLUS_KEY = 'syrup.stylus';
+/** The arm's pivot, per deck; and the camera on the arm, per deck. */
+const ARM_KEY = 'syrup.arm';
+const CAMERA_KEY = 'syrup.camera';
 const HAND_KEY = 'syrup.groove-hand';
 const SLINKY_KEY = 'syrup.slinky';
 const RECORD_KEY = 'syrup.record';
@@ -219,6 +234,8 @@ class DeckUI {
   private chopSource: 'page' | 'own' = 'page';
   private readonly ownBpm: HTMLInputElement;
   private readonly slinkyIn: HTMLInputElement;
+  private readonly cameraIn: HTMLInputElement;
+  private readonly cameraV: HTMLButtonElement;
   /** Four loops kept on the record, in record frames (from the clip's start). */
   private loops: ({ in: number; out: number } | null)[] = [null, null, null, null];
   /** Which slot's loop is on, if one is. */
@@ -298,6 +315,20 @@ class DeckUI {
     // the platter and stops when the motor is off and the record has come to
     // rest — the platter, not a button, is the transport.
     this.platter = new Platter(q<HTMLCanvasElement>('.disc'), SCRATCH_MAX, {
+      // The head set down on the groove: the record goes there — the one
+      // position the platter ever writes, and by the hand, not the motor.
+      onSeek: (u) => {
+        const d = this.deck;
+        const clip = d?.tape.clips[0]?.[0];
+        if (d && clip && clip.stop > clip.start && !this.printing) d.seek(Math.round(clip.start + u * (clip.stop - clip.start)));
+      },
+      onPivot: (p) => {
+        try {
+          localStorage.setItem(`${ARM_KEY}.${id}`, JSON.stringify(p));
+        } catch {
+          /* fine */
+        }
+      },
       onSpeed: (r) => {
         const d = this.deck;
         if (!d || this.printing) return;
@@ -572,34 +603,24 @@ class DeckUI {
     this.slotBtns = Array.from(this.root.querySelectorAll<HTMLButtonElement>('.lslot'));
     this.linBtn.addEventListener('click', () => {
       const d = this.deck;
-      const clip = d?.tape.clips[0]?.[0];
-      if (!d || !clip || this.printing) return;
-      this.pendingIn = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
-      this.paintLoops();
+      if (d) this.markIn(d.status().pos);
     });
     this.loutBtn.addEventListener('click', () => {
       const d = this.deck;
+      if (d) this.markOut(d.status().pos);
+    });
+    // Context at the pointer (UX-004): the groove under it on the disc, the
+    // frame under it on the strip — seek, loop in, loop out, right there.
+    onContext(q<HTMLCanvasElement>('.disc'), ({ x, y }) => {
+      const d = this.deck;
       const clip = d?.tape.clips[0]?.[0];
-      if (!d || !clip || this.printing) return;
-      const at = Math.max(clip.start, Math.min(clip.stop, d.status().pos));
-      const minLen = Math.round(d.tape.sampleRate * 0.05);
-      // No in yet: the loop runs from the record's start to here.
-      const inF = this.pendingIn ?? this.region?.in ?? clip.start;
-      if (at < inF + minLen) {
-        errEl.textContent = 'out must be after in';
-        return;
-      }
-      this.pendingIn = null;
-      // Tape on the record: the loop is kept the moment it is made — in the
-      // first empty slot, else over the lit one, else the last — nothing
-      // to save. (Owner, 2026-08-30.)
-      let slot = this.loops.findIndex((l) => l === null);
-      if (slot < 0) slot = this.loopOn >= 0 ? this.loopOn : 3;
-      this.loops[slot] = { in: inF, out: at };
-      this.loopOn = slot;
-      this.latch({ in: inF, out: at }, this.slotBtns[slot] ?? this.loutBtn);
-      this.saveLoops();
-      this.paintLoops();
+      if (!d || !clip || clip.stop <= clip.start) return null;
+      const u = this.platter.grooveAt(x, y);
+      return this.pointMenu(u === null ? null : Math.round(clip.start + u * (clip.stop - clip.start)));
+    });
+    onContext(this.rstripEl, ({ x }) => {
+      if (!this.deck) return null;
+      return this.pointMenu(this.rstrip.frameAtClient(x));
     });
     for (const b of this.slotBtns) {
       const slot = Number(b.dataset['slot']);
@@ -676,6 +697,24 @@ class DeckUI {
     }
     this.slinkyIn.addEventListener('input', () => this.setSlinky(Number(this.slinkyIn.value) / 100));
     this.slinkyV.addEventListener('click', () => this.setSlinky(0));
+    // The camera on the arm: still, or riding the platter, or between —
+    // one physics, a viewpoint. And the arm's pivot, where a hand left it.
+    this.cameraIn = q<HTMLInputElement>('.camera-in');
+    this.cameraV = q<HTMLButtonElement>('.camera-v');
+    try {
+      const v = Number(localStorage.getItem(`${CAMERA_KEY}.${id}`));
+      if (Number.isFinite(v) && v > 0) this.platter.camera = Math.min(1, v);
+      const raw = localStorage.getItem(`${ARM_KEY}.${id}`);
+      if (raw) {
+        const p = JSON.parse(raw) as { a?: unknown; d?: unknown };
+        if (typeof p.a === 'number' && typeof p.d === 'number' && Number.isFinite(p.a) && Number.isFinite(p.d)) this.platter.pivot = clampPivot({ a: p.a, d: p.d });
+      }
+    } catch {
+      /* fine */
+    }
+    this.paintCamera();
+    this.cameraIn.addEventListener('input', () => this.setCamera(Number(this.cameraIn.value) / 100));
+    this.cameraV.addEventListener('click', () => this.setCamera(0));
     this.paintSlinky();
 
     const trimIn = q<HTMLInputElement>('.trim-in');
@@ -819,6 +858,64 @@ class DeckUI {
   }
 
   /** Make `r` the record's loop (null = the whole record), lit on `btn`. */
+  /** Loop in at a frame of the record: the point waits for its out. */
+  markIn(frame: number): void {
+    const d = this.deck;
+    const clip = d?.tape.clips[0]?.[0];
+    if (!d || !clip || this.printing) return;
+    this.pendingIn = Math.max(clip.start, Math.min(clip.stop, frame));
+    this.paintLoops();
+  }
+
+  /** Loop out at a frame: the loop is made and kept in a slot. */
+  markOut(frame: number): void {
+    const d = this.deck;
+    const clip = d?.tape.clips[0]?.[0];
+    if (!d || !clip || this.printing) return;
+    const at = Math.max(clip.start, Math.min(clip.stop, frame));
+    const minLen = Math.round(d.tape.sampleRate * 0.05);
+    // No in yet: the loop runs from the record's start to here.
+    const inF = this.pendingIn ?? this.region?.in ?? clip.start;
+    if (at < inF + minLen) {
+      errEl.textContent = 'out must be after in';
+      return;
+    }
+    this.pendingIn = null;
+    // Tape on the record: the loop is kept the moment it is made — in the
+    // first empty slot, else over the lit one, else the last — nothing
+    // to save. (Owner, 2026-08-30.)
+    let slot = this.loops.findIndex((l) => l === null);
+    if (slot < 0) slot = this.loopOn >= 0 ? this.loopOn : 3;
+    this.loops[slot] = { in: inF, out: at };
+    this.loopOn = slot;
+    this.latch({ in: inF, out: at }, this.slotBtns[slot] ?? this.loutBtn);
+    this.saveLoops();
+    this.paintLoops();
+  }
+
+  /** The context menu for a frame of the record (null: no point under the pointer). */
+  private pointMenu(frame: number | null): MenuItem[] {
+    const here = frame !== null;
+    const q = (sel: string): HTMLButtonElement | null => this.root.querySelector<HTMLButtonElement>(sel);
+    return [
+      {
+        kind: 'action',
+        label: 'seek here',
+        disabled: () => !here || this.printing,
+        run: () => {
+          if (frame !== null && this.deck && !this.printing) this.deck.seek(frame);
+        },
+      },
+      { kind: 'action', label: 'loop in here', disabled: () => !here, run: () => frame !== null && this.markIn(frame) },
+      { kind: 'action', label: 'loop out here', hint: 'makes the loop, kept in a slot', disabled: () => !here, run: () => frame !== null && this.markOut(frame) },
+      { kind: 'sep' },
+      { kind: 'action', label: 'cut the loop to a plate', disabled: () => q('.lcut')?.disabled ?? true, run: () => q('.lcut')?.click() },
+      { kind: 'action', label: 'forget the lit loop', disabled: () => this.loopOn < 0, run: () => q('.lforget')?.click() },
+      { kind: 'sep' },
+      { kind: 'sub', label: 'settings', hint: 'the deck\'s rows', items: () => rowsMenu(this.root) },
+    ];
+  }
+
   private latch(r: { in: number; out: number } | null, btn: HTMLButtonElement | null): void {
     this.latched?.classList.remove('latched');
     this.latched = btn;
@@ -1145,6 +1242,23 @@ class DeckUI {
     this.slinkyV.classList.toggle('on', x > 0);
   }
 
+  setCamera(v: number): void {
+    this.platter.camera = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+    try {
+      localStorage.setItem(`${CAMERA_KEY}.${this.root.id}`, String(this.platter.camera));
+    } catch {
+      /* fine */
+    }
+    this.paintCamera();
+  }
+
+  private paintCamera(): void {
+    const x = this.platter.camera;
+    this.cameraIn.value = String(Math.round(x * 100));
+    this.cameraV.textContent = x.toFixed(2);
+    this.cameraV.classList.toggle('on', x > 0);
+  }
+
   /** The platter's nominal rate against the record's own speed, unsigned. */
   private nominalRate(): number {
     return (this.rpm / this.origin) * (1 + this.trim / 100);
@@ -1423,10 +1537,46 @@ const cassette = new Cassette(el('cassette'), {
   cut: cutMark,
 }, tempo);
 
+// The cassette strip's context (UX-004): the frame under the pointer.
+{
+  const cassEl = el('cassette');
+  const strip = cassEl.querySelector<HTMLCanvasElement>('.cstrip');
+  if (strip) {
+    onContext(strip, ({ x }) => {
+      const f = cassette.frameAtClient(x);
+      if (f === null) return null;
+      const btn = (sel: string): HTMLButtonElement | null => cassEl.querySelector<HTMLButtonElement>(sel);
+      return [
+        { kind: 'action', label: 'seek here', run: () => cassette.seekTo(f) },
+        { kind: 'action', label: 'loop in here', run: () => cassette.markInAt(f) },
+        { kind: 'action', label: 'loop out here', hint: 'engages the loop', run: () => cassette.markOutAt(f) },
+        { kind: 'action', label: 'bar 1 here', hint: 'the tempo grid starts at this frame', run: () => tempo.set({ origin: f }) },
+        { kind: 'sep' },
+        { kind: 'action', label: 'cut the loop to a plate', run: () => btn('.cut-loop')?.click() },
+        { kind: 'sep' },
+        { kind: 'sub', label: 'settings', hint: 'the cassette\'s rows', items: () => rowsMenu(cassEl) },
+      ];
+    });
+  }
+}
+
+// The metronome: the page's beat, seen and heard — with the tape while the
+// cassette plays, on its own while it stands. Its tick goes to the speakers
+// alone; the cassette hears the mix and the inputs, never this.
+const metronome = new MetronomePane(el('metronome'), ctx, {
+  resume,
+  tape: () => {
+    const d = cassette.deck;
+    if (!d) return null;
+    const s = d.status();
+    return { pos: s.pos, speed: s.speed, sampleRate: s.sampleRate };
+  },
+}, tempo);
+
 // The listener hears what the cassette hears: the mix and the inputs, on
 // its own bus, with an analyser for its strip.
 const listenBus = ctx.createGain();
-fader.out.connect(listenBus);
+// The listener hears the record head: the floor comes through in 1's `record`.
 sources.bus.connect(listenBus);
 const analyser = ctx.createAnalyser();
 analyser.fftSize = 2048;
@@ -1627,6 +1777,37 @@ function renderFeed(): void {
         g.className = 'faint';
         g.textContent = ` · forgotten by ${gone.who ?? gone.device ?? '?'}`;
         feedLine(li, body, g);
+      } else if (e.kind === 'item' && presetOf(e)) {
+        // A rack offered to the room (UX-006f): apply it here — or, in a
+        // shared room, make it the room's — and keep it in your satchel.
+        const pre = presetOf(e);
+        if (pre) {
+          feedLine(li, `🗄 ${pre.name}`);
+          const mkChip = (label: string, fn: () => void): void => {
+            const b = document.createElement('button');
+            b.className = 'chip keytake';
+            b.textContent = label;
+            b.addEventListener('click', fn);
+            li.appendChild(b);
+          };
+          mkChip(roomPolicy === 'shared' ? "make it the room's rack" : 'apply', () => {
+            const s3 = session;
+            if (roomPolicy === 'shared' && s3) {
+              lastRackSeen = s3.windRack(pre.rack).id;
+              applyRoom();
+            } else takeRack(pre.rack);
+          });
+          if (satchelPresets().some((p) => sameRack(p.rack, pre.rack))) {
+            const got = document.createElement('span');
+            got.className = 'faint';
+            got.textContent = ' in your satchel';
+            li.appendChild(got);
+          } else {
+            mkChip('keep', () => {
+              void keepPreset(pre.name, pre.rack).then(() => renderFeed());
+            });
+          }
+        }
       } else if (e.kind === 'item') {
         feedLine(li, `🗝 ${e.body || 'something'}`);
         const di = e.data as { link?: string } | undefined;
@@ -2390,9 +2571,38 @@ linksToggle.addEventListener('click', () => {
   linksToggle.classList.toggle('on', !linksDesk.hidden);
   void renderLinksDesk();
 });
-el<HTMLButtonElement>('link-new').addEventListener('click', () => {
-  noteLinkMeta();
-  location.replace(location.pathname);
+// A fresh room is minted with its rack policy (UX-006): the choice and this
+// desk as its preset wait in sessionStorage across the reload, and the boot
+// winds the mint into the new spool. "Just a link" stays a bare, unminted
+// room — the old door, kept.
+const MINT_KEY = 'syrup.mint.v1';
+const linkNewBtn = el<HTMLButtonElement>('link-new');
+/** The chips for a fresh room: its rack policy, with `preset` (this desk, or a kept one) as its rack. */
+function newRoomCeremony(x: number, y: number, preset: RackPreset, from: string): void {
+  const go = (policy: RackPolicy | null): void => {
+    try {
+      if (policy) sessionStorage.setItem(MINT_KEY, JSON.stringify({ rack: policy, preset }));
+      else sessionStorage.removeItem(MINT_KEY);
+    } catch {
+      /* fine */
+    }
+    noteLinkMeta();
+    location.replace(location.pathname);
+  };
+  openAt(
+    x,
+    y,
+    [
+      ...POLICIES.map((pol): MenuItem => ({ kind: 'action', label: `a fresh room — rack ${pol}`, hint: `${POLICY_HINT[pol]}; ${from} is its preset`, run: () => go(pol) })),
+      { kind: 'sep' },
+      { kind: 'action', label: 'just a fresh link', hint: 'no rack minted — anyone with the key may mint it later', run: () => go(null) },
+    ],
+    'newlink',
+  );
+}
+linkNewBtn.addEventListener('click', () => {
+  const r = linkNewBtn.getBoundingClientRect();
+  newRoomCeremony(r.left, r.bottom, snapshot(layout), 'this desk');
 });
 
 // Burn everything on this device: two taps, then the tapes, the plates,
@@ -2836,6 +3046,8 @@ function narrateScene(): boolean {
  *  Nothing before the terminal exists: at awake 0 the words wait. */
 let narratedScene: string | null = null;
 function watchScene(): void {
+  // The playable floor is the session app's: the instrument does not narrate.
+  if (!basic) return;
   const sess = session;
   if (!sess) return;
   const sc = sess.scene();
@@ -2850,6 +3062,7 @@ function watchScene(): void {
 /** The parser that is barely a parser: reading is silent, speaking is
  *  loud. Returns how the words were handled, or null for plain speech. */
 function playVerb(text: string): 'silent' | 'loud' | null {
+  if (!basic) return null;
   const sess = session;
   if (!sess || !sess.scene()) return null;
   const m = /^(look|l|inventory|i|go|take)\b:?\s*(.*)$/i.exec(text.trim());
@@ -3072,7 +3285,7 @@ async function mountSpool(name: string, which: 'a' | 'b'): Promise<void> {
 }
 
 /** A branch waiting on its ceremony: who may follow? */
-let pendingBranch: { name: string } | null = null;
+let pendingBranch: { name: string; withKey?: boolean } | null = null;
 function paintBranchChoice(): void {
   const pb = pendingBranch;
   if (!pb) return;
@@ -3082,22 +3295,45 @@ function paintBranchChoice(): void {
     const b = document.createElement('button');
     b.textContent = label;
     b.addEventListener('click', () => {
-      pendingBranch = null;
-      sayHints.hidden = true;
-      sayHints.textContent = '';
-      void doBranch(pb.name, withKey);
+      pb.withKey = withKey;
+      paintBranchChoice();
+      tickerHelp(`and ${pb.name}'s rack — shared, seed or offer? minted with the room, never changed`, '#cdbcd9');
     });
     sayHints.appendChild(b);
   };
-  mk(`⇒ ${pb.name} — everyone here may follow`, true);
-  mk(`🔒 ${pb.name} — only those I bring`, false);
+  if (pb.withKey === undefined) {
+    mk(`⇒ ${pb.name} — everyone here may follow`, true);
+    mk(`🔒 ${pb.name} — only those I bring`, false);
+    return;
+  }
+  // Step two: the room's rack policy, minted with it and never changed
+  // (owner, 2026-09-04: to change it, fork again).
+  for (const pol of POLICIES) {
+    const b = document.createElement('button');
+    b.textContent = `${POLICY_GLYPH[pol]} ${pol} — ${POLICY_HINT[pol]}`;
+    b.addEventListener('click', () => {
+      pendingBranch = null;
+      sayHints.hidden = true;
+      sayHints.textContent = '';
+      void doBranch(pb.name, pb.withKey ?? false, pol);
+    });
+    sayHints.appendChild(b);
+  }
 }
+
+/** The three ways a room's rack meets a visitor's desk, in a few words. */
+const POLICY_HINT: Record<RackPolicy, string> = {
+  shared: 'one rack; every move by anyone moves everyone',
+  seed: 'seats you once; then yours here, unless you follow',
+  offer: 'never adopted; apply it by hand',
+};
+const POLICY_GLYPH: Record<RackPolicy, string> = { shared: '⇄', seed: '⚘', offer: '☞' };
 
 /** Branch a new room off this one (VISION phase 3): provenance wound both
  *  ways — a sealed `home` in the child, an `offshoot` door here at the
  *  chosen grade. The child is left after a beat; its data rides this
  *  device until first visited. */
-async function doBranch(name: string, withKey: boolean): Promise<void> {
+async function doBranch(name: string, withKey: boolean, policy: RackPolicy): Promise<void> {
   const sess = session;
   if (!sess) {
     tickerHelp('no room yet — still starting');
@@ -3111,6 +3347,9 @@ async function doBranch(name: string, withKey: boolean): Promise<void> {
       relay = undefined;
     }
     const child = await newSpool({ author: sess.device, ...(relay ? { relay } : {}) });
+    // The root first: the child's rack policy and its preset — this desk as
+    // it stands (UX-006). Then the way home.
+    child.wind({ kind: KIND_MINT, data: { device: sess.device, who: sess.who, rack: policy, preset: snapshot(layout) } });
     child.wind({
       kind: 'spool',
       body: aliasCache || sess.spool.code,
@@ -3119,7 +3358,7 @@ async function doBranch(name: string, withKey: boolean): Promise<void> {
     const childLink = child.share();
     labelLink(child.code, name);
     sess.windSpool(name, withKey ? childLink : sealLink(childLink), 'offshoot');
-    tickerHelp(`${name} branched off — its door stands in the chat${withKey ? '' : ', locked'}`, '#cdbcd9');
+    tickerHelp(`${name} branched off — rack ${policy}; its door stands in the chat${withKey ? '' : ', locked'}`, '#cdbcd9');
     renderFeed();
     void renderLinksDesk();
     void refreshLinkSpindle();
@@ -3214,6 +3453,68 @@ function handleCommand(raw: string): void {
     } else {
       tickerHelp(`you: ${deviceName() || 'unnamed — /name yourself'}`);
     }
+    return;
+  }
+  if (c === 'rack') {
+    // The rack in the room (UX-006): honor system, no spell. Bare: where the
+    // rack stands. `mint <policy>`: the room's root, once, first wins.
+    const [sub, ...rest] = arg.split(/\s+/);
+    const s2 = session;
+    if (!s2) {
+      tickerHelp('no room yet — still starting');
+      return;
+    }
+    if (!sub) {
+      tickerHelp(rackLineText(), '#cdbcd9');
+      return;
+    }
+    if (sub === 'mint') {
+      const pol = rest[0];
+      if (!isPolicy(pol)) {
+        tickerHelp('/rack mint shared | seed | offer — minted once, never changed; to change it, fork');
+        return;
+      }
+      if (s2.mint()) {
+        tickerHelp('this room is minted already — to change its rack policy, branch');
+        return;
+      }
+      s2.windMint(pol, snapshot(layout));
+      tickerHelp(`minted — rack ${pol}: ${POLICY_HINT[pol]}`, '#cdbcd9');
+      return;
+    }
+    if (sub === 'keep' || sub === 'offer') {
+      const name = rest.join(' ').trim().slice(0, 40);
+      if (!name) {
+        tickerHelp(`name it: /rack ${sub} <name>`);
+        return;
+      }
+      if (sub === 'keep') {
+        void keepPreset(name, snapshot(layout)).then((kept) => tickerHelp(kept ? `🗄 ${name} is in your satchel` : `🗄 that rack is in your satchel already`, '#7ee787'));
+      } else {
+        s2.windItem(name, { item: 'preset', rack: snapshot(layout) });
+        tickerHelp(`🗄 ${name} lies in the room — anyone here may apply it or keep it`, '#cdbcd9');
+        renderFeed();
+      }
+      return;
+    }
+    if (sub === 'apply') {
+      const name = rest.join(' ').trim();
+      const found = findPreset(name);
+      if (!found) {
+        tickerHelp(name ? `no rack called ${name} here or in your satchel` : '/rack apply <name> — a rack from this room or your satchel');
+        return;
+      }
+      takeRack(found.rack);
+      tickerHelp(`🗄 ${found.name} — applied${roomPolicy === 'shared' ? ' (the room follows)' : ''}`, '#cdbcd9');
+      return;
+    }
+    if (sub === 'presets') {
+      const here = roomPresets().map((p) => p.name);
+      const mine = satchelPresets().map((p) => p.name);
+      tickerHelp(`racks here: ${here.join(', ') || 'none'} · in your satchel: ${mine.join(', ') || 'none'}`, '#cdbcd9');
+      return;
+    }
+    tickerHelp('/rack — where it stands · mint <shared|seed|offer> · keep <name> · offer <name> · apply <name> · presets');
     return;
   }
   if (c === 'branch' && hasSpell('/branch')) {
@@ -3487,7 +3788,7 @@ el<HTMLButtonElement>('say-send').addEventListener('click', () => {
 // (owner, 2026-08-31). Typing a command lights the box; chips above it
 // list what could come next; Tab takes the completion — the whole word
 // when one fits, the longest common prefix when several do.
-const BASE_COMMANDS = ['/spool', '/go', '/open', '/tunnel'];
+const BASE_COMMANDS = ['/spool', '/go', '/open', '/tunnel', '/rack'];
 function commandList(): string[] {
   return [...BASE_COMMANDS, ...spells()];
 }
@@ -3507,6 +3808,26 @@ function completionsFor(text: string): Comp | null {
     return { items, full: (v) => `${v} `, partial: (v) => v };
   }
   const cmd = text.slice(0, sp).toLowerCase();
+  if (cmd === '/rack') {
+    const rest = text.slice(sp + 1).trimStart();
+    const sp2 = rest.indexOf(' ');
+    if (sp2 === -1) {
+      const items = ['mint', 'keep', 'offer', 'apply', 'presets'].filter((w) => w.startsWith(rest.toLowerCase()));
+      return { items, full: (v) => `/rack ${v} `, partial: (v) => `/rack ${v}` };
+    }
+    const sub = rest.slice(0, sp2).toLowerCase();
+    const a2 = rest.slice(sp2 + 1).trimStart().toLowerCase();
+    if (sub === 'mint') {
+      const items = POLICIES.filter((w) => w.startsWith(a2));
+      return { items, full: (v) => `/rack mint ${v}`, partial: (v) => `/rack mint ${v}` };
+    }
+    if (sub === 'apply') {
+      const names = [...new Set([...roomPresets(), ...satchelPresets()].map((p) => p.name))];
+      const items = names.filter((nn) => nn.toLowerCase().startsWith(a2)).slice(0, 8);
+      return { items, full: (v) => `/rack apply ${v}`, partial: (v) => `/rack apply ${v}` };
+    }
+    return null;
+  }
   if (cmd !== '/go' && cmd !== '/open' && cmd !== '/tunnel') return null;
   const arg = text
     .slice(sp + 1)
@@ -3753,6 +4074,24 @@ Session.start()
   .then((s) => {
     session = s;
     for (const cb of onSessionReady) cb(s);
+    // A brand-new room the new-link ceremony asked to mint: its root, first.
+    if (s.fresh) {
+      try {
+        const raw = sessionStorage.getItem(MINT_KEY);
+        if (raw) {
+          sessionStorage.removeItem(MINT_KEY);
+          const m = JSON.parse(raw) as { rack?: unknown; preset?: unknown };
+          const preset = parseRack(m.preset, CARD_IDS);
+          if (isPolicy(m.rack) && preset) {
+            s.windMint(m.rack, preset);
+            tickerHelp(`a fresh room, minted — rack ${m.rack}: ${POLICY_HINT[m.rack]}`, '#cdbcd9');
+          }
+        }
+      } catch {
+        /* fine */
+      }
+    }
+    rackMem = loadRackMem(s.spool.code, CARD_IDS);
     s.onChange(() => {
       renderLink();
       watchBus();
@@ -3762,8 +4101,10 @@ Session.start()
       rebuildStape();
       noteLinkMeta();
       watchScene();
+      watchRack();
     });
     watchScene();
+    watchRack();
     receiveMarks();
     rebuildStape();
     // Presence: say who this device is, and hear who else is here.
@@ -3785,6 +4126,8 @@ Session.start()
       watchPeers();
       void renderLinksDesk();
       renderHands();
+      renderLifts();
+      watchFollowed();
       noteLinkMeta();
     });
     noteLinkMeta();
@@ -3814,12 +4157,24 @@ Session.start()
 
 const micBtn = el<HTMLButtonElement>('mic');
 const tabBtn = el<HTMLButtonElement>('tab');
-const hearBtn = el<HTMLButtonElement>('hear');
-hearBtn.addEventListener('click', () => {
-  resume();
-  sources.hear(!sources.hearing);
-  hearBtn.classList.toggle('on', sources.hearing);
-});
+// The patch panel (UX-007): each input's switches — record, hear, send —
+// one button a pin; the welded pins (in 1 is always heard, in 2 is never
+// sent) have no button. The send's level rides `.sendlevel`.
+const pinBtns = Array.from(el('cassette').querySelectorAll<HTMLButtonElement>('.pt'));
+const paintPins = (): void => {
+  for (const b of pinBtns) b.classList.toggle('on', sources.pin(b.dataset['in'] as Input, b.dataset['to'] as Dest));
+};
+for (const b of pinBtns) {
+  b.addEventListener('click', () => {
+    resume();
+    const i = b.dataset['in'] as Input;
+    const d = b.dataset['to'] as Dest;
+    sources.setPin(i, d, !sources.pin(i, d));
+    paintPins();
+  });
+}
+paintPins();
+const sendLevelEl = el('sendlevel');
 const sourceNote = el('source-note');
 if (!Sources.tabPossible) {
   tabBtn.disabled = true;
@@ -4171,8 +4526,10 @@ const bootAll = (async () => {
     await platifyAttached(uiB).catch(() => undefined);
   });
   const c = await bootDeck(ctx, DECK_C, ctx.destination);
-  fader.out.connect(c.engine.node);
   sources.bus.connect(c.engine.node);
+  // The cassette's own playback joins the send, unpatched (SOFA.md §2: the
+  // send is the mic, in 1 and the cassette playing back — never in 2).
+  c.engine.node.connect(sources.send);
   cassette.attach(c);
   const l = await bootDeck(ctx, DECK_L, ctx.destination);
   listenBus.connect(l.engine.node);
@@ -4184,20 +4541,344 @@ const bootAll = (async () => {
 
 // ------------------------------------------------------------------ the stage
 //
-// Cards tiled like windows. Opt-in: the footer's 'arrange' switch shows the
-// grips and the minimise / hide buttons and lets a card be dragged onto
-// another — the zone it would land in is shown as you go. Off, nothing here
-// reacts to a hand.
+// Cards tiled like windows — a RACK (owner, 2026-09-04: "you should always
+// be able to arrange your desk"). On the desk every card's header is a grip:
+// drag it onto another and the zone it would land in is shown as you go;
+// a LOCK on a card keeps it where it is (movement only — it still minimises
+// and hides). On a phone the pages keep their swipe and nothing lifts.
 
-const CARD_IDS = ['deck-a', 'cassette', 'crate', 'session', 'listener', 'xfade', 'links', 'tape-xfade', 'tape-links', 'tape-panels', 'deck-b'];
+const CARD_IDS = ['deck-a', 'cassette', 'metronome', 'crate', 'session', 'listener', 'xfade', 'links', 'tape-xfade', 'tape-links', 'tape-panels', 'deck-b'];
+/** Whether headers lift: the desk in full mode. Set by paintStage. */
 let arranging = false;
 const cards = new Map<string, HTMLElement>(CARD_IDS.map((id) => [id, el(id)]));
 const stage = el('stage');
 let layout: LayoutState = loadLayout(CARD_IDS);
+
+// ------------------------------------------------------------------ the rack in the room (UX-006)
+//
+// `layout` is what the stage paints. Where a move goes — the browser's own
+// desk, this device's desk in this room, or the room itself — is the room's
+// minted policy (src/ui/rack.ts). `personal` is the browser's desk, which
+// no minted room ever touches: leave the room and it is back.
+let personal: LayoutState = layout;
+let rackMem: RackMem = { ...EMPTY_MEM };
+let roomPolicy: RackPolicy | null = null;
+let lastSource: Source = 'personal';
+let lastRackSeen: string | null = null;
+let lastMintSeen: string | null = null;
+let rackWatched = false;
+let lastShownRack: RackPreset | null = null;
+const rackLineEl = el('rackline');
+
+/** What the room says about its rack, read off the spool and the people in it. */
+function roomRack(): RoomRack {
+  const s = session;
+  if (!s) return { policy: null, preset: null, live: null };
+  const mint = s.mint();
+  const md = mint ? (mint.data as { rack?: unknown; preset?: unknown }) : null;
+  const policy = md && isPolicy(md.rack) ? md.rack : null;
+  const preset = md ? parseRack(md.preset, CARD_IDS) : null;
+  const r = s.rack();
+  const live = r ? parseRack((r.data as { rack?: unknown }).rack, CARD_IDS) : null;
+  const shown: Record<string, RackPreset> = {};
+  for (const pr of s.peers()) {
+    const v = pr.rack ? parseRack(pr.rack, CARD_IDS) : null;
+    if (v) shown[pr.device] = v;
+  }
+  return { policy, preset, live, shown };
+}
+
+function whoOf(device: string): string {
+  return session?.peers().find((p) => p.device === device)?.who ?? device;
+}
+
+/** The cards in page order, as paintStage shows them. */
+function shownOrder(): string[] {
+  return leaves(layout.tree).filter((id) => (basic ? id === 'session' : !layout.hidden.includes(id) && !(narrow.matches && (id === 'links' || id.startsWith('tape-')))));
+}
+
+/** Tell the room what this desk shows (seed / offer / unminted: a person
+ *  may follow it); once per change, so presence is not churned. */
+function presenceRack(): void {
+  const s = session;
+  if (!s) return;
+  if (roomPolicy === 'shared') {
+    if (lastShownRack !== null) {
+      lastShownRack = null;
+      s.setRackPresence(null);
+    }
+    return;
+  }
+  const snap = snapshot(layout);
+  if (sameRack(snap, lastShownRack)) return;
+  lastShownRack = snap;
+  s.setRackPresence(snap);
+}
+
+/** The desk the room gives this device, painted if it differs. */
+function applyRoom(): void {
+  const s = session;
+  if (!s) return;
+  const room = roomRack();
+  roomPolicy = room.policy;
+  const r = resolve(room, rackMem, personal);
+  if (r.mem !== rackMem) {
+    rackMem = r.mem;
+    saveRackMem(s.spool.code, rackMem);
+  }
+  lastSource = r.source;
+  const same = sameRack(snapshot(r.layout), snapshot(layout)) && r.layout.locked.join('|') === layout.locked.join('|');
+  if (!same) {
+    // On a phone the page you were on stays the page you are on.
+    const cur = narrow.matches ? (shownOrder()[page] ?? null) : null;
+    layout = r.layout;
+    paintStage();
+    if (cur) {
+      const i = shownOrder().indexOf(cur);
+      if (i >= 0 && i !== page) goPage(i);
+    }
+  }
+  presenceRack();
+  paintRackLine();
+}
+
+/** A move on this desk, routed by the room's policy. Every layout change goes through here. */
+function commitLayout(): void {
+  const s = session;
+  const fx = onMove(roomPolicy, layout);
+  if (fx.personal || !s) {
+    personal = layout;
+    saveLayout(layout);
+  }
+  if (fx.memory && s) {
+    rackMem = { ...rackMem, local: layout };
+    saveRackMem(s.spool.code, rackMem);
+  }
+  if (fx.hello && s) presenceRack();
+  if (fx.wind && s) lastRackSeen = s.windRack(fx.wind).id;
+  paintStage();
+  paintRackLine();
+}
+
+/** The room's rack or its mint changed: bus it if someone else moved it, then re-resolve. */
+function watchRack(): void {
+  const s = session;
+  if (!s) return;
+  const mint = s.mint();
+  const r = s.rack();
+  const mid = mint?.id ?? null;
+  const rid = r?.id ?? null;
+  if (rackWatched && mid === lastMintSeen && rid === lastRackSeen) return;
+  const firstLook = !rackWatched;
+  rackWatched = true;
+  const rackChanged = rid !== lastRackSeen;
+  lastMintSeen = mid;
+  lastRackSeen = rid;
+  if (!firstLook && rackChanged && r) {
+    const d = r.data as { device?: string; who?: string };
+    const fresh = Date.now() - r.createdAt < 60000;
+    if (d.device !== s.device && fresh) {
+      const md = mint ? (mint.data as { rack?: unknown }) : null;
+      const pol = md && isPolicy(md.rack) ? md.rack : null;
+      busSay(pol === 'shared' ? `${d.who ?? 'someone'} moved the room's rack` : `${d.who ?? 'someone'} moved the room's rack — apply it from a module menu`, colorOf(d.device ?? ''));
+    }
+  }
+  applyRoom();
+}
+
+/** Someone this device follows showed a new desk (seed): re-resolve. */
+function watchFollowed(): void {
+  if (roomPolicy === 'seed' && rackMem.follow && rackMem.follow !== 'room') applyRoom();
+}
+
+/** Where the rack stands, in a line. */
+function rackLineText(): string {
+  const s = session;
+  if (!s) return 'rack: no room yet';
+  const mint = s.mint();
+  const r = s.rack();
+  const by = (e: Entry | null): string => (e ? ((e.data as { who?: string }).who ?? 'someone') : '');
+  const moved = r ? ` · last moved by ${by(r)}` : '';
+  if (!mint) return `rack: not minted — your own desk${r ? moved : ''}`;
+  const minted = `minted by ${by(mint)}`;
+  switch (roomPolicy ?? 'offer') {
+    case 'shared':
+      return `rack: shared — everyone follows · ${minted}${moved}`;
+    case 'seed': {
+      const f = rackMem.follow === 'room' ? 'following the room' : rackMem.follow ? `following ${whoOf(rackMem.follow)}` : 'yours here';
+      return `rack: seed · ${f} · ${minted}${moved}`;
+    }
+    default:
+      return `rack: offer · ${minted}${moved}`;
+  }
+}
+
+function paintRackLine(): void {
+  rackLineEl.textContent = session ? rackLineText() : '';
+  rackLineEl.hidden = basic || !session;
+}
+
+/** Back where it started, by policy: the personal desk; this device's desk
+ *  in the room (seed); or the room's rack as minted (shared — it winds). */
+function resetDesk(): void {
+  const s = session;
+  const room = roomRack();
+  if (roomPolicy === 'shared' && s) {
+    if (room.preset) lastRackSeen = s.windRack(room.preset).id;
+    applyRoom();
+    return;
+  }
+  if (roomPolicy === 'seed' && s) {
+    layout = room.preset ? applyRack(room.preset, layout) : { ...defaultLayout(CARD_IDS), locked: layout.locked };
+    commitLayout();
+    return;
+  }
+  resetLayout();
+  layout = loadLayout(CARD_IDS);
+  personal = layout;
+  paintStage();
+  paintRackLine();
+}
+
+function setFollow(f: RackMem['follow']): void {
+  const s = session;
+  if (!s) return;
+  rackMem = { ...rackMem, follow: f };
+  saveRackMem(s.spool.code, rackMem);
+  applyRoom();
+}
+
+/** A rack offered (the room's, or a person's) taken onto this desk by hand. */
+function takeRack(p: RackPreset): void {
+  layout = applyRack(p, layout);
+  commitLayout();
+}
+
+/** The rack submenu of every module menu: the room's policy, by hand. */
+function rackMenuItems(): MenuItem[] {
+  const s = session;
+  if (!s) return [{ kind: 'action', label: 'no room yet', disabled: () => true, run: () => undefined }];
+  const room = roomRack();
+  const items: MenuItem[] = [];
+  const peers = s.peers();
+  const roomRackValue = room.live ?? room.preset;
+  const mintItems = (): MenuItem[] =>
+    POLICIES.map((pol) => ({ kind: 'action', label: `mint this room — ${pol}`, hint: `${POLICY_HINT[pol]}; this desk is its preset`, run: () => handleCommand(`/rack mint ${pol}`) }));
+  const applyPeers = (): MenuItem[] => peers.filter((pr) => pr.rack).map((pr) => ({ kind: 'action', label: `apply ${pr.who}'s rack`, run: () => takeRack(parseRack(pr.rack, CARD_IDS) ?? snapshot(layout)) }));
+  switch (room.policy) {
+    case null:
+      items.push({ kind: 'action', label: "apply the room's rack", hint: 'someone left one here', disabled: () => !roomRackValue, run: () => roomRackValue && takeRack(roomRackValue) });
+      items.push(...applyPeers(), { kind: 'sep' }, ...mintItems());
+      break;
+    case 'offer':
+      items.push({ kind: 'action', label: "apply the room's rack", hint: room.live ? 'as last moved' : 'as minted', disabled: () => !roomRackValue, run: () => roomRackValue && takeRack(roomRackValue) });
+      items.push(...applyPeers());
+      break;
+    case 'seed':
+      items.push({ kind: 'action', label: 'follow the room', hint: 'its rack, as it moves', checked: () => rackMem.follow === 'room', run: () => setFollow(rackMem.follow === 'room' ? null : 'room') });
+      for (const pr of peers) items.push({ kind: 'action', label: `follow ${pr.who}`, hint: pr.rack ? 'their desk, as it moves' : 'their desk, once it shows', checked: () => rackMem.follow === pr.device, run: () => setFollow(rackMem.follow === pr.device ? null : pr.device) });
+      items.push({ kind: 'sep' });
+      items.push({ kind: 'action', label: "make mine the room's rack", hint: 'winds this desk for the room', run: () => { lastRackSeen = s.windRack(snapshot(layout)).id; applyRoom(); } });
+      items.push({ kind: 'action', label: 'back to the preset', hint: 'as minted, here only', disabled: () => !room.preset, run: () => resetDesk() });
+      break;
+    case 'shared':
+      items.push({ kind: 'action', label: 'put it back as minted', hint: 'winds the preset for everyone', disabled: () => !room.preset, run: () => resetDesk() });
+      items.push({ kind: 'action', label: "the room's rack — everyone follows", disabled: () => true, run: () => undefined });
+      break;
+  }
+  // Presets as things: keep this rack, offer it to the room, and the ones kept.
+  items.push({ kind: 'sep' });
+  const ask = (prefix: string): void => {
+    sayInput.value = prefix;
+    sayInput.focus();
+    sayInput.dispatchEvent(new Event('input'));
+  };
+  items.push({ kind: 'action', label: 'keep this rack as…', hint: 'in your satchel, by name', run: () => ask('/rack keep ') });
+  items.push({ kind: 'action', label: 'offer this rack to the room…', hint: 'lies in the chat for anyone to apply or keep', run: () => ask('/rack offer ') });
+  const kept = satchelPresets();
+  if (kept.length > 0) {
+    items.push({
+      kind: 'sub',
+      label: 'your presets',
+      hint: `${String(kept.length)} in the satchel`,
+      items: () =>
+        kept.flatMap((p): MenuItem[] => [
+          { kind: 'action', label: `apply ${p.name}`, run: () => takeRack(p.rack) },
+          { kind: 'action', label: `a fresh room from ${p.name}…`, hint: 'minted with its policy, this preset its rack', run: () => newRoomCeremony(innerWidth / 2 - 100, 80, p.rack, p.name) },
+        ]),
+    });
+  }
+  return items;
+}
+
+// ---- presets as things (UX-006f): a rack kept in the satchel or offered to a room.
+
+/** A preset item, parsed to this build's cards, or null for any other item. */
+function presetOf(e: Entry): { name: string; rack: RackPreset; entry: Entry } | null {
+  const d = e.data as { item?: unknown; rack?: unknown };
+  if (d.item !== 'preset') return null;
+  const rack = parseRack(d.rack, CARD_IDS);
+  return rack ? { name: e.body || 'a rack', rack, entry: e } : null;
+}
+
+/** Racks offered in this room, newest first. */
+function roomPresets(): { name: string; rack: RackPreset; entry: Entry }[] {
+  const s = session;
+  if (!s) return [];
+  return s
+    .items()
+    .map(presetOf)
+    .filter((p): p is { name: string; rack: RackPreset; entry: Entry } => p !== null)
+    .reverse();
+}
+
+/** Racks kept in the satchel (when it is open), newest first. */
+function satchelPresets(): { name: string; rack: RackPreset; entry: Entry }[] {
+  const st = satchel;
+  if (!st) return [];
+  return st.entries
+    .filter((e) => e.kind === 'item' && !Session.goneOf(e))
+    .map(presetOf)
+    .filter((p): p is { name: string; rack: RackPreset; entry: Entry } => p !== null)
+    .reverse();
+}
+
+/** Keep a rack in the satchel; false when the same rack is there already. */
+async function keepPreset(name: string, rack: RackPreset): Promise<boolean> {
+  const st = await openSatchel(true);
+  if (!st) return false;
+  if (satchelPresets().some((p) => sameRack(p.rack, rack))) return false;
+  st.wind({ kind: 'item', body: name, data: { item: 'preset', rack } });
+  return true;
+}
+
+/** A rack by name: this room first, then the satchel; exact, then by prefix. */
+function findPreset(name: string): { name: string; rack: RackPreset } | null {
+  const all = [...roomPresets(), ...satchelPresets()];
+  const n = name.trim().toLowerCase();
+  if (!n) return null;
+  return all.find((p) => p.name.toLowerCase() === n) ?? all.find((p) => p.name.toLowerCase().startsWith(n)) ?? null;
+}
+
+/** `✋ who` on a card someone else is lifting — a soft lock, display only. */
+function renderLifts(): void {
+  const peers = session?.peers() ?? [];
+  for (const [id, card] of cards) {
+    const span = card.querySelector<HTMLElement>(':scope > header .lifting-by');
+    if (!span) continue;
+    const hand = peers.find((pr) => pr.lifting === id);
+    span.hidden = !hand;
+    if (hand) {
+      span.textContent = `✋ ${hand.who}`;
+      span.style.color = colorOf(hand.device);
+    }
+  }
+}
 const CARD_NAMES: Record<string, string> = {
   'deck-a': 'deck A',
   'deck-b': 'deck B',
-  cassette: 'cassette',
+  cassette: 'console',
+  metronome: 'metronome',
   crate: 'crate',
   session: 'session',
   listener: 'listener',
@@ -4229,6 +4910,8 @@ function paintStage(): void {
     if (t) tree = t;
   }
   document.body.classList.toggle('paged', narrow.matches);
+  arranging = !basic && !narrow.matches;
+  document.body.classList.toggle('arranging', arranging);
   if (narrow.matches) {
     // Pages: the cards in the tree's order, one per page, a bar to move.
     stage.textContent = '';
@@ -4271,6 +4954,14 @@ function paintStage(): void {
   renderWorld();
   for (const [id, card] of cards) {
     card.classList.toggle('min', layout.minimised.includes(id));
+    card.classList.toggle('locked', layout.locked.includes(id));
+    const lock = card.querySelector<HTMLButtonElement>(':scope > header .cardctl .lock');
+    if (lock) {
+      const on = layout.locked.includes(id);
+      lock.textContent = on ? '🔒' : '🔓';
+      lock.title = on ? 'locked in place — tap to let it move' : 'lock it in place (it still minimises and hides)';
+      lock.classList.toggle('on', on);
+    }
     if (layout.hidden.includes(id)) card.remove();
   }
   const list = el('hiddenlist');
@@ -4281,8 +4972,7 @@ function paintStage(): void {
     b.addEventListener('click', () => {
       layout.hidden = layout.hidden.filter((h) => h !== id);
       if (!leaves(layout.tree).includes(id)) layout.tree = move(layout.tree, id, leaves(layout.tree)[0] ?? id, 'right');
-      saveLayout(layout);
-      paintStage();
+      commitLayout();
     });
     list.appendChild(b);
   }
@@ -4677,7 +5367,7 @@ function watchPeers(): void {
   busPeers = now;
 }
 
-// The console — say, talk, the pending memo, the presence bar — follows
+// The terminal (the chat: say, talk, the pending memo, the presence bar) follows
 // the person in basic: it docks under the stage and stands on every page.
 const consoleEl = el('console');
 function seatConsole(dock: boolean): void {
@@ -4751,6 +5441,7 @@ fineTickler.feed('fine', () => [
 const ttickler = new Tickler(el<HTMLCanvasElement>('ttickler'), 18);
 ttickler.feed('tape', () => [{ text: 'C ', color: '#e0a53d', go: () => goToCard('cassette') }, { text: cassette.tickerText, go: () => goToCard('cassette') }], 40);
 ttickler.feed('tempo', () => [{ text: `${String(tempo.get().bpm)} bpm · ${String(tempo.get().meter.beats)}/${String(tempo.get().meter.unit)}`, go: () => goToCard('cassette') }], 14);
+ttickler.feed('metronome', () => [{ text: 'M ', color: '#a05ad6', go: () => goToCard('metronome') }, { text: metronome.tickerText, go: () => goToCard('metronome') }], 16);
 ttickler.feed('listener', () => [{ text: 'L ', color: '#e5533d', go: () => goToCard('listener') }, { text: listenerTickerText(), go: () => goToCard('listener') }], 30);
 
 // ------------------------- the spindles: non-looping tapes with a playhead
@@ -4816,8 +5507,7 @@ spPanels.list(() =>
           if (layout.hidden.includes(id)) {
             layout.hidden = layout.hidden.filter((h) => h !== id);
             if (!leaves(layout.tree).includes(id)) layout.tree = move(layout.tree, id, leaves(layout.tree)[0] ?? id, 'right');
-            saveLayout(layout);
-            paintStage();
+            commitLayout();
           }
           goToCard(id);
         },
@@ -4934,7 +5624,11 @@ for (const card of cards.values()) {
   });
 }
 
-// Each card's header grows a grip and its controls.
+// Each card's header grows a grip, a menu bar and its controls. The bar
+// (UX-003) is the same shape on every module: `module` (the card's place on
+// the rack) and, where the face has rows, `settings` — the rows read as
+// menus, driving the same buttons, so the faces stay as they are.
+const menuBars = new Map<string, MenuBar>();
 for (const [id, card] of cards) {
   const header = card.querySelector(':scope > header');
   if (!header) continue;
@@ -4942,6 +5636,73 @@ for (const [id, card] of cards) {
   grip.className = 'grip';
   grip.textContent = '⋮⋮';
   header.prepend(grip);
+  const moduleMenu = (): MenuItem[] => {
+    const order = leaves(layout.tree).filter((l) => !layout.hidden.includes(l));
+    const i = order.indexOf(id);
+    const prev = i > 0 ? order[i - 1] : undefined;
+    const next = i >= 0 && i < order.length - 1 ? order[i + 1] : undefined;
+    const locked = layout.locked.includes(id);
+    const shift = (target: string | undefined, zone: Zone): void => {
+      if (!target || locked) return;
+      layout.tree = move(layout.tree, id, target, zone);
+      commitLayout();
+    };
+    return [
+      {
+        kind: 'action',
+        label: locked ? 'locked in place' : 'lock in place',
+        hint: 'movement only — it still minimises and hides',
+        checked: () => layout.locked.includes(id),
+        run: () => {
+          layout.locked = layout.locked.includes(id) ? layout.locked.filter((l) => l !== id) : [...layout.locked, id];
+          commitLayout();
+        },
+      },
+      {
+        kind: 'action',
+        label: 'minimised',
+        hint: 'just the header',
+        checked: () => layout.minimised.includes(id),
+        run: () => {
+          layout.minimised = layout.minimised.includes(id) ? layout.minimised.filter((m) => m !== id) : [...layout.minimised, id];
+          commitLayout();
+        },
+      },
+      {
+        kind: 'action',
+        label: 'hide',
+        hint: 'the footer and the panels tape bring it back',
+        run: () => {
+          if (!layout.hidden.includes(id)) layout.hidden = [...layout.hidden, id];
+          commitLayout();
+        },
+      },
+      { kind: 'sep' },
+      { kind: 'action', label: `move before ${prev ? (CARD_NAMES[prev] ?? prev) : '—'}`, disabled: () => !prev || locked || narrow.matches, run: () => shift(prev, 'left') },
+      { kind: 'action', label: `move after ${next ? (CARD_NAMES[next] ?? next) : '—'}`, disabled: () => !next || locked || narrow.matches, run: () => shift(next, 'right') },
+      { kind: 'action', label: `stack above ${prev ? (CARD_NAMES[prev] ?? prev) : '—'}`, disabled: () => !prev || locked || narrow.matches, run: () => shift(prev, 'top') },
+      { kind: 'action', label: `stack below ${next ? (CARD_NAMES[next] ?? next) : '—'}`, disabled: () => !next || locked || narrow.matches, run: () => shift(next, 'bottom') },
+      { kind: 'sep' },
+      {
+        kind: 'action',
+        label: 'reset the desk',
+        hint: roomPolicy === 'shared' ? 'the rack as minted, for everyone' : roomPolicy === 'seed' ? "the room's preset, here" : 'every card back where it started, unlocked',
+        run: () => resetDesk(),
+      },
+      { kind: 'sep' },
+      { kind: 'sub', label: 'rack', hint: rackLineText(), items: rackMenuItems },
+    ];
+  };
+  const menus = [{ id: 'module', label: 'module', items: moduleMenu }];
+  if (card.querySelector('.row[data-role]')) menus.push({ id: 'settings', label: 'settings', items: () => rowsMenu(card) });
+  const h2 = header.querySelector(':scope > h2');
+  menuBars.set(id, new MenuBar(header as HTMLElement, menus, h2 ? h2.nextSibling : null));
+  const lift = document.createElement('span');
+  lift.className = 'lifting-by';
+  lift.hidden = true;
+  header.appendChild(lift);
+  // Right-click / long-press on the header: the module menu, at the pointer.
+  onContext(header as HTMLElement, () => (arranging || narrow.matches ? moduleMenu() : null));
   const ctl = document.createElement('span');
   ctl.className = 'cardctl';
   const mk = (label: string, title: string, fn: () => void): void => {
@@ -4954,15 +5715,19 @@ for (const [id, card] of cards) {
     });
     ctl.appendChild(b);
   };
+  mk('🔓', 'lock it in place', () => {
+    layout.locked = layout.locked.includes(id) ? layout.locked.filter((l) => l !== id) : [...layout.locked, id];
+    commitLayout();
+  });
+  const lockBtn = ctl.lastElementChild;
+  if (lockBtn) lockBtn.classList.add('lock');
   mk('▾', 'minimise to the header', () => {
     layout.minimised = layout.minimised.includes(id) ? layout.minimised.filter((m) => m !== id) : [...layout.minimised, id];
-    saveLayout(layout);
-    paintStage();
+    commitLayout();
   });
   mk('×', 'hide (the footer brings it back)', () => {
     if (!layout.hidden.includes(id)) layout.hidden = [...layout.hidden, id];
-    saveLayout(layout);
-    paintStage();
+    commitLayout();
   });
   header.appendChild(ctl);
 }
@@ -4985,19 +5750,10 @@ if (basic) {
   void renderLinksDesk();
 }
 
-const arrangeBtn = el<HTMLButtonElement>('arrange');
-arrangeBtn.addEventListener('click', () => {
-  arranging = !arranging;
-  document.body.classList.toggle('arranging', arranging);
-  arrangeBtn.classList.toggle('on', arranging);
-});
-el<HTMLButtonElement>('layout-reset').addEventListener('click', () => {
-  resetLayout();
-  layout = loadLayout(CARD_IDS);
-  paintStage();
-});
+el<HTMLButtonElement>('layout-reset').addEventListener('click', () => resetDesk());
 
-// The drag: a card's header, while arranging. The hint box shows the zone.
+// The drag: a card's header, on the desk; a locked card does not lift, and
+// nothing lands ON a locked card (that would move it) — beside it is fine.
 const hint = el('drop-hint');
 const ghost = el('ghost');
 let lifting: { id: string; pointerId: number } | null = null;
@@ -5015,9 +5771,10 @@ for (const [id, card] of cards) {
   const header = card.querySelector<HTMLElement>(':scope > header');
   if (!header) continue;
   header.addEventListener('pointerdown', (e) => {
-    if (!arranging || (e.target as HTMLElement).closest('button')) return;
+    if (!arranging || layout.locked.includes(id) || (e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     lifting = { id, pointerId: e.pointerId };
+    session?.setLifting(id);
     card.classList.add('lifting');
     ghost.textContent = CARD_NAMES[id] ?? id;
     ghost.style.display = 'block';
@@ -5039,6 +5796,11 @@ for (const [id, card] of cards) {
     }
     const r = target.getBoundingClientRect();
     const zone = zoneAt(r, e.clientX, e.clientY);
+    if (zone === 'swap' && layout.locked.includes(target.id)) {
+      over = null;
+      hint.style.display = 'none';
+      return;
+    }
     over = { id: target.id, zone };
     const box =
       zone === 'left'
@@ -5058,13 +5820,13 @@ for (const [id, card] of cards) {
   });
   const drop = (): void => {
     if (!lifting || lifting.id !== id) return;
+    session?.setLifting(null);
     card.classList.remove('lifting');
     ghost.style.display = 'none';
     hint.style.display = 'none';
     if (over) {
       layout.tree = move(layout.tree, id, over.id, over.zone);
-      saveLayout(layout);
-      paintStage();
+      commitLayout();
     }
     lifting = null;
     over = null;
@@ -5116,13 +5878,24 @@ addEventListener('pagehide', () => {
   for (const d of [uiA.deck, uiB.deck, cassette.deck, listener.deck]) if (d) releaseDeck(d);
 });
 
+/** The send's meter on the console: how loud what you hand out is. */
+function paintSendLevel(): void {
+  const bar = sendLevelEl.firstElementChild as HTMLElement | null;
+  if (!bar) return;
+  const p = sources.sendPeak();
+  bar.style.width = `${String(Math.min(100, Math.round(p * 100)))}%`;
+  sendLevelEl.classList.toggle('hot', p > 0.98);
+}
+
 // ------------------------------------------------------------------ frame loop
 
 function frame(nowMs: number): void {
   uiA.frame(nowMs);
   uiB.frame(nowMs);
   cassette.frame();
+  metronome.frame();
   listener.frame();
+  paintSendLevel();
   player.frame();
   stape.frame();
   paintStapeRow();
@@ -5180,6 +5953,12 @@ declare global {
       tapestryFocus: () => { code: string; state: string; beads: number; walkAt: { x: number; y: number } | null; centerAt: { x: number; y: number } | null } | null;
       tapestryFrame: () => { center: string; backAt: { x: number; y: number } | null };
       tapestryDisc: () => { fmt: string; r0Err: number; r1Err: number };
+      /** A card's menu bar: `menus.get('deck-a').show('settings')`. */
+      menus: Map<string, MenuBar>;
+      /** The rack in the room: policy, where the desk came from, the page order, the room memory. */
+      rack: () => { policy: string | null; minted: boolean; source: string; order: string[]; follow: string | null; visited: boolean; line: string };
+      presets: () => { room: string[]; satchel: string[] };
+      metronome: () => { on: boolean; following: boolean; bar: number; beat: number; phase: number; bpm: number; speed: number };
       /** One UI frame, for a harness whose rAF is paused. */
       frame: (nowMs: number) => void;
       pipeline: SharePipeline;
@@ -5206,6 +5985,7 @@ window.__syrup = {
     uiA.frame(nowMs);
     uiB.frame(nowMs);
     cassette.frame(nowMs);
+    metronome.frame();
     stape.frame();
     drawStape();
     paintStapeRow();
@@ -5233,6 +6013,10 @@ window.__syrup = {
   tapestryFocus: () => recView.focusInfo(),
   tapestryFrame: () => recView.frameInfo(),
   tapestryDisc: () => recView.discProbe(),
+  menus: menuBars,
+  rack: () => ({ policy: roomPolicy, minted: !!session?.mint(), source: lastSource, order: shownOrder(), follow: rackMem.follow, visited: rackMem.visited, line: rackLineText() }),
+  presets: () => ({ room: roomPresets().map((p) => p.name), satchel: satchelPresets().map((p) => p.name) }),
+  metronome: () => ({ on: metronome.on, following: metronome.following, ...metronome.position(), bpm: metronome.metro.clock.rateAt(performance.now() / 1000) * 60, speed: metronome.metro.speedAt(performance.now() / 1000) }),
   stage: {
     paged: (force) => {
       forcePaged = force;

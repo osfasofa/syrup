@@ -4,7 +4,7 @@ const fail = [];
 const ok = (n, c, x='') => { console.log((c?'  ok ':'FAIL '), n, x); if(!c) fail.push(n); };
 const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ['microphone'] });
 const p = await c.newPage();
-await p.goto('https://prometheizz.vercel.app/');
+await p.goto('https://prometheizz.vercel.app/?mode=basic');
 await p.waitForFunction(() => !!window.__syrup, null, { timeout: 15000 });
 await p.waitForTimeout(1000);
 await p.fill('#say', 'mango');

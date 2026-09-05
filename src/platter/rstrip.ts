@@ -119,6 +119,13 @@ export class RecordStrip {
     return Math.round(first + ((clientX - r.left) / Math.max(1, r.width)) * span);
   }
 
+  /** The record frame under a screen x, inside the record; null with no record. */
+  frameAtClient(clientX: number): number | null {
+    const v = this.view;
+    if (!v) return null;
+    return Math.max(v.clip.start, Math.min(v.clip.stop, this.frameAt(clientX)));
+  }
+
   private down(e: PointerEvent): void {
     const v = this.view;
     if (!v) return;

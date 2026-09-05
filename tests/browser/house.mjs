@@ -20,6 +20,7 @@ const ok = (n, c, x = '') => {
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
 await p.addInitScript(() => {
   localStorage.setItem('syrup.awake.v1', '2');
+  if (localStorage.getItem('syrup.mode.v1') === null) localStorage.setItem('syrup.mode.v1', 'basic'); // the session app is the ground here (the instrument is the front door since 2026-09-04); a toggle's own choice sticks
   localStorage.setItem('syrup.name', 'walker');
 });
 const say = async (t, ms = 700) => {

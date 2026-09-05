@@ -101,6 +101,11 @@ export class Strip {
     return Math.round(this.pos + (t - 0.5) * this.windowFrames);
   }
 
+  /** The tape frame under a screen x, on the tape. */
+  frameAtClient(clientX: number): number {
+    return Math.max(0, Math.min(this.length, this.frameAt(clientX)));
+  }
+
   private xOf(frame: number, w: number): number {
     return (0.5 + (frame - this.pos) / this.windowFrames) * w;
   }

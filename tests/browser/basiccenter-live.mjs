@@ -6,7 +6,7 @@ const ok = (n, c, x='') => { console.log((c?'  ok ':'FAIL '), n, x); if(!c) fail
 // desktop basic: a centred phone frame
 const c = await b.newContext({ viewport: { width: 2000, height: 1200 } });
 const p = await c.newPage();
-await p.goto('https://prometheizz.vercel.app/');
+await p.goto('https://prometheizz.vercel.app/?mode=basic');
 await p.waitForFunction(() => !!window.__syrup, null, { timeout: 15000 });
 await p.waitForTimeout(1000);
 const r = await p.evaluate(() => {
@@ -40,7 +40,7 @@ await c.close();
 // the phone stays full-bleed, no frame
 const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
 const p2 = await c2.newPage();
-await p2.goto('https://prometheizz.vercel.app/');
+await p2.goto('https://prometheizz.vercel.app/?mode=basic');
 await p2.waitForFunction(() => !!window.__syrup, null, { timeout: 15000 });
 await p2.waitForTimeout(800);
 const ph = await p2.evaluate(() => ({

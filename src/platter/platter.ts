@@ -11,6 +11,7 @@
 // fling, the resting finger and the backgrounded tab; the motor is ours
 // (./motor.ts).
 import { isFling } from '@sk/motion/physics';
+import { cameraAngle, cameraFit, clampPivot, DEFAULT_PIVOT, headAngle, headPoint, nearestOnSpiral, recordAngle, Spring, type Pivot } from './arm';
 import { REST_EPS, step, TURNTABLE, type MotorSpec, type PlatterState } from './motor';
 import type { Wave } from './waveform';
 
@@ -28,14 +29,16 @@ export interface PlatterEvents {
   onEngage(): void;
   /** Motor off, hand off, and the platter has stopped. */
   onRest(): void;
+  /** The head was set down on the groove: the record should go there (0…1 of the record). */
+  onSeek(progress: number): void;
+  /** The arm's pivot was moved by hand. */
+  onPivot(p: Pivot): void;
 }
 
-/** Where the head is on the record, as the groove sees it. */
-/** The arm's angle on the screen (canvas y is down: −45° is upper right). */
-const ARM_ANGLE = -Math.PI / 4;
-/** The arm's pivot, outside the disc, in units of the canvas radius. */
-const ARM_PIVOT_ANGLE = -Math.PI / 4 + 0.1;
-const ARM_PIVOT_R = 1.27;
+/** A change of the record's angle in one frame bigger than this is a jump
+ *  (a seek, a loop wrapping, a head set down), not a turn: the spring takes
+ *  it. The hardest scratch the deck allows turns less than this per frame. */
+const JUMP_RAD = 1.0;
 
 interface GrooveLayout {
   turns: number;
@@ -49,6 +52,10 @@ interface GrooveLayout {
   spiral: (u: number) => [number, number];
   /** Groove position (0…1) to radius, honouring the cut's thinner band. */
   radial: (u: number) => number;
+  /** Radius back to groove position — the head set down at a radius. */
+  radialInv: (rad: number) => number;
+  /** Groove position back to record time: the inverse of `m`. */
+  unmap: (u: number) => number;
 }
 
 export interface GrooveMark {
@@ -160,6 +167,23 @@ export class Platter {
   private lastSent = NaN;
   private engaged = false;
   enabled = true;
+  /** The camera, on the arm: 0 sits still (the platter turns under a fixed
+   *  arm), 1 rides the platter (the platter still, the head and the arm go
+   *  round it). Between, the platter is seen turning that much slower. */
+  camera = 0;
+  /** The arm's pivot, by hand; kept per deck by the host. */
+  pivot: Pivot = { ...DEFAULT_PIVOT };
+  /** The record's angle springs to where the groove says (arm view). */
+  private readonly spin = new Spring();
+  private lastRec: number | null = null;
+  /** This frame's layout, camera turn and pull-back: what the pointer is held against. */
+  private lay: GrooveLayout | null = null;
+  private fit = 1;
+  private cam = 0;
+  /** The record's angle as drawn this frame (spring included). */
+  private recShown = 0;
+  /** A hand on the head (dragging it along the groove) or on the pivot. */
+  private drag: { kind: 'head'; u: number } | { kind: 'pivot' } | null = null;
 
   constructor(canvas: HTMLCanvasElement, max: number, ev: PlatterEvents, spec: MotorSpec = TURNTABLE) {
     this.canvas = canvas;
@@ -217,10 +241,81 @@ export class Platter {
     return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
   }
 
+  /** The pointer in the picture's frame: canvas radii, before the camera's
+   *  turn and pull-back — what the arm and the pivot are drawn in. */
+  private world(e: PointerEvent): [number, number] {
+    return this.worldXY(e.clientX, e.clientY);
+  }
+
+  private worldXY(clientX: number, clientY: number): [number, number] {
+    const rc = this.canvas.getBoundingClientRect();
+    const half = Math.max(1, rc.width / 2);
+    const x = (clientX - (rc.left + half)) / half / this.fit;
+    const y = (clientY - (rc.top + half)) / half / this.fit;
+    const c = Math.cos(-this.cam);
+    const s = Math.sin(-this.cam);
+    return [x * c - y * s, x * s + y * c];
+  }
+
+  /** The record's progress (0…1) under a point on the screen — the nearest
+   *  groove in the record's frame as drawn — or null off the band or on a
+   *  blank disc. The context menu's "here". */
+  grooveAt(clientX: number, clientY: number): number | null {
+    const lay = this.lay;
+    if (!lay) return null;
+    const [wx, wy] = this.worldXY(clientX, clientY);
+    const rad = Math.hypot(wx, wy);
+    if (rad > GROOVE_OUT + 0.04 || rad < GROOVE_IN - 0.04) return null;
+    const r = this.canvas.width / 2;
+    const c = Math.cos(-this.recShown);
+    const s = Math.sin(-this.recShown);
+    const u = nearestOnSpiral((wx * c - wy * s) * r, (wx * s + wy * c) * r, lay.turns, this.hand, lay.radialInv);
+    return lay.unmap(u);
+  }
+
+  /** The groove position the head is shown at: the record's, or the hand's. */
+  private shownU(): number {
+    const lay = this.lay;
+    if (!lay) return 0;
+    return this.drag?.kind === 'head' ? this.drag.u : lay.m(lay.p);
+  }
+
+  /** Where the head is drawn, in the picture's frame; null on a blank disc. */
+  private headWorld(): [number, number] | null {
+    const lay = this.lay;
+    if (!lay) return null;
+    const r = this.canvas.width / 2;
+    const u = this.shownU();
+    if (this.stylus === 'arm') return headPoint(this.pivot, lay.radial(u) / r);
+    const [hx, hy] = lay.spiral(u);
+    const c = Math.cos(this.angle);
+    const s = Math.sin(this.angle);
+    return [(hx * c - hy * s) / r, (hx * s + hy * c) / r];
+  }
+
   private down(e: PointerEvent): void {
     this.script = null;
     if (!this.enabled) return;
     this.canvas.setPointerCapture(e.pointerId);
+    // A hand on the head lifts it (it goes where it is set down, on the
+    // groove); a hand on the pivot moves the arm; anywhere else is the
+    // platter, as ever.
+    const [wx, wy] = this.world(e);
+    const half = Math.max(1, this.canvas.getBoundingClientRect().width / 2);
+    const hit = Math.max(0.1, 18 / (half * this.fit));
+    const head = this.headWorld();
+    if (head && Math.hypot(wx - head[0], wy - head[1]) <= hit) {
+      this.drag = { kind: 'head', u: this.shownU() };
+      return;
+    }
+    if (this.stylus === 'arm') {
+      const px = Math.cos(this.pivot.a) * this.pivot.d;
+      const py = Math.sin(this.pivot.a) * this.pivot.d;
+      if (Math.hypot(wx - px, wy - py) <= hit) {
+        this.drag = { kind: 'pivot' };
+        return;
+      }
+    }
     this.state.held = true;
     this.state.omega = 0; // finger down = the record is yours, instantly
     this.lastPointerAngle = this.pointerAngle(e);
@@ -230,6 +325,10 @@ export class Platter {
   }
 
   private move(e: PointerEvent): void {
+    if (this.drag) {
+      this.dragTo(e);
+      return;
+    }
     if (!this.state.held) return;
     const now = performance.now();
     const dt = Math.max(1, now - this.lastMoveMs) / 1000;
@@ -247,12 +346,51 @@ export class Platter {
   }
 
   private up(e: PointerEvent): void {
+    if (this.drag) {
+      this.canvas.releasePointerCapture(e.pointerId);
+      const d = this.drag;
+      this.drag = null;
+      if (d.kind === 'head') {
+        // Set down: the record goes to the groove under the head.
+        const lay = this.lay;
+        if (lay) this.ev.onSeek(lay.unmap(d.u));
+      } else {
+        this.ev.onPivot(this.pivot);
+      }
+      return;
+    }
     if (!this.state.held) return;
     this.canvas.releasePointerCapture(e.pointerId);
     this.state.held = false;
     // A hand that rested before lifting is not a fling.
     if (!isFling(performance.now() - this.lastMoveMs)) this.state.omega = 0;
     // From here the motor (on) or the brake (off) owns omega — see tick().
+  }
+
+  /** The hand moves what it holds: the head along the groove, or the pivot. */
+  private dragTo(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d) return;
+    const [wx, wy] = this.world(e);
+    if (d.kind === 'pivot') {
+      this.pivot = clampPivot({ a: Math.atan2(wy, wx), d: Math.hypot(wx, wy) });
+      return;
+    }
+    const lay = this.lay;
+    if (!lay) return;
+    const r = this.canvas.width / 2;
+    if (this.stylus === 'arm') {
+      // On the arm the head can only slide along the arm's arc: the hand's
+      // distance from the spindle picks the turn, and the record turns to
+      // bring that groove under it.
+      const rad = Math.max(GROOVE_IN, Math.min(GROOVE_OUT, Math.hypot(wx, wy)));
+      d.u = Math.max(0, Math.min(1, lay.radialInv(rad * r)));
+    } else {
+      // Riding: the nearest groove to the hand, in the record's frame.
+      const c = Math.cos(-this.angle);
+      const s = Math.sin(-this.angle);
+      d.u = nearestOnSpiral((wx * c - wy * s) * r, (wx * s + wy * c) * r, lay.turns, this.hand, lay.radialInv);
+    }
   }
 
   /**
@@ -370,10 +508,50 @@ export class Platter {
     const s = c.width;
     const r = s / 2;
     g.clearRect(0, 0, s, s);
+    const lay = this.groove ? this.layout(this.groove, r) : null;
+    this.lay = lay;
+    const arm = this.stylus === 'arm';
+    const shownU = this.shownU();
+
+    // The record's angle. On the arm, one physics: the groove under the
+    // head decides it — the record turns until the head's groove is under
+    // the head — and a jump (a seek, a loop wrapping, the head set down
+    // elsewhere) is taken by the spring, so the record is SEEN spinning to
+    // line up. The camera is only a viewpoint on that: still, riding the
+    // platter, or between. Riding the groove, the flywheel's angle is the
+    // view, as it always was.
+    let rec: number;
+    let rad = GROOVE_OUT;
+    if (arm) {
+      rad = lay ? lay.radial(shownU) / r : GROOVE_OUT;
+      const target = recordAngle(headAngle(this.pivot, rad), shownU, lay ? lay.turns : 1, this.hand);
+      if (this.lastRec !== null) {
+        const d = target - this.lastRec;
+        if (Math.abs(d) > JUMP_RAD) this.spin.kick(-d);
+      }
+      this.lastRec = target;
+      this.spin.step(this.lastDt);
+      rec = target + this.spin.x;
+      this.fit = cameraFit(this.pivot, this.camera);
+      this.cam = cameraAngle(rec, this.camera);
+    } else {
+      rec = this.angle;
+      this.lastRec = null;
+      this.spin.x = 0;
+      this.spin.v = 0;
+      this.fit = 1;
+      this.cam = 0;
+    }
+
+    this.recShown = rec;
     g.save();
     g.translate(r, r);
+    g.scale(this.fit, this.fit);
+    g.rotate(this.cam);
 
     // The record.
+    g.save();
+    g.rotate(rec);
     g.beginPath();
     g.arc(0, 0, r * DISC_R, 0, 2 * Math.PI);
     g.fillStyle = '#151016';
@@ -381,15 +559,7 @@ export class Platter {
     g.lineWidth = Math.max(1, s * 0.008);
     g.strokeStyle = '#2b1f33';
     g.stroke();
-
-    // On the arm, the record turns so the groove under the head sits at the
-    // arm's angle: the rotation follows the head, not the flywheel's angle.
-    const lay = this.groove ? this.layout(this.groove, r) : null;
-    const headU = lay ? lay.m(lay.p) : 0;
-    const rot = this.stylus === 'arm' && lay ? ARM_ANGLE - this.hand * headU * lay.turns * 2 * Math.PI : this.angle;
-    g.rotate(rot);
-
-    if (this.groove && lay) this.drawGroove(g, r, s, this.groove, lay);
+    if (this.groove && lay) this.drawGroove(g, r, s, this.groove, lay, arm ? null : shownU);
     // The label: plain. The groove and the stylus are the only marks.
     g.beginPath();
     g.arc(0, 0, r * LABEL_R, 0, 2 * Math.PI);
@@ -402,16 +572,19 @@ export class Platter {
     g.fill();
     g.restore();
 
-    if (this.stylus === 'arm') this.drawArm(g, r, s, lay ? lay.radial(headU) : r * GROOVE_OUT);
+    if (arm) this.drawArm(g, r, s, rad, this.groove ? brightness(this.groove.level) : STYLUS_FLOOR);
+    g.restore();
   }
 
-  /** The tonearm: a pivot outside the disc, top right, and a straight arm to
-   *  the head at the arm's angle. Superficial — never in the record's frame. */
-  private drawArm(g: CanvasRenderingContext2D, r: number, s: number, rad: number): void {
-    const px = r + Math.cos(ARM_PIVOT_ANGLE) * r * ARM_PIVOT_R;
-    const py = r + Math.sin(ARM_PIVOT_ANGLE) * r * ARM_PIVOT_R;
-    const hx = r + Math.cos(ARM_ANGLE) * rad;
-    const hy = r + Math.sin(ARM_ANGLE) * rad;
+  /** The tonearm, in the picture's frame over the record: a pivot off the
+   *  disc, a straight arm to the head where its arc meets the groove, the
+   *  head's ring at the end. Superficial — never in the record's frame. */
+  private drawArm(g: CanvasRenderingContext2D, r: number, s: number, rad: number, b: number): void {
+    const px = Math.cos(this.pivot.a) * this.pivot.d * r;
+    const py = Math.sin(this.pivot.a) * this.pivot.d * r;
+    const [hu, hv] = headPoint(this.pivot, rad);
+    const hx = hu * r;
+    const hy = hv * r;
     g.save();
     g.lineCap = 'round';
     g.strokeStyle = 'rgba(232, 220, 239, 0.55)';
@@ -428,14 +601,16 @@ export class Platter {
     g.moveTo(hx - Math.cos(ang) * hs, hy - Math.sin(ang) * hs);
     g.lineTo(hx, hy);
     g.stroke();
-    // Pivot.
+    // Pivot: lit while a hand moves it.
+    const held = this.drag?.kind === 'pivot';
     g.beginPath();
-    g.arc(px, py, Math.max(4, s * 0.02), 0, Math.PI * 2);
+    g.arc(px, py, Math.max(4, s * (held ? 0.026 : 0.02)), 0, Math.PI * 2);
     g.fillStyle = '#2b1f33';
     g.fill();
     g.lineWidth = Math.max(1, s * 0.004);
-    g.strokeStyle = 'rgba(232, 220, 239, 0.4)';
+    g.strokeStyle = held ? 'rgba(232, 220, 239, 0.9)' : 'rgba(232, 220, 239, 0.4)';
     g.stroke();
+    this.drawRing(g, hx, hy, s, b, this.drag?.kind === 'head');
     g.restore();
   }
 
@@ -580,15 +755,22 @@ export class Platter {
     };
     const hand = this.hand;
     const radial = (u: number): number => r * (GROOVE_OUT + (GROOVE_IN - GROOVE_OUT) * (offR + u * spanR));
+    const radialInv = (rad: number): number => ((rad / r - GROOVE_OUT) / (GROOVE_IN - GROOVE_OUT) - offR) / Math.max(1e-6, spanR);
+    const unmap = (u: number): number => {
+      if (!stretched) return u;
+      if (u < before) return before > 0 ? (u / before) * li : 0;
+      if (u <= before + span) return li + ((u - before) / span) * (lo - li);
+      return after > 0 ? lo + ((u - before - span) / after) * (1 - lo) : lo;
+    };
     const spiral = (u: number): [number, number] => {
       const a = hand * u * turns * 2 * Math.PI;
       const rad = radial(u);
       return [Math.cos(a) * rad, Math.sin(a) * rad];
     };
-    return { turns, p, z, li, lo, spanR, m, spiral, radial };
+    return { turns, p, z, li, lo, spanR, m, spiral, radial, radialInv, unmap };
   }
 
-  private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove, lay: GrooveLayout): void {
+  private drawGroove(g: CanvasRenderingContext2D, r: number, s: number, gr: Groove, lay: GrooveLayout, ringU: number | null): void {
     const { turns, p, z, li, lo, m, spiral } = lay;
     // The waveform along the groove — a scope trace wrapped around the
     // spiral: a band that swings radially about the groove's centreline by
@@ -659,17 +841,27 @@ export class Platter {
       }
       // The stylus itself: a ring over everything, never painted into the
       // wake — so the head can be found at a glance while the phosphor
-      // stays the trace of the sound.
-      const rr = Math.max(4, s * 0.016);
-      g.beginPath();
-      g.arc(hx, hy, rr, 0, Math.PI * 2);
-      g.lineWidth = Math.max(1.5, s * 0.004);
-      g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      g.stroke();
-      g.beginPath();
-      g.arc(hx, hy, rr * 0.35, 0, Math.PI * 2);
-      g.fillStyle = `rgba(255, 255, 255, ${String(0.35 + 0.65 * b)})`;
-      g.fill();
+      // stays the trace of the sound. Riding, it is here on the groove (and
+      // while a hand drags it, where the hand has it); on the arm it is the
+      // arm's, drawn with the arm.
+      if (ringU !== null) {
+        const [rx, ry] = spiral(ringU);
+        this.drawRing(g, rx, ry, s, b, this.drag?.kind === 'head');
+      }
     }
+  }
+
+  /** The head: a ring, brighter as the sound is louder; lit when in a hand. */
+  private drawRing(g: CanvasRenderingContext2D, x: number, y: number, s: number, b: number, held: boolean): void {
+    const rr = Math.max(4, s * (held ? 0.022 : 0.016));
+    g.beginPath();
+    g.arc(x, y, rr, 0, Math.PI * 2);
+    g.lineWidth = Math.max(1.5, s * 0.004);
+    g.strokeStyle = held ? 'rgba(255, 255, 255, 1)' : 'rgba(255, 255, 255, 0.85)';
+    g.stroke();
+    g.beginPath();
+    g.arc(x, y, rr * 0.35, 0, Math.PI * 2);
+    g.fillStyle = `rgba(255, 255, 255, ${String(0.35 + 0.65 * b)})`;
+    g.fill();
   }
 }

@@ -6,6 +6,7 @@
 // Reserved kinds (README): `take` — a take's metadata plus its preview
 // pointer; `take:wav` — the full file, a child of its take, arriving later;
 // `note` — a shout-out. Pointers are URL + sha256, never bytes.
+import type { RackPolicy, RackPreset } from '../ui/rack';
 import { newSpool, openSpool, type Entry, type Spool } from 'spools';
 
 export interface Pointer {
@@ -53,6 +54,11 @@ export const KIND_ITEM = 'item';
 /** The room's prose and its offered choices (ADVENTURE §5): never in the
  *  feed, spoken only through narration and chips. */
 export const KIND_SCENE = 'scene';
+/** The room's root (UX-006): its rack policy and the rack as minted. Written
+ *  once; the first by the spool's order wins; never crossed out. */
+export const KIND_MINT = 'mint';
+/** The room's live rack: the newest not crossed out is the one (the scene's idiom). */
+export const KIND_RACK = 'rack';
 
 /** One tappable utterance: touching the chip SAYS `say` (ADVENTURE §3). */
 export interface Choice {
@@ -98,6 +104,10 @@ export interface Peer {
   who: string;
   /** The plate whose tape their hands are on, if any (sha256). */
   editing?: string | null;
+  /** The card their hand is lifting on the rack, if any. */
+  lifting?: string | null;
+  /** The rack their desk shows (seed / offer rooms), for anyone following them. */
+  rack?: RackPreset | null;
 }
 
 /** A stable id for this browser: the author of what it winds. */
@@ -126,13 +136,63 @@ export class Session {
   static async start(): Promise<Session> {
     const hash = location.hash;
     let spool: Spool;
+    let fresh = false;
     if (hash.includes('spool=')) {
       spool = await openSpool(location.href, { author: deviceId() });
     } else {
       spool = await newSpool({ author: deviceId() });
       history.replaceState(null, '', spool.share());
+      fresh = true;
     }
-    return new Session(spool);
+    const s = new Session(spool);
+    s.fresh = fresh;
+    return s;
+  }
+
+  /** True when this session minted the spool (a brand-new room). */
+  fresh = false;
+  private lifting: string | null = null;
+  private liftTimer: ReturnType<typeof setTimeout> | null = null;
+  private shownRack: RackPreset | null = null;
+
+  // ---- the rack (UX-006): the room's root and its live arrangement.
+
+  /** The room's mint — the first by the spool's order, so a race converges. */
+  mint(): Entry | null {
+    for (const e of this.spool.entries) if (e.kind === KIND_MINT) return e;
+    return null;
+  }
+
+  /** Mint the room: its policy and its rack as it stands. Refused if minted. */
+  windMint(policy: RackPolicy, preset: RackPreset): Entry | null {
+    if (this.mint()) return null;
+    return this.spool.wind({ kind: KIND_MINT, data: { device: this.device, who: this.who, rack: policy, preset } });
+  }
+
+  /** The live rack: the newest not crossed out. */
+  rack(): Entry | null {
+    for (let i = this.spool.entries.length - 1; i >= 0; i -= 1) {
+      const e = this.spool.entries[i];
+      if (e?.kind === KIND_RACK && !Session.goneOf(e)) return e;
+    }
+    return null;
+  }
+
+  /** The newest rack a device wound, crossed out or not (a followed person's
+   *  rack is crossed out by whoever moves next; gone-ness cannot filter here). */
+  rackBy(device: string): Entry | null {
+    for (let i = this.spool.entries.length - 1; i >= 0; i -= 1) {
+      const e = this.spool.entries[i];
+      if (e?.kind === KIND_RACK && (e.data as { device?: string }).device === device) return e;
+    }
+    return null;
+  }
+
+  /** Move the room's rack: every live rack is crossed out (two movers at once
+   *  would otherwise leave a stray), then the new one is wound. */
+  windRack(preset: RackPreset): Entry {
+    for (const e of this.spool.entries) if (e.kind === KIND_RACK && !Session.goneOf(e)) this.windGone(e);
+    return this.spool.wind({ kind: KIND_RACK, data: { device: this.device, who: this.who, rack: preset } });
   }
 
   get link(): string {
@@ -153,7 +213,28 @@ export class Session {
   private editing: string | null = null;
 
   hello(): void {
-    this.spool.awareness?.setLocalStateField('syrup', { device: this.device, who: this.who, editing: this.editing });
+    this.spool.awareness?.setLocalStateField('syrup', {
+      device: this.device,
+      who: this.who,
+      editing: this.editing,
+      lifting: this.lifting,
+      ...(this.shownRack ? { rack: this.shownRack } : {}),
+    });
+  }
+
+  /** The card this hand is lifting on the rack; cleared on drop and after a while. */
+  setLifting(id: string | null): void {
+    if (this.lifting === id) return;
+    this.lifting = id;
+    this.hello();
+    if (this.liftTimer) clearTimeout(this.liftTimer);
+    if (id) this.liftTimer = setTimeout(() => this.setLifting(null), 4000);
+  }
+
+  /** The rack this desk shows, for anyone following this device (seed / offer). */
+  setRackPresence(p: RackPreset | null): void {
+    this.shownRack = p;
+    this.hello();
   }
 
   /** A soft lock, never a hard one: say whose hands are on which tape.
@@ -171,8 +252,8 @@ export class Session {
     const out: Peer[] = [];
     for (const [clientId, state] of aw.getStates()) {
       if (clientId === aw.clientID) continue;
-      const p = (state as { syrup?: { device?: string; who?: string; editing?: string | null } }).syrup;
-      if (p?.device && p.device !== this.device) out.push({ device: p.device, who: p.who ?? p.device, editing: p.editing ?? null });
+      const p = (state as { syrup?: { device?: string; who?: string; editing?: string | null; lifting?: string | null; rack?: RackPreset | null } }).syrup;
+      if (p?.device && p.device !== this.device) out.push({ device: p.device, who: p.who ?? p.device, editing: p.editing ?? null, lifting: p.lifting ?? null, rack: p.rack ?? null });
     }
     // Two tabs of one device are one person.
     return out.filter((p, i) => out.findIndex((q) => q.device === p.device) === i);

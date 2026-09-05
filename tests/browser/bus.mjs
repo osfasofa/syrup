@@ -8,6 +8,7 @@ const mk = async (url, name) => {
   await p.addInitScript((n) => {
     try {
       localStorage.setItem('syrup.awake.v1', '2');
+      if (localStorage.getItem('syrup.mode.v1') === null) localStorage.setItem('syrup.mode.v1', 'basic'); // the session app is the ground here (the instrument is the front door since 2026-09-04); a toggle's own choice sticks
       localStorage.setItem('syrup.name', n);
     } catch {}
   }, name);

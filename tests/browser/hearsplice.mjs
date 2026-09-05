@@ -8,6 +8,7 @@ const p = await (await b.newContext({ viewport: { width: 1300, height: 900 } }))
 await p.addInitScript(() => {
   try {
     localStorage.setItem('syrup.awake.v1', '2');
+    if (localStorage.getItem('syrup.mode.v1') === null) localStorage.setItem('syrup.mode.v1', 'basic'); // the session app is the ground here (the instrument is the front door since 2026-09-04); a toggle's own choice sticks
     localStorage.setItem('syrup.name', 'the dj');
     localStorage.setItem('syrup.spells.v1', JSON.stringify(['/world', '/mount']));
   } catch {}

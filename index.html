@@ -108,6 +108,36 @@
       .card > header .cardctl button { min-height: 24px; min-width: 24px; padding: 0 0.35rem; font-size: 0.7rem; color: var(--dim); }
       body.arranging .card > header .grip, body.arranging .card > header .cardctl { display: inline-flex; }
       body.arranging .card > header { cursor: grab; }
+      body.arranging .card.locked > header { cursor: default; }
+      .card.locked > header .grip { opacity: 0.3; }
+      /* The module menu bar (UX-003): small words in every header; a list drops under the one pressed. */
+      .card > header .menubar { display: inline-flex; gap: 0.15rem; margin-left: 0.55rem; align-self: center; }
+      .card > header .menubar .mb { min-height: 22px; padding: 0 0.4rem; font-size: 0.66rem; letter-spacing: 0.06em; color: var(--dim); border-color: transparent; background: transparent; }
+      .card > header .menubar .mb:hover, .card > header .menubar .mb.open { color: var(--ink); border-color: var(--edge); background: #1d1524; }
+      .card > header .menubar .mb.open { color: var(--purple); }
+      body.basic .card > header .menubar { display: none; }
+      .menu-pop { position: fixed; z-index: 12; min-width: 13rem; max-width: min(24rem, calc(100vw - 16px)); overflow-y: auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 0.3rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); display: grid; gap: 1px; }
+      .menu-pop .mi { display: grid; grid-template-columns: 1fr auto; column-gap: 0.5rem; align-items: center; text-align: left; width: 100%; min-height: 32px; padding: 0.25rem 0.6rem 0.25rem calc(0.6rem + var(--depth, 0) * 0.8rem); font-size: 0.78rem; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 7px; }
+      .menu-pop .mi:hover, .menu-pop .mi:focus-visible { background: #241a2c; border-color: var(--edge); outline: none; }
+      .menu-pop .mi.on { color: var(--purple); }
+      .menu-pop .mi.on .mi-label::before { content: '• '; }
+      .menu-pop .mi:disabled { opacity: 0.4; }
+      .menu-pop .mi-label { min-width: 0; }
+      .menu-pop .mi-hint { grid-column: 1 / -1; color: var(--dim); font-size: 0.64rem; line-height: 1.2; }
+      .menu-pop .mi-caret { color: var(--dim); font-size: 0.7rem; }
+      .menu-pop .mi.opened .mi-caret { transform: rotate(90deg); }
+      .menu-pop .mi-inner { display: grid; gap: 1px; }
+      .menu-pop .mi-inner[hidden] { display: none; }
+      .menu-pop .mi-sep { height: 1px; background: var(--edge); margin: 0.25rem 0.4rem; }
+      .menu-pop .mi-head { padding: 0.35rem 0.6rem 0.1rem calc(0.6rem + var(--depth, 0) * 0.8rem); color: var(--dim); font-size: 0.64rem; letter-spacing: 0.08em; }
+      .menu-pop .mi-slider { grid-template-columns: auto 1fr auto; cursor: default; }
+      .menu-pop .mi-slider .mi-value { color: var(--dim); font-size: 0.7rem; font-variant-numeric: tabular-nums; min-width: 2.2rem; text-align: right; }
+      .menu-pop .mi-range { width: 100%; min-width: 6rem; accent-color: var(--purple); }
+      .card > header .cardctl .lock.on { color: var(--warn); }
+      .card > header .lifting-by { font-size: 0.68rem; margin-left: 0.5rem; white-space: nowrap; }
+      .card > header .lifting-by[hidden] { display: none; }
+      footer .arrange .rackline { color: var(--dim); font-size: 0.68rem; }
+      footer .arrange .rackline[hidden] { display: none; }
       .card.min > *:not(header) { display: none !important; }
       .card.lifting { opacity: 0.35; }
       #drop-hint { position: fixed; pointer-events: none; border: 2px solid var(--purple); background: rgba(160, 90, 214, 0.18); border-radius: 10px; display: none; z-index: 9; }
@@ -224,6 +254,7 @@
       .origin button { min-height: 36px; padding: 0.3rem 0.6rem; color: var(--dim); }
       .origin button.on { color: var(--purple); }
       .rate .label, .origin .label, .chops .label, .loops .label, .turn .label, .aggro .label, .chopsrc .label, .look .label, .trim .label, .slinky .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .rate .label, .origin .label, .chops .label, .loops .label, .turn .label, .aggro .label, .chopsrc .label, .look .label, .trim .label, .camera .label, .sources .label, .tracks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .bank button { font-size: 0.78rem; color: var(--dim); min-height: 36px; padding: 0.3rem 0.65rem; }
       .bank button.on { color: var(--purple); }
       /* The record IS the control surface: it fills the card's width and bleeds
@@ -246,7 +277,6 @@
         aspect-ratio: 1;
         height: auto;
         margin: 0 -0.75rem;
-        border-radius: 50%;
         cursor: grab;
         touch-action: none;
       }
@@ -270,7 +300,9 @@
       .picker .pick-verbs button:first-child { color: var(--ink); }
       .chops { gap: 0.3rem; }
       .trim, .slinky, .aggro { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
+      .trim, .camera, .aggro { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
       .trim .label, .slinky .label, .aggro .label { grid-column: 1 / -1; }
+      .trim .label, .camera .label, .aggro .label { grid-column: 1 / -1; }
       .trim input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; background: transparent; touch-action: none; }
       .trim input[type='range']::-webkit-slider-runnable-track { height: 4px; background: #2b1f33; border-radius: 2px; }
       .trim input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 28px; margin-top: -12px; background: var(--ink); border-radius: 4px; border: 1px solid var(--edge); }
@@ -278,6 +310,7 @@
       .trim input[type='range']::-moz-range-thumb { width: 14px; height: 28px; background: var(--ink); border-radius: 4px; border: 1px solid var(--edge); }
       .aggro-v,
       .slinky-v,
+      .camera-v,
       .trim-v { min-width: 4.4rem; min-height: 36px; padding: 0.2rem 0.5rem; font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--dim); }
       .chop { min-width: 2.5rem; padding: 0.3rem 0.4rem; font-weight: 700; font-size: 0.85rem; }
       .chop.latched { border-color: var(--ink); color: var(--ink); }
@@ -331,6 +364,13 @@
       .sources .note { width: 100%; text-align: center; color: var(--warn); font-size: 0.7rem; min-height: 1em; }
       .sources button { font-size: 0.8rem; color: var(--dim); }
       .sources button.on { color: var(--purple); }
+      .sources.pins { display: grid; gap: 0.3rem; justify-items: center; }
+      .sources.pins .label { width: 100%; }
+      .sources .pin { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; justify-content: center; }
+      .sources .pname { color: var(--dim); font-size: 0.72rem; min-width: 6.5rem; text-align: right; }
+      .sources .pt { font-size: 0.7rem; min-height: 30px; padding: 0.2rem 0.5rem; color: var(--dim); }
+      .sources .pt.on { color: var(--purple); border-color: var(--purple); }
+      .sources .sendmeter { width: 10rem; }
       .takes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
       .takes li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.5rem; align-items: center; background: #15101a; border: 1px solid var(--edge); border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.8rem; cursor: grab; }
       .takes li.dragging { opacity: 0.5; }
@@ -470,7 +510,7 @@
       #bustape { display: block; width: 100%; max-width: 30rem; height: 1.05rem; margin: 0 auto; touch-action: none; opacity: 0.85; }
       .noticelog { list-style: none; margin: 0 auto 0.4rem; padding: 0.3rem 0.5rem; max-width: 30rem; max-height: 9rem; overflow-y: auto; border: 1px solid var(--edge); border-radius: 10px; font-size: 0.7rem; color: var(--dim); text-align: left; display: grid; gap: 0.15rem; }
       .noticelog[hidden] { display: none; }
-      /* config moves to the console: the fields hide, /name and /spool rule */
+      /* config moves to the terminal: the fields hide, /name and /spool rule */
       body.basic #whoami, body.basic #alias { display: none; }
       /* the spool page takes the whole height: the links window grows, the
          big keys sink to the bottom */
@@ -558,6 +598,15 @@
       .listener .side-note { color: var(--dim); font-size: 0.72rem; margin-left: auto; margin-right: 0.6rem; }
       .listener .strip { width: 100%; height: 3.2rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; }
       .listener .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
+      /* The metronome: the page's beat as lamps, a bar of light, and a tick. */
+      .metronome { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; padding: 0.75rem; display: grid; gap: 0.5rem; }
+      .metronome header { align-items: center; }
+      .metronome h2 { margin: 0; font-size: 0.75rem; letter-spacing: 0.2em; color: var(--dim); font-weight: 400; }
+      .metronome .counter { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+      .metronome .pulse { display: block; width: 100%; height: 3.6rem; background: #100b13; border: 1px solid var(--edge); border-radius: 8px; }
+      .metronome .status { color: var(--dim); font-size: 0.75rem; min-height: 1.1em; text-align: center; }
+      .metronome .ticks .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
+      .metronome .tick.on { color: var(--warn); border-color: var(--warn); }
       .keeps .label { width: 100%; text-align: center; color: var(--dim); font-size: 0.7rem; }
       .keeps .keep { min-width: 3.6rem; }
       .keeps .side { color: var(--warn); border-color: var(--warn); }
@@ -737,6 +786,11 @@
             <input class="slinky-in" type="range" min="0" max="100" value="0" aria-label="slinky, how far a held loop is pulled out" />
             <button class="slinky-v" title="tap to zero">0.00</button>
           </div>
+          <div class="row camera" data-role="camera">
+            <span class="label">camera — on the arm: still, the platter turns under the arm; all the way, the camera rides the platter and the head goes round</span>
+            <input class="camera-in" type="range" min="0" max="100" value="0" aria-label="camera, how much it rides the platter" />
+            <button class="camera-v" title="tap to zero">0.00</button>
+          </div>
           <div class="row look" data-role="look">
             <span class="label">the look — where the stylus sits, which way the groove winds</span>
             <button class="stylus" data-role="stylus">stylus rides</button>
@@ -823,13 +877,13 @@
         <header><h2>LISTENER</h2><span class="side-note note"></span><span class="counter">0:00.0</span></header>
         <canvas class="strip" aria-label="the last half minute"></canvas>
         <div class="status"></div>
-        <div class="row listen-row">
+        <div class="row listen-row" data-role="listen">
           <button class="listen" data-role="listen">listen</button>
           <button class="side" title="turn the side: keeps are cut to the crate, a fresh tape rolls">new side</button>
           <button class="forget-sides" title="every side but this one goes from this device — keeps were cut to the crate when each side turned" hidden>forget old sides</button>
         </div>
         <span class="disk-note note"></span>
-        <div class="row keeps">
+        <div class="row keeps" data-role="keeps">
           <span class="label">keep the last…</span>
           <button class="keep" data-secs="10">10 s</button>
           <button class="keep" data-secs="30">30 s</button>
@@ -842,6 +896,30 @@
           <button class="next" aria-label="next">▶</button>
           <span class="pick-details"></span>
           <span class="pick-verbs"></span>
+        </div>
+      </section>
+
+      <section class="metronome card" id="metronome" data-role="metronome">
+        <header><h2>METRONOME</h2><span class="bars" title="bar.beat">1.1</span><span class="counter">90 bpm</span></header>
+        <canvas class="pulse" aria-label="the beat — a lamp a beat, the downbeat purple, a bar of light sweeping once a bar"></canvas>
+        <div class="status"></div>
+        <div class="row ticks" data-role="tone">
+          <span class="label">a tone printed at 90 and played at the beat's speed — slower is lower; for your ears, the cassette never hears it</span>
+          <button class="tick" title="sound the beat">quiet</button>
+          <button class="accent" title="the downbeat sings higher">accent</button>
+          <button data-level="soft">soft</button>
+          <button data-level="mid">mid</button>
+          <button data-level="loud">loud</button>
+        </div>
+        <div class="row tempo" data-role="tempo">
+          <span class="label">the page's tempo — the cassette's grid, the decks' chops and this beat are one</span>
+          <button class="bpm-down" aria-label="slower">−</button>
+          <input class="bpm" type="number" min="40" max="220" step="1" inputmode="decimal" aria-label="beats per minute" />
+          <span class="unit">bpm</span>
+          <button class="bpm-up" aria-label="faster">+</button>
+          <button class="bpm-tap" title="tap the beat">tap</button>
+          <span class="meter-sig" title="four beats to the bar">4/4</span>
+          <button class="bar-one" title="bar 1 starts now — with the tape rolling, at the head">bar 1 now</button>
         </div>
       </section>
 
@@ -976,6 +1054,11 @@
             <input class="slinky-in" type="range" min="0" max="100" value="0" aria-label="slinky, how far a held loop is pulled out" />
             <button class="slinky-v" title="tap to zero">0.00</button>
           </div>
+          <div class="row camera" data-role="camera">
+            <span class="label">camera — on the arm: still, the platter turns under the arm; all the way, the camera rides the platter and the head goes round</span>
+            <input class="camera-in" type="range" min="0" max="100" value="0" aria-label="camera, how much it rides the platter" />
+            <button class="camera-v" title="tap to zero">0.00</button>
+          </div>
           <div class="row look" data-role="look">
             <span class="label">the look — where the stylus sits, which way the groove winds</span>
             <button class="stylus" data-role="stylus">stylus rides</button>
@@ -995,7 +1078,7 @@
       </section>
 
       <section class="cassette card" id="cassette" data-role="cassette">
-        <header><h2>CASSETTE</h2><span class="bars" title="bar.beat">1.1</span><span class="counter">0:00.0</span></header>
+        <header><h2>CONSOLE</h2><span class="bars" title="bar.beat">1.1</span><span class="counter">0:00.0</span></header>
         <canvas class="cstrip" aria-label="the tape under the head — drag the brackets to set the loop; tap to seek"></canvas>
         <div class="meter"><div></div></div>
         <div class="status"></div>
@@ -1043,11 +1126,29 @@
           <button data-rate="0.92">−8%</button>
           <button data-rate="1" class="on">1×</button>
         </div>
-        <div class="row sources" data-role="sources">
-          <span class="label">also into the cassette</span>
-          <button id="mic" data-role="mic">mic</button>
-          <button id="tab" data-role="tab">tab audio</button>
-          <button id="hear" data-role="monitor" title="hear the mic and tab audio through the speakers — they record either way">hear</button>
+        <div class="row sources pins" data-role="pins">
+          <span class="label">the pins — what records, what you hear, what you send · the send is always on</span>
+          <div class="pin">
+            <button id="mic" data-role="mic" title="open the microphone">mic</button>
+            <button class="pt" data-in="mic" data-to="record" title="the mic onto the cassette">rec</button>
+            <button class="pt" data-in="mic" data-to="hear" title="hear the mic through the speakers — it feeds back over an open room">hear</button>
+            <button class="pt" data-in="mic" data-to="send" title="the mic on the send">send</button>
+          </div>
+          <div class="pin">
+            <span class="pname" title="the crossfader's mix — always heard; the floor is what you are playing">in 1 · the floor</span>
+            <button class="pt" data-in="in1" data-to="record" title="the floor onto the cassette">rec</button>
+            <button class="pt" data-in="in1" data-to="send" title="the floor on the send">send</button>
+          </div>
+          <div class="pin">
+            <span class="pname" title="other people: a sofa-mate, a station on the air — or tab audio when alone. Never sent: no echo">in 2</span>
+            <button id="tab" data-role="tab" title="tab audio, desktop Chrome only">tab audio</button>
+            <button class="pt" data-in="in2" data-to="record" title="in 2 onto the cassette">rec</button>
+            <button class="pt" data-in="in2" data-to="hear" title="hear in 2 through the speakers">hear</button>
+          </div>
+          <div class="pin">
+            <span class="pname" title="what you hand out: the mic, the floor and the cassette playing back">send</span>
+            <div class="meter sendmeter" id="sendlevel"><div></div></div>
+          </div>
           <span class="note" id="source-note"></span>
         </div>
         <div class="takes picker">
@@ -1066,7 +1167,7 @@
 
       <footer>
         <div class="arrange">
-          <button id="arrange" title="drag cards around like windows; they tile themselves">arrange</button>
+          <span class="rackline" id="rackline" hidden></span>
           <span class="hiddenlist" id="hiddenlist"></span>
           <button id="layout-reset" title="back to the desk layout">reset layout</button>
         </div>

@@ -6,7 +6,7 @@ const ok = (n, c, x='') => { console.log((c?'  ok ':'FAIL '), n, x); if(!c) fail
 // 1. fresh phone: basic by default, two pages
 const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
 const p = await c.newPage();
-await p.goto('https://prometheizz.vercel.app/');
+await p.goto('https://prometheizz.vercel.app/?mode=basic');
 await p.waitForFunction(() => !!window.__syrup, null, { timeout: 15000 });
 await p.waitForTimeout(1000);
 const r = await p.evaluate(() => {
@@ -48,7 +48,7 @@ await c.close();
 // 3. desktop fresh: basic forces the phone-width column
 const c2 = await b.newContext({ viewport: { width: 1300, height: 900 } });
 const p2 = await c2.newPage();
-await p2.goto('https://prometheizz.vercel.app/');
+await p2.goto('https://prometheizz.vercel.app/?mode=basic');
 await p2.waitForFunction(() => !!window.__syrup, null, { timeout: 15000 });
 await p2.waitForTimeout(800);
 const d = await p2.evaluate(() => ({

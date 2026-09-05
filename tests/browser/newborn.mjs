@@ -3,7 +3,7 @@ const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--a
 const fail = [];
 const ok = (n, c, x='') => { console.log((c?'  ok ':'FAIL '), n, x); if(!c) fail.push(n); };
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ['microphone'] })).newPage();
-await p.goto(process.argv[2] ?? 'http://[::1]:5180/');
+await p.goto((process.argv[2] ?? 'http://[::1]:5180/') + '?mode=basic');
 await p.waitForFunction(() => !!window.__syrup, null, { timeout: 20000 });
 await p.waitForTimeout(1200);
 const born = await p.evaluate(() => ({

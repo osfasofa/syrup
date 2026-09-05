@@ -1,13 +1,19 @@
-// What can be recorded besides the decks: the microphone, and — on desktop
-// Chromium only — the audio of another tab. Both land on one input bus that
-// feeds the cassette alongside the crossfader.
+// The console's inputs and its send (SOFA.md §2, UX-007). Three inputs — the
+// microphone, in 1 (the floor: the crossfader's mix), in 2 (other people:
+// tab audio when alone, a sofa-mate or a station when not) — and three
+// places they go, each behind a switch (src/input/patch.ts): the record head
+// (`bus`, what the cassette and the listener take), the ears (`monitor`, to
+// the speakers), and the SEND (`send`, what you hand out — always on, with a
+// media-stream tap for the wire). The cassette's own playback joins the send
+// unpatched, in main.ts. In 2 is never sent: no echo across a sofa.
 //
 // The mic path is the platform's (raw: voice processing requested off and
 // the granted settings read back); its `enableInput` connects the source to
-// the node it is given, and the bus is a node. Hardware is released the
-// moment a source is switched off: an open mic keeps a phone's audio session
-// in play-and-record and can collapse its hardware rate.
+// the node it is given. Hardware is released the moment a source is
+// switched off: an open mic keeps a phone's audio session in play-and-record
+// and can collapse its hardware rate.
 import { disableInput, enableInput, type CaptureState } from '@sk/audio/capture';
+import { canPatch, DEFAULT_PATCH, DESTS, INPUTS, patched, setPatch, type Dest, type Input, type PatchState } from './patch';
 
 export interface TabCapture {
   stream: MediaStream;
@@ -15,34 +21,100 @@ export interface TabCapture {
 }
 
 export class Sources {
-  /** What the cassette records: every source, summed. */
+  /** The record head: what the cassette (and the listener) take. */
   readonly bus: GainNode;
-  /** What you hear of it: the bus through a gain the `hear` toggle owns.
-   *  Off by default — an open mic over speakers feeds back, and a phone's
-   *  mic picks up the room you did not mean to record. */
+  /** The ears' share of the inputs: to the speakers, through each input's `hear`. */
   readonly monitor: GainNode;
+  /** The send: what you hand out. Always on; goes nowhere until patched. */
+  readonly send: GainNode;
+  /** The send on a wire: a media stream for a sofa-mate or a station. */
+  readonly sendTap: MediaStreamAudioDestinationNode;
+  /** The inputs themselves: connect a source here. */
+  readonly inputs: Record<Input, GainNode>;
+  private readonly pins: Record<Input, Partial<Record<Dest, GainNode>>>;
+  private readonly sendMeter: AnalyserNode;
+  private readonly meterBuf: Float32Array<ArrayBuffer>;
+  private state: PatchState = DEFAULT_PATCH;
   private mic: CaptureState | null = null;
   private tab: TabCapture | null = null;
-  private heard = false;
 
   constructor(private readonly ctx: AudioContext) {
     this.bus = ctx.createGain();
     this.monitor = ctx.createGain();
-    this.monitor.gain.value = 0;
-    this.bus.connect(this.monitor);
+    this.send = ctx.createGain();
+    this.sendTap = ctx.createMediaStreamDestination();
+    this.send.connect(this.sendTap);
+    this.sendMeter = ctx.createAnalyser();
+    this.sendMeter.fftSize = 1024;
+    this.meterBuf = new Float32Array(new ArrayBuffer(this.sendMeter.fftSize * 4));
+    this.send.connect(this.sendMeter);
+    this.inputs = { mic: ctx.createGain(), in1: ctx.createGain(), in2: ctx.createGain() };
+    this.pins = { mic: {}, in1: {}, in2: {} };
+    const to: Record<Dest, GainNode> = { record: this.bus, hear: this.monitor, send: this.send };
+    for (const i of INPUTS) {
+      for (const d of DESTS) {
+        if (!canPatch(i, d)) continue;
+        const g = ctx.createGain();
+        g.gain.value = patched(this.state, i, d) ? 1 : 0;
+        this.inputs[i].connect(g);
+        g.connect(to[d]);
+        this.pins[i][d] = g;
+      }
+    }
   }
 
-  get hearing(): boolean {
-    return this.heard;
+  get patch(): PatchState {
+    return this.state;
   }
 
-  /** Hear the input sources, or record them silently. A short ramp: no click. */
-  hear(on: boolean): void {
-    this.heard = on;
+  /** Throw a switch. A short ramp: no click. Welded pins are left alone. */
+  setPin(input: Input, dest: Dest, on: boolean): void {
+    if (!canPatch(input, dest)) return;
+    this.state = setPatch(this.state, input, dest, on);
+    const g = this.pins[input][dest];
+    if (!g) return;
     const t = this.ctx.currentTime;
-    this.monitor.gain.cancelScheduledValues(t);
-    this.monitor.gain.setValueAtTime(this.monitor.gain.value, t);
-    this.monitor.gain.linearRampToValueAtTime(on ? 1 : 0, t + 0.01);
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(on ? 1 : 0, t + 0.01);
+  }
+
+  pin(input: Input, dest: Dest): boolean {
+    return patched(this.state, input, dest);
+  }
+
+  /** Is anything heard back? (The old `hear` — mic or in 2 to the ears.) */
+  get hearing(): boolean {
+    return this.pin('mic', 'hear') || this.pin('in2', 'hear');
+  }
+
+  /** Hear the mic and in 2, or not — both at once (the old switch, kept). */
+  hear(on: boolean): void {
+    this.setPin('mic', 'hear', on);
+    this.setPin('in2', 'hear', on);
+  }
+
+  /** The send's level right now, 0…1 (peak of the last block). */
+  sendPeak(): number {
+    this.sendMeter.getFloatTimeDomainData(this.meterBuf);
+    let peak = 0;
+    for (let i = 0; i < this.meterBuf.length; i++) {
+      const v = Math.abs(this.meterBuf[i] ?? 0);
+      if (v > peak) peak = v;
+    }
+    return peak;
+  }
+
+  /** A live source (a sofa-mate's send, a station) on in 2; returns the way to unplug it. */
+  attachLive(node: AudioNode): () => void {
+    node.connect(this.inputs.in2);
+    return () => {
+      try {
+        node.disconnect(this.inputs.in2);
+      } catch {
+        /* already gone */
+      }
+    };
   }
 
   get micOn(): boolean {
@@ -70,7 +142,7 @@ export class Sources {
     }
     // The platform types the target as its worklet node; any AudioNode
     // works, since all it does is `source.connect(node)`.
-    this.mic = await enableInput(this.ctx, this.bus as unknown as AudioWorkletNode);
+    this.mic = await enableInput(this.ctx, this.inputs.mic as unknown as AudioWorkletNode);
   }
 
   async setTab(on: boolean): Promise<void> {
@@ -97,7 +169,7 @@ export class Sources {
       throw new Error('no audio was shared — tick "share tab audio" in the picker');
     }
     const source = this.ctx.createMediaStreamSource(stream);
-    source.connect(this.bus);
+    source.connect(this.inputs.in2);
     this.tab = { stream, source };
     // The user can end sharing from the browser's own bar.
     stream.getAudioTracks()[0]?.addEventListener('ended', () => void this.setTab(false));

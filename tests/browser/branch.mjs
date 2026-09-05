@@ -8,6 +8,7 @@ const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, has
 await p.addInitScript(() => {
   try {
     localStorage.setItem('syrup.awake.v1', '2');
+    if (localStorage.getItem('syrup.mode.v1') === null) localStorage.setItem('syrup.mode.v1', 'basic'); // the session app is the ground here (the instrument is the front door since 2026-09-04); a toggle's own choice sticks
     localStorage.setItem('syrup.name', 'mango');
   } catch {}
 });
@@ -38,6 +39,11 @@ await p.press('#say', 'Enter');
 await p.waitForTimeout(300);
 const chips = await p.evaluate(() => [...document.querySelectorAll('#sayhints button')].map(b2 => b2.textContent));
 ok('the branch asks who may follow', chips.length === 2 && chips[0].includes('everyone here may follow') && chips[1].includes('only those I bring'), JSON.stringify(chips));
+await p.evaluate(() => { [...document.querySelectorAll('#sayhints button')][0].click(); });
+await p.waitForTimeout(200);
+// Step two (UX-006): the child's rack policy, minted with it.
+const pols = await p.evaluate(() => [...document.querySelectorAll('#sayhints button')].map(b2 => b2.textContent));
+ok('then asks the rack policy: shared, seed, offer', pols.length === 3 && pols[0].includes('shared') && pols[1].includes('seed') && pols[2].includes('offer'), JSON.stringify(pols));
 await p.evaluate(() => { [...document.querySelectorAll('#sayhints button')][0].click(); });
 await p.waitForFunction(() => window.__syrup.settingsHelp().includes('branched off'), null, { timeout: 15000 });
 await p.waitForTimeout(800);
@@ -79,6 +85,8 @@ const inside = await p.evaluate((og) => {
 }, origin);
 ok('/go by petname walks into the branch', inside.moved, inside.here);
 ok('the child knows home — sealed data, open to the key-holder', inside.home && inside.homeSealed && inside.openChip, JSON.stringify(inside));
+const minted = await p.evaluate(() => { const m = window.__syrup.session()?.mint(); return m ? { rack: m.data.rack, who: m.data.who, leaves: !!m.data.preset?.tree } : null; });
+ok('the child was minted first: rack shared, this desk its preset', !!minted && minted.rack === 'shared' && minted.who === 'mango' && minted.leaves, JSON.stringify(minted));
 await b.close();
 console.log(fail.length ? `\n${fail.length} FAILURES` : '\nall green');
 process.exit(fail.length ? 1 : 0);
