@@ -281,6 +281,8 @@
         touch-action: none;
       }
       .disc:active { cursor: grabbing; }
+      /* The platter bleeds past its card (margin: 0 -0.75rem); the hero wins that strip over a neighbour, so the arm's pivot at the rim is always in hand. */
+      .deck .disc { position: relative; z-index: 1; }
       .deck { overflow: visible; }
       .table .drop {
         width: 100%;
